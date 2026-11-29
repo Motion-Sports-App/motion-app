@@ -39,6 +39,7 @@ import { money } from '@/lib/constants';
 
 type DashboardBooking = Booking & {
   customerName?: string;
+  customerPhone?: string;
   customerEmail?: string;
   courtCount?: number;
   userId?: string | null;
@@ -136,11 +137,14 @@ const extractVenueSports = (venue: Venue | null): string[] => {
   return Array.from(uniqueMap.values());
 };
 
-// Clean display label for the matrix block ("ming", "amy", "tonnam", or "Walk-in")
+// Clean display label for the matrix block — displays ONLY the player's name (no phone number)
 const getMatrixBookerLabel = (booking: DashboardBooking): string => {
   const rawName = String(booking.customerName || '').trim();
   if (rawName) {
-    const cleaned = rawName.replace(/\s*\(front\s*desk\)\s*$/i, '').trim();
+    const cleaned = rawName
+      .replace(/\s*\(front\s*desk\)\s*$/i, '')
+      .replace(/\s*(?:[-–|/·•]\s*)?\(?\+?\d[\d\s\-()]{5,}\)?\s*$/, '')
+      .trim();
     if (!cleaned || /^walk[-\s]?in(\s+player)?$/i.test(cleaned)) {
       return 'Walk-in';
     }
@@ -164,7 +168,8 @@ const getBookerIdentityKey = (booking: DashboardBooking): string => {
   if (booking.userId) {
     return `user:${booking.userId}`;
   }
-  return `name:${label}`;
+  const phoneKey = String(booking.customerPhone || '').trim();
+  return phoneKey ? `name:${label}:phone:${phoneKey}` : `name:${label}`;
 };
 
 // Determine if a booking is in the past based on current date and slot end time
@@ -260,6 +265,7 @@ export default function Dashboard({
     { court: number; time: string }[]
   >([]);
   const [walkInName, setWalkInName] = useState('');
+  const [walkInPhone, setWalkInPhone] = useState('');
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
 
   // Multi-select state for red/booked slots (for bulk cancel or moving courts)
@@ -382,6 +388,7 @@ export default function Dashboard({
             : 'Confirmed',
         pointsEarned: b.points_earned || 0,
         customerName: b.customer_name || '',
+        customerPhone: b.customer_phone || b.phone || '',
         customerEmail: b.customer_email || '',
         courtCount: Number(b.court_count || 1),
         userId: b.user_id || null,
@@ -871,7 +878,6 @@ export default function Dashboard({
     setDragOverKey(null);
   };
 
-  // Venue Owner: Add a coach to this venue by email
   // Venue Owner: Send an affiliation invite to a coach by email
   const handleVenueAddCoach = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1055,7 +1061,8 @@ export default function Dashboard({
           price: swappedPrice,
           total_amount: swappedPrice,
           status: 'Confirmed',
-          customer_name: booking.customerName || 'Player',
+          customer_name: getMatrixBookerLabel(booking),
+          ...(booking.customerPhone ? { customer_phone: booking.customerPhone } : {}),
           customer_email: booking.customerEmail || '',
           user_id: booking.userId || null,
         });
@@ -1157,13 +1164,14 @@ export default function Dashboard({
     setIsSubmittingBooking(true);
     try {
       const guestName = walkInName.trim() || 'Walk-in Player';
+      const guestPhone = walkInPhone.trim();
       const frontDeskEmail = user?.email || 'frontdesk@motion.app';
       const bookingSport =
         selectedMatrixSport || venueSportOptions[0] || 'Badminton';
 
       const results = await Promise.all(
-        selectedSlots.map((slot) =>
-          bookingService.createViaRPC({
+        selectedSlots.map(async (slot) => {
+          const res = await bookingService.createViaRPC({
             venueId: selectedVenue.id,
             venueName: selectedVenue.name,
             sport: bookingSport,
@@ -1171,11 +1179,30 @@ export default function Dashboard({
             timeSlot: `${toFullSlotLabel(slot.time)} · Court ${slot.court}`,
             courtCount: 1,
             totalPrice: sportHourlyRate,
-            customerName: `${guestName} (Front Desk)`,
+            // Save ONLY the player's name in customerName so the matrix never shows the phone number
+            customerName: guestName,
             customerEmail: frontDeskEmail,
             totalCourts: Number(totalCourts),
-          })
-        )
+          });
+
+          // Store phone number in its dedicated column when provided
+          const bookingRecord = Array.isArray(res.data) ? res.data[0] : res.data;
+          if (res.success && guestPhone && bookingRecord) {
+            if (bookingRecord.id) {
+              await supabase
+                .from('bookings')
+                .update({ customer_phone: guestPhone })
+                .eq('id', bookingRecord.id);
+            } else if (bookingRecord.booking_code) {
+              await supabase
+                .from('bookings')
+                .update({ customer_phone: guestPhone })
+                .eq('booking_code', bookingRecord.booking_code);
+            }
+          }
+
+          return res;
+        })
       );
 
       const failed = results.find((r) => !r.success);
@@ -1186,6 +1213,7 @@ export default function Dashboard({
       await fetchVenueBookings();
       setSelectedSlots([]);
       setWalkInName('');
+      setWalkInPhone('');
       setIsBookingMode(false);
     } catch (err: any) {
       console.error('Front-desk booking error:', err);
@@ -1806,9 +1834,9 @@ export default function Dashboard({
                       {isSwapping
                         ? 'Updating court assignment in Supabase...'
                         : draggedCell
-                        ? `Dragging ${
-                            draggedCell.booking.customerName || 'Walk-in'
-                          } from Court ${draggedCell.court} (${
+                        ? `Dragging ${getMatrixBookerLabel(
+                            draggedCell.booking
+                          )} from Court ${draggedCell.court} (${
                             draggedCell.time
                           }) — drop onto any court at ${draggedCell.time}`
                         : 'Drag any booked red cell left or right and drop it onto another court in the same hour to swap or move.'}
@@ -1834,12 +1862,12 @@ export default function Dashboard({
                     <span className="line-clamp-2 font-semibold text-black/70 dark:text-[#F7F8F4]/80">
                       {Array.from(
                         new Set(
-                          selectedBookedCells.map(
-                            (c) =>
-                              c.booking.customerName ||
-                              c.booking.customerEmail ||
-                              'Walk-in'
-                          )
+                          selectedBookedCells.map((c) => {
+                            const name = getMatrixBookerLabel(c.booking);
+                            return c.booking.customerPhone
+                              ? `${name} (${c.booking.customerPhone})`
+                              : name;
+                          })
                         )
                       ).join(', ')}
                     </span>
@@ -1928,8 +1956,15 @@ export default function Dashboard({
                       type="text"
                       value={walkInName}
                       onChange={(e) => setWalkInName(e.target.value)}
-                      placeholder="Player name / phone (optional)"
-                      className="rounded-lg border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-3 py-1.5 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none w-52"
+                      placeholder="Player name (optional)"
+                      className="rounded-lg border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-3 py-1.5 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none w-44"
+                    />
+                    <input
+                      type="tel"
+                      value={walkInPhone}
+                      onChange={(e) => setWalkInPhone(e.target.value)}
+                      placeholder="Phone number (optional)"
+                      className="rounded-lg border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-3 py-1.5 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none w-44"
                     />
                   </div>
 
@@ -2100,6 +2135,9 @@ export default function Dashboard({
                           const guestName = booking
                             ? getMatrixBookerLabel(booking)
                             : 'Walk-in';
+                          const guestTooltip = booking?.customerPhone
+                            ? `${guestName} · ${booking.customerPhone}`
+                            : guestName;
 
                           const cellGridBorders = [
                             rowIdx > 0 && (!cluster || cluster.topEdge)
@@ -2175,14 +2213,14 @@ export default function Dashboard({
                                 title={
                                   isSwapMode
                                     ? isBooked
-                                      ? `Drag ${guestName} (Court ${courtNum}) to swap or move`
+                                      ? `Drag ${guestTooltip} (Court ${courtNum}) to swap or move`
                                       : isValidDropTarget
                                       ? `Drop here to move to Court ${courtNum}`
                                       : 'Available'
                                     : isBooked
                                     ? isBookedSelected
-                                      ? `Selected (${guestName}) — click to unselect`
-                                      : `Booked (${guestName}) — click to select`
+                                      ? `Selected (${guestTooltip}) — click to unselect`
+                                      : `Booked (${guestTooltip}) — click to select`
                                     : isBookingMode
                                     ? isOpenSelected
                                       ? 'Selected — click to unselect'
@@ -2674,7 +2712,8 @@ export default function Dashboard({
                           {b.venue}{' '}
                           {(b.customerName || b.customerEmail) && (
                             <span className="text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/60">
-                              ({b.customerName || b.customerEmail})
+                              ({b.customerName || b.customerEmail}
+                              {b.customerPhone ? ` · ${b.customerPhone}` : ''})
                             </span>
                           )}
                         </p>
