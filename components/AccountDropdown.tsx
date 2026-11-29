@@ -8,7 +8,6 @@ import {
   Building2,
   ShieldCheck,
   LogOut,
-  ChevronDown,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { partnerService } from '@/lib/services/partnerService';
@@ -89,26 +88,24 @@ export default function AccountDropdown({
 
   return (
     <div className="relative">
+      {/* Avatar-only trigger button */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex items-center gap-2 rounded-full border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] py-1 pl-1.5 pr-3 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/10"
+        aria-label="Account menu"
+        className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-0.5 transition hover:ring-2 hover:ring-[#81971d]/40 dark:hover:ring-[#d8ff3e]/40"
       >
         {profile?.avatar_url ? (
           <img
             src={profile.avatar_url}
             alt={displayName}
-            className="h-7 w-7 rounded-full object-cover"
+            className="h-full w-full rounded-full object-cover"
           />
         ) : (
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[11px] font-black text-[#d8ff3e] dark:text-[#101310]">
+          <span className="grid h-full w-full place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-xs font-black text-[#d8ff3e] dark:text-[#101310]">
             {initials}
           </span>
         )}
-        <span className="hidden max-w-[110px] truncate sm:inline">
-          {displayName}
-        </span>
-        <ChevronDown size={14} className="opacity-60" />
       </button>
 
       {open && (
