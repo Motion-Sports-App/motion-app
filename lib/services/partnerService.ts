@@ -37,6 +37,7 @@ export interface CoachApplicationData {
   experiences: CoachingExperienceItem[];
 }
 
+// Update status union on CoachVenueAffiliation:
 export interface CoachVenueAffiliation {
   id: string;
   coach_user_id: string | null;
@@ -50,7 +51,12 @@ export interface CoachVenueAffiliation {
   venue_id?: string | null;
   venue_name?: string | null;
   initiated_by?: 'coach' | 'venue';
-  status: 'pending_venue_approval' | 'pending_coach_approval' | 'approved' | 'rejected';
+  status:
+    | 'pending_motion_approval'
+    | 'pending_venue_approval'
+    | 'pending_coach_approval'
+    | 'approved'
+    | 'rejected';
   created_at?: string;
 }
 
@@ -87,7 +93,7 @@ export const partnerService = {
           .select('status')
           .eq('coach_user_id', userId)
           .is('venue_id', null)
-          .in('status', ['pending', 'pending_venue_approval', 'approved'])
+          .in('status', ['pending', 'pending_motion_approval', 'approved'])
           .order('created_at', { ascending: false })
           .limit(1),
       ]);
@@ -198,6 +204,7 @@ export const partnerService = {
   },
 
   // 1. Register standalone Coach Profile on Motion
+  // 1. Register standalone Coach Profile on Motion (goes to Motion HQ Control Center for approval)
   async submitCoachApplication(userId: string, data: CoachApplicationData) {
     try {
       const { data: existing, error: checkError } = await supabase
@@ -205,6 +212,7 @@ export const partnerService = {
         .select('id, status')
         .eq('coach_user_id', userId)
         .is('venue_id', null)
+        .in('status', ['pending', 'pending_motion_approval', 'approved'])
         .limit(1);
 
       if (checkError) throw checkError;
@@ -212,11 +220,22 @@ export const partnerService = {
       if (existing && existing.length > 0) {
         return {
           success: false,
-          error: 'You already have an active coach profile on Motion.',
+          error:
+            existing[0].status === 'approved'
+              ? 'You already have an approved coach profile on Motion.'
+              : 'Your coach application is already under review by Motion HQ.',
           alreadyExists: true,
           status: existing[0].status,
         };
       }
+
+      // Clean up any previously rejected standalone row so re-application succeeds cleanly
+      await supabase
+        .from('coach_venue_affiliations')
+        .delete()
+        .eq('coach_user_id', userId)
+        .is('venue_id', null)
+        .eq('status', 'rejected');
 
       const { data: result, error } = await supabase
         .from('coach_venue_affiliations')
@@ -232,7 +251,7 @@ export const partnerService = {
             employment_type: 'coach',
             venue_id: null,
             initiated_by: 'coach',
-            status: 'approved',
+            status: 'pending_motion_approval',
           },
         ])
         .select();
@@ -241,7 +260,7 @@ export const partnerService = {
         if (error.code === '23505') {
           return {
             success: false,
-            error: 'You already have an active coach profile on Motion.',
+            error: 'Your coach application is already under review.',
             alreadyExists: true,
           };
         }
@@ -546,6 +565,99 @@ export const partnerService = {
       return { success: true };
     } catch (error: any) {
       console.error('removeCoachAffiliation Error:', error);
+      return { success: false, error: error.message };
+    }
+  },
+
+  // Motion HQ Admin: Get all pending certified coach applications
+  async getPendingCoachApplications(): Promise<CoachVenueAffiliation[]> {
+    try {
+      const { data, error } = await supabase
+        .from('coach_venue_affiliations')
+        .select('*')
+        .is('venue_id', null)
+        .in('status', ['pending', 'pending_motion_approval'])
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return (data || []) as CoachVenueAffiliation[];
+    } catch (error) {
+      console.error('getPendingCoachApplications Error:', error);
+      return [];
+    }
+  },
+
+  // Motion HQ Admin: Get all approved certified coaches
+  async getActiveCoaches(): Promise<CoachVenueAffiliation[]> {
+    try {
+      const { data, error } = await supabase
+        .from('coach_venue_affiliations')
+        .select('*')
+        .is('venue_id', null)
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return (data || []) as CoachVenueAffiliation[];
+    } catch (error) {
+      console.error('getActiveCoaches Error:', error);
+      return [];
+    }
+  },
+
+  // Motion HQ Admin: Approve certified coach application
+  async approveCoachApplication(applicationId: string) {
+    try {
+      const { data, error } = await supabase
+        .from('coach_venue_affiliations')
+        .update({ status: 'approved' })
+        .eq('id', applicationId)
+        .select();
+
+      if (error) throw error;
+      return { success: true, data };
+    } catch (error: any) {
+      console.error('approveCoachApplication Error:', error);
+      return { success: false, error: error.message };
+    }
+  },
+
+  // Motion HQ Admin: Reject certified coach application
+  async rejectCoachApplication(applicationId: string) {
+    try {
+      const { data, error } = await supabase
+        .from('coach_venue_affiliations')
+        .update({ status: 'rejected' })
+        .eq('id', applicationId)
+        .select();
+
+      if (error) throw error;
+      return { success: true, data };
+    } catch (error: any) {
+      console.error('rejectCoachApplication Error:', error);
+      return { success: false, error: error.message };
+    }
+  },
+
+  // Motion HQ Admin: Remove coach profile & all venue affiliations
+  async deleteCoachProfileAndAffiliations(coachUserId: string | null, fallbackId: string) {
+    try {
+      if (coachUserId) {
+        const { error } = await supabase
+          .from('coach_venue_affiliations')
+          .delete()
+          .eq('coach_user_id', coachUserId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('coach_venue_affiliations')
+          .delete()
+          .eq('id', fallbackId);
+        if (error) throw error;
+      }
+      return { success: true };
+    } catch (error: any) {
+      console.error('deleteCoachProfileAndAffiliations Error:', error);
       return { success: false, error: error.message };
     }
   },

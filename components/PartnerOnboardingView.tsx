@@ -51,18 +51,20 @@ export default function PartnerOnboardingView({
 }: {
   user: any;
   venues: Venue[];
-  initialMode?: 'venue_form' | 'coach_form';
+  initialMode?: 'venue_form' | 'coach_form' | 'apply_venue';
   onBack: () => void;
   onAuthModalOpen: () => void;
   onCoachRegistered?: () => void;
 }) {
-  const [mode, setMode] = useState<'venue_form' | 'coach_form' | 'success'>(initialMode);
+  const [mode, setMode] = useState<'venue_form' | 'coach_form' | 'apply_venue' | 'success'>(initialMode);
+  const [selectedAffiliateVenueId, setSelectedAffiliateVenueId] = useState('');
+  const [coachLinks, setCoachLinks] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
   const [venueAppStatus, setVenueAppStatus] = useState<'pending_motion_approval' | 'approved' | null>(null);
-  const [coachAppStatus, setCoachAppStatus] = useState<'pending_venue_approval' | 'approved' | null>(null);
+  const [coachAppStatus, setCoachAppStatus] = useState<'pending_motion_approval' | 'approved' | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(true);
 
   useEffect(() => {
@@ -114,11 +116,16 @@ export default function PartnerOnboardingView({
       coachStatus === 'approved'
         ? 'approved'
         : coachStatus
-        ? 'pending_venue_approval'
+        ? 'pending_motion_approval'
         : null
     );
+    if (coachStatus === 'approved') {
+      onCoachRegistered?.();
+      const links = await partnerService.getCoachAffiliations(user.id, user.email);
+      setCoachLinks(links.filter((l) => l.venue_id));
+    }
     setCheckingStatus(false);
-  }, [user?.id]);
+  }, [user?.id, user?.email, onCoachRegistered]);
 
   useEffect(() => {
     fetchApplicationStatuses();
@@ -208,7 +215,7 @@ export default function PartnerOnboardingView({
   };
 
   if (!user) {
-    const isCoachView = initialMode === 'coach_form';
+    const isCoachView = initialMode === 'coach_form' || initialMode === 'apply_venue';
     return (
       <section className="mx-auto min-h-[75vh] max-w-3xl px-5 py-12 text-center">
         <button
@@ -296,7 +303,7 @@ export default function PartnerOnboardingView({
   const handleCoachSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isCoachLocked) {
-      setErrorMsg('You already have an active coach profile on Motion.');
+      setErrorMsg('You already have an active or pending coach application on Motion.');
       return;
     }
 
@@ -342,18 +349,17 @@ export default function PartnerOnboardingView({
     setSubmitting(false);
 
     if (res.success) {
-      setCoachAppStatus('approved');
+      setCoachAppStatus('pending_motion_approval');
       await fetchApplicationStatuses();
-      onCoachRegistered?.();
       setSuccessMsg(
-        'Your coach profile is live! You can manage sessions, accept venue invites, and customize your coach credentials anytime.'
+        'Your coach application has been submitted! Motion HQ will review your credentials and notify you once certified.'
       );
       setMode('success');
     } else if (res.error?.includes('duplicate')) {
-      setCoachAppStatus('approved');
-      setErrorMsg('You already have an active coach profile.');
+      setCoachAppStatus('pending_motion_approval');
+      setErrorMsg('Your coach application is already under review by Motion HQ.');
     } else {
-      setErrorMsg(res.error || 'Failed to submit application.');
+      setErrorMsg(res.error || 'Failed to submit coach application.');
     }
   };
 
@@ -583,18 +589,32 @@ export default function PartnerOnboardingView({
             Coach Registration
           </h1>
           <p className="text-xs text-black/55 dark:text-[#F7F8F4]/65 mt-1">
-            Apply to become a certified coach on Motion. Once registered, you can connect or apply to specific venues anytime from your Coach Portal.
+            Apply to become a certified coach on Motion. Once approved by Motion HQ, you can apply to specific venues anytime from your account menu.
           </p>
 
           {!checkingStatus && isCoachLocked ? (
             <div className="mt-6 rounded-2xl border border-[#81971d]/30 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-6 text-center">
-              <CheckCircle2 className="mx-auto text-[#81971d] dark:text-[#d8ff3e]" size={36} />
-              <h2 className="mt-3 text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
-                Your Coach Profile is Active
-              </h2>
-              <p className="mt-1 text-xs text-black/60 dark:text-[#F7F8F4]/65">
-                Open your Dashboard to manage coaching sessions or apply to affiliate with specific venues.
-              </p>
+              {coachAppStatus === 'approved' ? (
+                <>
+                  <CheckCircle2 className="mx-auto text-[#81971d] dark:text-[#d8ff3e]" size={36} />
+                  <h2 className="mt-3 text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
+                    You&apos;re a Certified Coach on Motion
+                  </h2>
+                  <p className="mt-1 text-xs text-black/60 dark:text-[#F7F8F4]/65">
+                    Open your Dashboard from your account menu or use Apply to a Venue to connect with partner venues.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Clock className="mx-auto text-[#81971d] dark:text-[#d8ff3e]" size={36} />
+                  <h2 className="mt-3 text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
+                    Coach Application Under Review
+                  </h2>
+                  <p className="mt-1 text-xs text-black/60 dark:text-[#F7F8F4]/65">
+                    Motion HQ is reviewing your coaching credentials. Once approved, you&apos;ll unlock your Coach Dashboard and can apply to venues.
+                  </p>
+                </>
+              )}
               <button
                 type="button"
                 onClick={onBack}
@@ -833,6 +853,132 @@ export default function PartnerOnboardingView({
           >
             Return to Discovery
           </button>
+        </div>
+      )}
+
+      {/* APPLY TO A VENUE (FOR CERTIFIED COACHES) */}
+      {mode === 'apply_venue' && (
+        <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:p-10 shadow-sm">
+          <p className="text-xs font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">
+            COACH AFFILIATIONS
+          </p>
+          <h1 className="mt-1 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">
+            Apply to a Venue
+          </h1>
+          <p className="text-xs text-black/55 dark:text-[#F7F8F4]/65 mt-1">
+            Choose a partner venue on Motion to apply to coach at. The venue owner will review your application in their Control Center.
+          </p>
+
+          {!checkingStatus && coachAppStatus !== 'approved' ? (
+            <div className="mt-6 rounded-2xl border border-[#81971d]/30 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-6 text-center">
+              <ShieldAlert className="mx-auto text-[#81971d] dark:text-[#d8ff3e]" size={36} />
+              <h2 className="mt-3 text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
+                Certified Coach Account Required
+              </h2>
+              <p className="mt-1 text-xs text-black/60 dark:text-[#F7F8F4]/65">
+                {coachAppStatus === 'pending_motion_approval'
+                  ? 'Your coach application is currently being reviewed by Motion HQ. Once approved, you can apply to venues here.'
+                  : 'Please apply to become a certified coach on Motion first before applying to specific venues.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setMode('coach_form')}
+                className="mt-5 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-6 py-2.5 text-xs font-black text-white dark:text-[#101310]"
+              >
+                {coachAppStatus === 'pending_motion_approval'
+                  ? 'View Application Status'
+                  : 'Apply as a Coach'}
+              </button>
+            </div>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!selectedAffiliateVenueId) return;
+                const targetVenue = venues.find((v) => v.id === selectedAffiliateVenueId);
+                if (!targetVenue) return;
+
+                setSubmitting(true);
+                setErrorMsg('');
+                const res = await partnerService.applyCoachToVenue(
+                  user.id,
+                  { id: targetVenue.id, name: targetVenue.name },
+                  {
+                    coachName:
+                      user.user_metadata?.full_name || user.email?.split('@')[0],
+                    coachEmail: user.email,
+                  }
+                );
+                setSubmitting(false);
+
+                if (!res.success) {
+                  setErrorMsg(res.error || 'Could not send venue application.');
+                  return;
+                }
+
+                setSuccessMsg(
+                  `Your coaching application has been sent to ${targetVenue.name}! They will review it in their Venue Control Center.`
+                );
+                setMode('success');
+              }}
+              className="mt-6 space-y-5"
+            >
+              <div>
+                <label className="block text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                  Select Partner Venue *
+                </label>
+                <select
+                  required
+                  value={selectedAffiliateVenueId}
+                  onChange={(e) => setSelectedAffiliateVenueId(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                >
+                  <option value="">Choose a venue...</option>
+                  {venues
+                    .filter(
+                      (v) =>
+                        !coachLinks.some(
+                          (link) =>
+                            link.venue_id === v.id &&
+                            [
+                              'approved',
+                              'pending_venue_approval',
+                              'pending_coach_approval',
+                            ].includes(link.status)
+                        )
+                    )
+                    .map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name} ({v.area} · {v.sport})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {errorMsg && (
+                <p className="text-xs font-bold text-red-600 dark:text-red-400">
+                  {errorMsg}
+                </p>
+              )}
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="rounded-full border border-black/10 dark:border-white/10 px-6 py-3 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || !selectedAffiliateVenueId}
+                  className="flex-1 rounded-full bg-[#d8ff3e] py-3 text-xs font-black text-[#101310] hover:bg-[#c9f02e] disabled:opacity-50"
+                >
+                  {submitting ? 'Sending Application...' : 'Send Application to Venue'}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       )}
     </section>

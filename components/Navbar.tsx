@@ -11,11 +11,13 @@ export default function Navbar({
   profile,
   activeView,
   partnerMode,
+  hasActiveCoach,
   onNavigate,
   onProfileOpen,
   onBookingsOpen,
   onForVenuesOpen,
   onForCoachesOpen,
+  onApplyToVenueOpen,
   onVenueAdminOpen,
   onMotionAdminOpen,
   onAuthModalOpen,
@@ -23,12 +25,14 @@ export default function Navbar({
   user: any;
   profile?: UserProfile | null;
   activeView?: string;
-  partnerMode?: 'venue_form' | 'coach_form';
+  partnerMode?: 'venue_form' | 'coach_form' | 'apply_venue';
+  hasActiveCoach?: boolean;
   onNavigate: (targetId?: string) => void;
   onProfileOpen: () => void;
   onBookingsOpen: () => void;
   onForVenuesOpen: () => void;
   onForCoachesOpen: () => void;
+  onApplyToVenueOpen?: () => void;
   onVenueAdminOpen: () => void;
   onMotionAdminOpen: () => void;
   onAuthModalOpen: () => void;
@@ -106,8 +110,10 @@ export default function Navbar({
             <AccountDropdown
               user={user}
               profile={profile}
+              hasActiveCoach={hasActiveCoach}
               onProfileOpen={onProfileOpen}
               onBookingsOpen={onBookingsOpen}
+              onApplyToVenueOpen={onApplyToVenueOpen}
               onVenueAdminOpen={onVenueAdminOpen}
               onMotionAdminOpen={onMotionAdminOpen}
             />

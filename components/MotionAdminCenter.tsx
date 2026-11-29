@@ -1,17 +1,26 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ArrowLeft,
-  ShieldCheck,
   RefreshCw,
-  Trash2,
   Search,
+  Building2,
+  UserCheck,
+  Check,
   X,
+  Trash2,
+  Briefcase,
+  Loader2,
+  ShieldAlert,
 } from 'lucide-react';
-import { partnerService } from '@/lib/services/partnerService';
+import {
+  partnerService,
+  type CoachVenueAffiliation,
+} from '@/lib/services/partnerService';
 
-const MOTION_EMPLOYEE_EMAILS = [
+const SUPER_ADMINS = [
+  'darylhsu45@gmail.com',
   'mingtan0403@gmail.com',
   'motionsportsapp@gmail.com',
   'kvorakijkamjorn@gmail.com',
@@ -24,356 +33,544 @@ export default function MotionAdminCenter({
 }: {
   user: any;
   onBack: () => void;
-  onVenueApproved: () => void;
+  onVenueApproved?: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<'applications' | 'active_venues'>('applications');
-  const [applications, setApplications] = useState<any[]>([]);
-  const [venues, setVenues] = useState<any[]>([]);
+  const [entityTab, setEntityTab] = useState<'venues' | 'coaches'>('venues');
+  const [subTab, setSubTab] = useState<'pending' | 'active'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
 
-  const isMotionEmployee =
-    user?.email &&
-    (MOTION_EMPLOYEE_EMAILS.includes(user.email.toLowerCase()) ||
-      user?.user_metadata?.is_motion_admin === true);
+  // Venue states
+  const [pendingVenues, setPendingVenues] = useState<any[]>([]);
+  const [activeVenues, setActiveVenues] = useState<any[]>([]);
+
+  // Coach states
+  const [pendingCoaches, setPendingCoaches] = useState<CoachVenueAffiliation[]>([]);
+  const [activeCoaches, setActiveCoaches] = useState<CoachVenueAffiliation[]>([]);
+
+  const isSuperAdmin = Boolean(
+    user?.email && SUPER_ADMINS.includes(user.email.toLowerCase())
+  );
+
+  const loadAllData = useCallback(async () => {
+    setLoading(true);
+    const [pVenues, aVenues, pCoaches, aCoaches] = await Promise.all([
+      partnerService.getPendingVenueApplications(),
+      partnerService.getAllVenues(),
+      partnerService.getPendingCoachApplications(),
+      partnerService.getActiveCoaches(),
+    ]);
+    setPendingVenues(pVenues);
+    setActiveVenues(aVenues);
+    setPendingCoaches(pCoaches);
+    setActiveCoaches(aCoaches);
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
-    if (isMotionEmployee) {
-      loadData();
+    if (isSuperAdmin) {
+      loadAllData();
     }
-  }, [isMotionEmployee]);
+  }, [isSuperAdmin, loadAllData]);
 
-  async function loadData() {
-    setLoading(true);
-    try {
-      const [appsData, venuesData] = await Promise.all([
-        partnerService.getPendingVenueApplications(),
-        partnerService.getAllVenues(),
-      ]);
-
-      setApplications(appsData || []);
-      setVenues(venuesData || []);
-    } catch (err) {
-      console.error('Failed to load control center data:', err);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const filteredApplications = useMemo(() => {
+  const filteredPendingVenues = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return applications;
+    if (!q) return pendingVenues;
+    return pendingVenues.filter((v) =>
+      `${v.name || ''} ${v.id || ''} ${v.user_id || ''} ${v.applicant_email || ''} ${v.area || ''}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [pendingVenues, searchQuery]);
 
-    return applications.filter((app) => {
-      const name = String(app.name || '').toLowerCase();
-      const venueId = String(app.id || '').toLowerCase();
-      const ownerId = String(app.owner_id || app.user_id || '').toLowerCase();
-      return name.includes(q) || venueId.includes(q) || ownerId.includes(q);
-    });
-  }, [applications, searchQuery]);
-
-  const filteredVenues = useMemo(() => {
+  const filteredActiveVenues = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return venues;
+    if (!q) return activeVenues;
+    return activeVenues.filter((v) =>
+      `${v.name || ''} ${v.id || ''} ${v.owner_id || ''} ${v.user_id || ''} ${v.area || ''}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [activeVenues, searchQuery]);
 
-    return venues.filter((venue) => {
-      const name = String(venue.name || '').toLowerCase();
-      const venueId = String(venue.id || '').toLowerCase();
-      const ownerId = String(venue.owner_id || venue.user_id || '').toLowerCase();
-      return name.includes(q) || venueId.includes(q) || ownerId.includes(q);
-    });
-  }, [venues, searchQuery]);
+  const filteredPendingCoaches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return pendingCoaches;
+    return pendingCoaches.filter((c) =>
+      `${c.coach_name || ''} ${c.coach_email || ''} ${c.sport || ''} ${c.coach_user_id || ''}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [pendingCoaches, searchQuery]);
 
-  const handleApprove = async (
-    appId: string,
-    applicantEmail?: string,
-    venueName?: string
-  ) => {
-    setActionId(appId);
-    try {
-      const res = await partnerService.approveVenueApplication(appId);
+  const filteredActiveCoaches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return activeCoaches;
+    return activeCoaches.filter((c) =>
+      `${c.coach_name || ''} ${c.coach_email || ''} ${c.sport || ''} ${c.coach_user_id || ''}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [activeCoaches, searchQuery]);
 
-      if (res.success) {
-        if (applicantEmail) {
-          console.log('Sending approval email to:', applicantEmail);
-
-          const emailRes = await fetch('/api/send-approval-email', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email: applicantEmail,
-              venueName: venueName || 'Your Venue',
-            }),
-          });
-
-          const emailData = await emailRes.json();
-          console.log('Email API Result:', emailData);
-
-          if (!emailRes.ok) {
-            alert(`Approved, but email dispatch failed: ${emailData.error}`);
-          }
-        } else {
-          alert('Approved venue, but no applicant email was found on this record to notify.');
-        }
-
-        onVenueApproved();
-        await loadData();
-      } else {
-        alert(res.error || 'Failed to approve application.');
-      }
-    } catch (err: any) {
-      console.error('Error approving application:', err);
-      alert(`Approval error: ${err.message}`);
-    } finally {
-      setActionId(null);
-    }
-  };
-
-  const handleReject = async (id: string) => {
-    setActionId(id);
-    await partnerService.rejectVenueApplication(id);
-    setActionId(null);
-    await loadData();
-  };
-
-  const handleDeleteVenue = async (venueId: string, ownerId: string, venueName: string) => {
-    if (
-      !confirm(
-        `Are you sure you want to delete active venue "${venueName}" and reset the application for testing?`
-      )
-    ) {
-      return;
-    }
-
-    setActionId(venueId);
-    try {
-      const res = await partnerService.deleteVenueAndResetUser(venueId, ownerId);
-      if (res.success) {
-        setVenues((prev) => prev.filter((v) => v.id !== venueId));
-        await loadData();
-      } else {
-        alert(`Delete failed: ${res.error}`);
-      }
-    } catch (err: any) {
-      console.error('Error deleting venue:', err);
-      alert(`Error deleting venue: ${err.message}`);
-    } finally {
-      setActionId(null);
-    }
-  };
-
-  if (!isMotionEmployee) {
+  if (!isSuperAdmin) {
     return (
-      <section className="mx-auto min-h-[70vh] max-w-2xl px-5 py-16 text-center">
-        <button
-          onClick={onBack}
-          className="mb-6 flex items-center gap-2 text-sm font-bold text-black/55 dark:text-[#F7F8F4]/60 hover:text-black dark:hover:text-[#F7F8F4]"
-        >
-          <ArrowLeft size={17} /> Back
-        </button>
-        <div className="rounded-3xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 p-8 shadow-sm">
-          <ShieldCheck className="mx-auto text-red-600 dark:text-red-400" size={40} />
-          <h1 className="mt-4 text-2xl font-black text-red-950 dark:text-red-200">Access Restricted</h1>
-          <p className="mt-2 text-xs text-red-800 dark:text-red-300 leading-5">
-            The Motion Affiliation Requester Center is strictly reserved for Motion team members.
+      <section className="mx-auto min-h-[75vh] max-w-3xl px-5 py-12 text-center">
+        <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-10">
+          <ShieldAlert className="mx-auto text-red-500" size={40} />
+          <h1 className="mt-4 text-2xl font-black">Restricted Access</h1>
+          <p className="mt-2 text-xs text-black/60 dark:text-[#F7F8F4]/60">
+            This area is restricted to Motion HQ administrators.
           </p>
+          <button
+            onClick={onBack}
+            className="mt-6 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-6 py-2.5 text-xs font-black text-white dark:text-[#101310]"
+          >
+            Back to Discovery
+          </button>
         </div>
       </section>
     );
   }
 
   return (
-    <section className="mx-auto min-h-[80vh] max-w-5xl px-5 py-10 lg:px-8 lg:py-14">
+    <section className="mx-auto min-h-[85vh] max-w-6xl px-5 py-8 lg:px-8">
       <button
         onClick={onBack}
         className="mb-6 flex items-center gap-2 text-sm font-bold text-black/55 dark:text-[#F7F8F4]/60 hover:text-black dark:hover:text-[#F7F8F4]"
       >
-        <ArrowLeft size={17} /> Back to dashboard
+        <ArrowLeft size={16} /> Back to dashboard
       </button>
 
-      <div className="flex flex-col gap-4 border-b border-black/10 dark:border-white/10 pb-6 sm:flex-row sm:items-center sm:justify-between">
+      {/* HEADER */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-black/10 dark:border-white/10 pb-6">
         <div>
-          <span className="rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-3 py-1 text-[10px] font-black text-[#d8ff3e] dark:text-[#101310]">
+          <span className="inline-block rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#d8ff3e] dark:text-[#101310]">
             INTERNAL HQ ONLY
           </span>
-          <h1 className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">Motion HQ Control Center</h1>
+          <h1 className="mt-2.5 text-3xl sm:text-4xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
+            Motion HQ Control Center
+          </h1>
           <p className="mt-1 text-xs text-black/55 dark:text-[#F7F8F4]/60">
-            Manage venue approvals and clear test venue records.
+            Manage venue &amp; certified coach approvals and clear test records.
           </p>
         </div>
 
-        <button
-          onClick={loadData}
-          disabled={loading}
-          className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-4 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] shadow-xs hover:bg-black/5 dark:hover:bg-white/10 transition"
-        >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* ENTITY SWITCHER: VENUES VS COACHES */}
+          <div className="inline-flex items-center rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setEntityTab('venues');
+                setSubTab('pending');
+              }}
+              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black transition ${
+                entityTab === 'venues'
+                  ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
+                  : 'text-black/60 dark:text-[#F7F8F4]/65 hover:text-black dark:hover:text-[#F7F8F4]'
+              }`}
+            >
+              <Building2 size={14} />
+              Venues
+              {pendingVenues.length > 0 && (
+                <span className="ml-1 rounded-full bg-[#d8ff3e] dark:bg-[#101310] px-1.5 py-0.2 text-[10px] font-black text-[#101310] dark:text-[#d8ff3e]">
+                  {pendingVenues.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEntityTab('coaches');
+                setSubTab('pending');
+              }}
+              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black transition ${
+                entityTab === 'coaches'
+                  ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
+                  : 'text-black/60 dark:text-[#F7F8F4]/65 hover:text-black dark:hover:text-[#F7F8F4]'
+              }`}
+            >
+              <UserCheck size={14} />
+              Coaches
+              {pendingCoaches.length > 0 && (
+                <span className="ml-1 rounded-full bg-[#d8ff3e] dark:bg-[#101310] px-1.5 py-0.2 text-[10px] font-black text-[#101310] dark:text-[#d8ff3e]">
+                  {pendingCoaches.length}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={loadAllData}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] px-4 py-2 text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+        </div>
       </div>
 
-      {/* Search Bar */}
+      {/* SEARCH BAR */}
       <div className="mt-6">
-        <label className="flex items-center gap-3 rounded-2xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-4 py-3 shadow-xs focus-within:border-black dark:focus-within:border-[#d8ff3e]">
-          <Search size={16} className="shrink-0 text-black/40 dark:text-[#F7F8F4]/40" />
+        <div className="relative">
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-black/40 dark:text-[#F7F8F4]/40"
+          />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by venue name, venue ID, or owner ID..."
-            className="min-w-0 flex-1 bg-transparent text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none placeholder:text-black/40 dark:placeholder:text-[#F7F8F4]/40"
+            placeholder={
+              entityTab === 'venues'
+                ? 'Search by venue name, venue ID, or owner ID...'
+                : 'Search by coach name, email, sport, or user ID...'
+            }
+            className="w-full rounded-full border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] py-3 pl-11 pr-4 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
           />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="rounded-full p-1 text-black/40 dark:text-[#F7F8F4]/40 hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-[#F7F8F4]"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </label>
+        </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="mt-6 flex border-b border-black/10 dark:border-white/10 text-xs font-bold">
+      {/* SUB-TABS: PENDING VS ACTIVE */}
+      <div className="mt-5 flex items-center gap-6 border-b border-black/10 dark:border-white/10">
         <button
-          onClick={() => setActiveTab('applications')}
-          className={`pb-3 px-4 ${
-            activeTab === 'applications'
-              ? 'border-b-2 border-black dark:border-[#d8ff3e] text-[#101310] dark:text-[#d8ff3e]'
-              : 'text-black/40 dark:text-[#F7F8F4]/50 hover:text-black/70 dark:hover:text-[#F7F8F4]'
+          type="button"
+          onClick={() => setSubTab('pending')}
+          className={`pb-3 text-xs font-black transition border-b-2 ${
+            subTab === 'pending'
+              ? 'border-[#101310] dark:border-[#d8ff3e] text-[#101310] dark:text-[#F7F8F4]'
+              : 'border-transparent text-black/45 dark:text-[#F7F8F4]/50 hover:text-black dark:hover:text-[#F7F8F4]'
           }`}
         >
-          Pending Applications ({filteredApplications.length})
+          {entityTab === 'venues'
+            ? `Pending Applications (${filteredPendingVenues.length})`
+            : `Pending Coach Applications (${filteredPendingCoaches.length})`}
         </button>
+
         <button
-          onClick={() => setActiveTab('active_venues')}
-          className={`pb-3 px-4 ${
-            activeTab === 'active_venues'
-              ? 'border-b-2 border-black dark:border-[#d8ff3e] text-[#101310] dark:text-[#d8ff3e]'
-              : 'text-black/40 dark:text-[#F7F8F4]/50 hover:text-black/70 dark:hover:text-[#F7F8F4]'
+          type="button"
+          onClick={() => setSubTab('active')}
+          className={`pb-3 text-xs font-black transition border-b-2 ${
+            subTab === 'active'
+              ? 'border-[#101310] dark:border-[#d8ff3e] text-[#101310] dark:text-[#F7F8F4]'
+              : 'border-transparent text-black/45 dark:text-[#F7F8F4]/50 hover:text-black dark:hover:text-[#F7F8F4]'
           }`}
         >
-          Active Venues ({filteredVenues.length})
+          {entityTab === 'venues'
+            ? `Active Venues (${filteredActiveVenues.length})`
+            : `Active Coaches (${filteredActiveCoaches.length})`}
         </button>
       </div>
 
-      {/* Tab Content */}
-      <div className="mt-6 space-y-4">
-        {loading ? (
-          <div className="p-12 text-center text-xs font-bold text-black/40 dark:text-[#F7F8F4]/50">Loading data...</div>
-        ) : activeTab === 'applications' ? (
-          filteredApplications.length > 0 ? (
-            filteredApplications.map((app) => {
-              const targetEmail = app.applicant_email || app.email || app.user_email;
-              const ownerId = app.owner_id || app.user_id || 'N/A';
-
-              return (
+      {/* CONTENT AREA */}
+      {loading ? (
+        <div className="mt-8 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
+          Loading HQ records...
+        </div>
+      ) : entityTab === 'venues' ? (
+        subTab === 'pending' ? (
+          filteredPendingVenues.length === 0 ? (
+            <div className="mt-6 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
+              No pending venue applications found.
+            </div>
+          ) : (
+            <div className="mt-6 space-y-4">
+              {filteredPendingVenues.map((app) => (
                 <div
                   key={app.id}
-                  className="flex flex-col gap-4 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-4 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:flex-row sm:items-center sm:justify-between shadow-xs"
                 >
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                        {app.sport}
-                      </span>
-                      <span className="rounded-full bg-amber-100 dark:bg-amber-500/20 px-2.5 py-0.5 text-[9px] font-black uppercase text-amber-800 dark:text-amber-300">
-                        {app.status ? app.status.replace('_', ' ') : 'PENDING'}
-                      </span>
-                    </div>
-                    <h3 className="mt-1 text-xl font-black text-[#101310] dark:text-[#F7F8F4]">{app.name}</h3>
-                    <p className="mt-0.5 font-mono text-xs text-black/60 dark:text-[#F7F8F4]/60">
-                      Venue ID: {app.id} · Owner ID: {ownerId}
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
+                      {app.sport} · {app.area}
+                    </span>
+                    <h3 className="mt-0.5 text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
+                      {app.name}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-black/55 dark:text-[#F7F8F4]/60">
+                      {app.address} · {app.total_courts} courts · ฿{app.price}/hr
                     </p>
-                    <p className="mt-1 text-[11px] text-black/40 dark:text-[#F7F8F4]/50">
-                      {app.area} · {app.address} · {app.total_courts} Courts @ ฿{app.price}/hr
+                    <p className="mt-1 text-[11px] font-mono text-black/45 dark:text-[#F7F8F4]/50">
+                      Applicant: {app.applicant_email || app.user_id}
                     </p>
-                    {targetEmail ? (
-                      <p className="mt-1 text-[11px] font-semibold text-black/40 dark:text-[#F7F8F4]/50">
-                        Applicant: {targetEmail}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-[11px] font-semibold text-red-400">
-                        No email recorded on application
-                      </p>
-                    )}
                   </div>
 
-                  <div className="flex items-center gap-2 border-t border-black/10 dark:border-white/10 pt-3 sm:border-0 sm:pt-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
+                      type="button"
                       disabled={actionId === app.id}
-                      onClick={() => handleApprove(app.id, targetEmail, app.name)}
-                      className="rounded-full bg-[#d8ff3e] px-5 py-2.5 text-xs font-black text-[#101310] hover:bg-[#c9f02e] disabled:opacity-50"
+                      onClick={async () => {
+                        setActionId(app.id);
+                        const res = await partnerService.approveVenueApplication(app.id);
+                        setActionId(null);
+                        if (!res.success) {
+                          alert(res.error);
+                          return;
+                        }
+                        await loadAllData();
+                        onVenueApproved?.();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#d8ff3e] px-4 py-2 text-xs font-black text-[#101310] hover:bg-[#cbf528] disabled:opacity-50"
                     >
-                      {actionId === app.id ? 'Publishing...' : 'Approve & Publish'}
+                      {actionId === app.id ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : (
+                        <Check size={14} />
+                      )}
+                      Approve
                     </button>
+
                     <button
+                      type="button"
                       disabled={actionId === app.id}
-                      onClick={() => handleReject(app.id)}
-                      className="rounded-full border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 px-4 py-2.5 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/25 disabled:opacity-50"
+                      onClick={async () => {
+                        setActionId(app.id);
+                        await partnerService.rejectVenueApplication(app.id);
+                        setActionId(null);
+                        await loadAllData();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-4 py-2 text-xs font-black text-white hover:bg-red-700 disabled:opacity-50"
                     >
-                      Decline
+                      <X size={14} /> Reject
                     </button>
                   </div>
                 </div>
-              );
-            })
-          ) : (
-            <div className="rounded-2xl border border-dashed border-black/20 dark:border-white/15 bg-transparent dark:bg-[#16171A] p-12 text-center text-xs font-bold text-black/40 dark:text-[#F7F8F4]/50">
-              {searchQuery
-                ? `No pending applications matching "${searchQuery}".`
-                : 'No pending venue applications found.'}
+              ))}
             </div>
           )
-        ) : filteredVenues.length > 0 ? (
-          filteredVenues.map((venue) => {
-            const ownerId = venue.owner_id || venue.user_id || 'N/A';
-
-            return (
+        ) : filteredActiveVenues.length === 0 ? (
+          <div className="mt-6 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
+            No active venues found.
+          </div>
+        ) : (
+          <div className="mt-6 space-y-3">
+            {filteredActiveVenues.map((venue) => (
               <div
                 key={venue.id}
-                className="flex flex-col gap-4 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-5 sm:flex-row sm:items-center sm:justify-between shadow-xs"
               >
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                      {venue.sport}
-                    </span>
-                    <span className="rounded-full bg-green-100 dark:bg-green-500/20 px-2.5 py-0.5 text-[9px] font-black uppercase text-green-700 dark:text-green-300">
-                      Active Venue
-                    </span>
-                  </div>
-                  <h3 className="mt-1 text-xl font-black text-[#101310] dark:text-[#F7F8F4]">{venue.name}</h3>
-                  <p className="mt-0.5 font-mono text-xs text-black/60 dark:text-[#F7F8F4]/60">
-                    Venue ID: {venue.id} · Owner ID: {ownerId}
-                  </p>
-                  <p className="mt-1 text-[11px] text-black/40 dark:text-[#F7F8F4]/50">
-                    {venue.area} · {venue.address} · {venue.total_courts} Courts @ ฿
-                    {venue.price_per_hour || venue.price}/hr
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
+                    {venue.sport} · {venue.area}
+                  </span>
+                  <h3 className="mt-0.5 text-base font-black text-[#101310] dark:text-[#F7F8F4]">
+                    {venue.name}
+                  </h3>
+                  <p className="mt-0.5 text-[11px] font-mono text-black/45 dark:text-[#F7F8F4]/50">
+                    ID: {venue.id} · Owner: {venue.owner_id || venue.user_id || 'N/A'}
                   </p>
                 </div>
 
                 <button
+                  type="button"
                   disabled={actionId === venue.id}
-                  onClick={() => handleDeleteVenue(venue.id, ownerId, venue.name)}
-                  className="flex items-center justify-center gap-1.5 rounded-full border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/15 px-4 py-2.5 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/25 disabled:opacity-50"
+                  onClick={async () => {
+                    if (
+                      !confirm(
+                        `Delete "${venue.name}" and reset its owner's application?`
+                      )
+                    ) {
+                      return;
+                    }
+                    setActionId(venue.id);
+                    const res = await partnerService.deleteVenueAndResetUser(
+                      venue.id,
+                      venue.owner_id || venue.user_id
+                    );
+                    setActionId(null);
+                    if (!res.success) {
+                      alert(res.error);
+                      return;
+                    }
+                    await loadAllData();
+                    onVenueApproved?.();
+                  }}
+                  className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-3.5 py-2 text-xs font-black text-red-600 dark:text-red-400 hover:bg-red-100"
                 >
-                  <Trash2 size={15} /> Delete Venue & Reset Account
+                  <Trash2 size={13} /> Delete Venue
                 </button>
               </div>
-            );
-          })
-        ) : (
-          <div className="rounded-2xl border border-dashed border-black/20 dark:border-white/15 bg-transparent dark:bg-[#16171A] p-12 text-center text-xs font-bold text-black/40 dark:text-[#F7F8F4]/50">
-            {searchQuery
-              ? `No active venues matching "${searchQuery}".`
-              : 'No active venues found in database.'}
+            ))}
           </div>
-        )}
-      </div>
+        )
+      ) : /* COACHES TAB */ subTab === 'pending' ? (
+        filteredPendingCoaches.length === 0 ? (
+          <div className="mt-6 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
+            No pending certified coach applications found.
+          </div>
+        ) : (
+          <div className="mt-6 space-y-4">
+            {filteredPendingCoaches.map((coach) => (
+              <div
+                key={coach.id}
+                className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-xs space-y-4"
+              >
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
+                      CERTIFIED COACH APPLICATION · {coach.sport}
+                    </span>
+                    <h3 className="mt-0.5 text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
+                      {coach.coach_name}
+                    </h3>
+                    <p className="mt-0.5 text-xs font-mono text-black/50 dark:text-[#F7F8F4]/60">
+                      {coach.coach_email} · User ID: {coach.coach_user_id}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={actionId === coach.id}
+                      onClick={async () => {
+                        setActionId(coach.id);
+                        const res = await partnerService.approveCoachApplication(
+                          coach.id
+                        );
+                        setActionId(null);
+                        if (!res.success) {
+                          alert(res.error);
+                          return;
+                        }
+                        await loadAllData();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#d8ff3e] px-4 py-2 text-xs font-black text-[#101310] hover:bg-[#cbf528] disabled:opacity-50"
+                    >
+                      {actionId === coach.id ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : (
+                        <Check size={14} />
+                      )}
+                      Approve Coach
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={actionId === coach.id}
+                      onClick={async () => {
+                        setActionId(coach.id);
+                        const res = await partnerService.rejectCoachApplication(
+                          coach.id
+                        );
+                        setActionId(null);
+                        if (!res.success) {
+                          alert(res.error);
+                          return;
+                        }
+                        await loadAllData();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-4 py-2 text-xs font-black text-white hover:bg-red-700 disabled:opacity-50"
+                    >
+                      <X size={14} /> Reject
+                    </button>
+                  </div>
+                </div>
+
+                {/* Pitch: Why should people hire you */}
+                {coach.bio && (
+                  <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
+                      Why should people hire you
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#101310] dark:text-[#F7F8F4]">
+                      {coach.bio}
+                    </p>
+                  </div>
+                )}
+
+                {/* Coaching Experience Timeline */}
+                {Array.isArray(coach.coaching_experiences) &&
+                  coach.coaching_experiences.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
+                        <Briefcase size={12} /> Coaching Experience (
+                        {coach.coaching_experiences.length})
+                      </p>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {coach.coaching_experiences.map((exp, i) => (
+                          <div
+                            key={exp.id || i}
+                            className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3.5 text-xs"
+                          >
+                            <p className="font-black text-[#101310] dark:text-[#F7F8F4]">
+                              {exp.role || 'Coach'} · {exp.organization}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-semibold text-[#81971d] dark:text-[#d8ff3e]">
+                              {exp.startDate} —{' '}
+                              {exp.isCurrent ? 'Present' : exp.endDate}
+                            </p>
+                            <p className="mt-1 text-[11px] text-black/65 dark:text-[#F7F8F4]/70">
+                              {exp.description}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+              </div>
+            ))}
+          </div>
+        )
+      ) : filteredActiveCoaches.length === 0 ? (
+        <div className="mt-6 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
+          No active certified coaches found.
+        </div>
+      ) : (
+        <div className="mt-6 space-y-3">
+          {filteredActiveCoaches.map((coach) => (
+            <div
+              key={coach.id}
+              className="flex flex-col gap-3 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-5 sm:flex-row sm:items-center sm:justify-between shadow-xs"
+            >
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
+                  CERTIFIED COACH · {coach.sport}
+                </span>
+                <h3 className="mt-0.5 text-base font-black text-[#101310] dark:text-[#F7F8F4]">
+                  {coach.coach_name}
+                </h3>
+                <p className="mt-0.5 text-[11px] font-mono text-black/45 dark:text-[#F7F8F4]/50">
+                  {coach.coach_email} · ID: {coach.coach_user_id}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={actionId === coach.id}
+                onClick={async () => {
+                  if (
+                    !confirm(
+                      `Remove certified coach "${coach.coach_name}" and all their venue affiliations?`
+                    )
+                  ) {
+                    return;
+                  }
+                  setActionId(coach.id);
+                  const res =
+                    await partnerService.deleteCoachProfileAndAffiliations(
+                      coach.coach_user_id,
+                      coach.id
+                    );
+                  setActionId(null);
+                  if (!res.success) {
+                    alert(res.error);
+                    return;
+                  }
+                  await loadAllData();
+                }}
+                className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-3.5 py-2 text-xs font-black text-red-600 dark:text-red-400 hover:bg-red-100"
+              >
+                <Trash2 size={13} /> Remove Coach
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

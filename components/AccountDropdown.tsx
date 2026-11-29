@@ -1,138 +1,207 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import {
+  User,
+  Calendar,
+  LayoutDashboard,
+  Building2,
+  ShieldCheck,
+  LogOut,
+  ChevronDown,
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import DefaultAvatar from '@/components/DefaultAvatar';
+import { partnerService } from '@/lib/services/partnerService';
 import type { UserProfile } from '@/lib/services/profileService';
+
+const SUPER_ADMINS = [
+  'darylhsu45@gmail.com',
+  'mingtan0403@gmail.com',
+  'motionsportsapp@gmail.com',
+  'kvorakijkamjorn@gmail.com',
+];
 
 export default function AccountDropdown({
   user,
   profile,
+  hasActiveCoach: hasActiveCoachProp,
   onProfileOpen,
   onBookingsOpen,
-  onMotionAdminOpen,
+  onApplyToVenueOpen,
   onVenueAdminOpen,
+  onMotionAdminOpen,
 }: {
   user: any;
   profile?: UserProfile | null;
+  hasActiveCoach?: boolean;
   onProfileOpen: () => void;
   onBookingsOpen: () => void;
-  onMotionAdminOpen: () => void;
+  onApplyToVenueOpen?: () => void;
   onVenueAdminOpen: () => void;
+  onMotionAdminOpen: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [hasActiveVenue, setHasActiveVenue] = useState(false);
+  const [hasActiveCoach, setHasActiveCoach] = useState(Boolean(hasActiveCoachProp));
 
-  const meta = user?.user_metadata || {};
+  useEffect(() => {
+    setHasActiveCoach(Boolean(hasActiveCoachProp));
+  }, [hasActiveCoachProp]);
+
+  const isSuperAdmin = Boolean(
+    user?.email && SUPER_ADMINS.includes(user.email.toLowerCase())
+  );
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+
+    const checkRoles = async () => {
+      const [{ venueStatus, coachStatus }, venues] = await Promise.all([
+        partnerService.getUserApplicationStatuses(user.id),
+        partnerService.getAllVenues(),
+      ]);
+
+      if (!active) return;
+      const ownsVenue =
+        venueStatus === 'approved' ||
+        venues.some((v: any) => v.user_id === user.id || v.owner_id === user.id);
+
+      setHasActiveVenue(ownsVenue);
+      if (coachStatus === 'approved') {
+        setHasActiveCoach(true);
+      }
+    };
+
+    checkRoles();
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
   const displayName =
     profile?.display_name ||
-    profile?.full_name ||
-    meta.full_name ||
-    user.email?.split('@')[0] ||
-    'User';
-  const avatarUrl = profile?.avatar_url || '';
+    user?.user_metadata?.full_name ||
+    user?.email?.split('@')[0] ||
+    'Player';
 
-  const isMotionAdmin =
-    user?.email &&
-    [
-      'darylhsu45@gmail.com',
-      'mingtan0403@gmail.com',
-      'motionsportsapp@gmail.com',
-      'kvorakijkamjorn@gmail.com',
-    ].includes(user.email.toLowerCase());
-
-  const isApprovedVenue =
-    isMotionAdmin ||
-    meta.role === 'venue_owner' ||
-    meta.is_approved_venue === true;
+  const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
     <div className="relative">
       <button
         type="button"
-        onClick={() => setOpen(!open)}
-        aria-label="Account menu"
-        title={displayName}
-        className="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center overflow-hidden rounded-full border border-black/15 dark:border-white/15 bg-[#9E9E9E] transition hover:scale-105"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex items-center gap-2 rounded-full border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] py-1 pl-1.5 pr-3 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/10"
       >
-        {avatarUrl ? (
+        {profile?.avatar_url ? (
           <img
-            src={avatarUrl}
+            src={profile.avatar_url}
             alt={displayName}
-            className="h-full w-full object-cover"
+            className="h-7 w-7 rounded-full object-cover"
           />
         ) : (
-          <DefaultAvatar />
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[11px] font-black text-[#d8ff3e] dark:text-[#101310]">
+            {initials}
+          </span>
         )}
+        <span className="hidden max-w-[110px] truncate sm:inline">
+          {displayName}
+        </span>
+        <ChevronDown size={14} className="opacity-60" />
       </button>
 
       {open && (
         <>
-          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-40 mt-2 w-56 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2 shadow-xl animate-in fade-in zoom-in-95">
-            <div className="border-b border-black/10 dark:border-white/10 px-3 py-2">
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2 shadow-xl">
+            <div className="border-b border-black/5 dark:border-white/10 px-3 py-2.5">
               <p className="truncate text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
                 {displayName}
               </p>
-              <p className="truncate text-[10px] text-black/45 dark:text-[#F7F8F4]/50">
-                {user.email}
+              <p className="truncate text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
+                {user?.email}
               </p>
             </div>
 
-            <div className="py-1 space-y-0.5">
+            <div className="py-1.5 space-y-0.5">
               <button
+                type="button"
                 onClick={() => {
+                  setOpen(false);
                   onProfileOpen();
-                  setOpen(false);
                 }}
-                className="w-full rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-[#f7f8f4] dark:hover:bg-white/10"
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
               >
-                👤 My Profile
+                <User size={15} /> Profile
               </button>
 
               <button
+                type="button"
                 onClick={() => {
-                  onBookingsOpen();
                   setOpen(false);
+                  onBookingsOpen();
                 }}
-                className="w-full rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-[#f7f8f4] dark:hover:bg-white/10"
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
               >
-                📋 My Bookings
+                <Calendar size={15} /> My Bookings
               </button>
 
-              {isMotionAdmin && (
+              {/* Dashboard (shown for certified coaches, venue owners, or Motion HQ admins) */}
+              {(hasActiveVenue || hasActiveCoach || isSuperAdmin) && (
                 <button
+                  type="button"
                   onClick={() => {
-                    onMotionAdminOpen();
                     setOpen(false);
+                    onVenueAdminOpen();
                   }}
-                  className="w-full rounded-xl px-3 py-2 text-left text-xs font-black text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-500/15 hover:bg-purple-100 dark:hover:bg-purple-500/25"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
                 >
-                  🛡️ Motion Approval Center
+                  <LayoutDashboard size={15} /> Dashboard
                 </button>
               )}
 
-              {isApprovedVenue && (
+              {/* Apply to a Venue (shown for certified coaches) */}
+              {hasActiveCoach && onApplyToVenueOpen && (
                 <button
+                  type="button"
                   onClick={() => {
-                    onVenueAdminOpen();
                     setOpen(false);
+                    onApplyToVenueOpen();
                   }}
-                  className="w-full rounded-xl px-3 py-2 text-left text-xs font-bold text-[#5e7310] dark:text-[#d8ff3e] bg-[#eef7cf]/60 dark:bg-[#d8ff3e]/15 hover:bg-[#eef7cf] dark:hover:bg-[#d8ff3e]/25"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
                 >
-                  🏟️ Venue Control Centre
+                  <Building2 size={15} /> Apply to a Venue
+                </button>
+              )}
+
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onMotionAdminOpen();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-black text-[#5d7112] dark:text-[#d8ff3e] hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <ShieldCheck size={15} /> Motion HQ Control Center
                 </button>
               )}
             </div>
 
-            <div className="border-t border-black/10 dark:border-white/10 pt-1">
+            <div className="border-t border-black/5 dark:border-white/10 pt-1.5">
               <button
-                onClick={() => {
-                  supabase.auth.signOut();
+                type="button"
+                onClick={async () => {
                   setOpen(false);
+                  await supabase.auth.signOut();
                 }}
-                className="w-full rounded-xl px-3 py-2 text-left text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
               >
-                Sign Out
+                <LogOut size={15} /> Sign Out
               </button>
             </div>
           </div>

@@ -68,7 +68,7 @@ export default function Home() {
 
   // Unified View State synced with browser history
   const [activeView, setActiveView] = useState<ActiveView>('home');
-  const [partnerMode, setPartnerMode] = useState<'venue_form' | 'coach_form'>('venue_form');
+  const [partnerMode, setPartnerMode] = useState<'venue_form' | 'coach_form' | 'apply_venue'>('venue_form');
   const [hasActiveCoach, setHasActiveCoach] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -105,12 +105,21 @@ export default function Home() {
     onRestoreVenueById: restoreVenueById,
   });
 
+  const handleApplyToVenueOpen = () => {
+    setPartnerMode('apply_venue');
+    navigateTo('partner-onboarding', null);
+  };
+
   // Restore initial view / venue from URL on initial load or refresh
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const initialView = params.get('view');
     const initialPartnerMode = params.get('partner');
-    if (initialPartnerMode === 'coach_form' || initialPartnerMode === 'venue_form') {
+    if (
+      initialPartnerMode === 'coach_form' ||
+      initialPartnerMode === 'venue_form' ||
+      initialPartnerMode === 'apply_venue'
+    ) {
       setPartnerMode(initialPartnerMode);
     }
     if (initialView) {
@@ -319,11 +328,13 @@ export default function Home() {
           profile={profile}
           activeView={activeView}
           partnerMode={partnerMode}
+          hasActiveCoach={hasActiveCoach}
           onNavigate={handleNavigate}
           onProfileOpen={handleProfileOpen}
           onBookingsOpen={handleBookingsOpen}
           onForVenuesOpen={handleForVenuesOpen}
           onForCoachesOpen={handleForCoachesOpen}
+          onApplyToVenueOpen={handleApplyToVenueOpen}
           onVenueAdminOpen={handleVenueAdminAccess}
           onMotionAdminOpen={handleMotionAdminOpen}
           onAuthModalOpen={() => setShowAuthModal(true)}
