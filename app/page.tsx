@@ -335,7 +335,10 @@ export default function Home() {
         <ProfileView
           user={user}
           profile={profile}
+          hasActiveCoach={hasActiveCoach}
           onProfileUpdated={(updatedProfile) => setProfile(updatedProfile)}
+          onApplyCoachOpen={handleForCoachesOpen}
+          onOpenCoachPortal={() => navigateTo('venue-admin', null)}
         />
       ) : activeView === 'motion-admin' ? (
         <MotionAdminCenter
@@ -350,6 +353,7 @@ export default function Home() {
           initialMode={partnerMode}
           onBack={() => resetViews(true)}
           onAuthModalOpen={() => setShowAuthModal(true)}
+          onCoachRegistered={() => setHasActiveCoach(true)}
         />
       ) : activeView === 'bookings' ? (
         <UserBookingsView

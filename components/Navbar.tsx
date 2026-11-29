@@ -56,7 +56,7 @@ export default function Navbar({
           </span>
         </button>
 
-        <nav className="hidden items-center gap-6 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] md:flex">
+        <nav className="hidden items-center gap-8 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] md:flex">
           <button onClick={() => onNavigate('explore')} className="hover:opacity-60 transition">
             Explore courts
           </button>
@@ -66,10 +66,10 @@ export default function Navbar({
           <button
             type="button"
             onClick={onForVenuesOpen}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+            className={`transition ${
               activeView === 'partner-onboarding' && partnerMode === 'venue_form'
-                ? 'border-[#101310] dark:border-[#d8ff3e] text-[#101310] dark:text-[#d8ff3e]'
-                : 'border-black/15 dark:border-white/15 hover:border-black/40 dark:hover:border-white/35'
+                ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
+                : 'hover:opacity-60'
             }`}
           >
             For Venues ↗
@@ -77,10 +77,10 @@ export default function Navbar({
           <button
             type="button"
             onClick={onForCoachesOpen}
-            className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+            className={`transition ${
               activeView === 'partner-onboarding' && partnerMode === 'coach_form'
-                ? 'border-[#101310] dark:border-[#d8ff3e] text-[#101310] dark:text-[#d8ff3e]'
-                : 'border-black/15 dark:border-white/15 hover:border-black/40 dark:hover:border-white/35'
+                ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
+                : 'hover:opacity-60'
             }`}
           >
             For Coaches ↗

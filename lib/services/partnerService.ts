@@ -19,12 +19,22 @@ export interface VenueApplicationData {
   applicantEmail?: string;
 }
 
+export interface CoachingExperienceItem {
+  id: string;
+  organization: string;
+  role: string;
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+  description: string;
+}
+
 export interface CoachApplicationData {
   coachName: string;
   coachEmail: string;
   sport: string;
-  hourlyRate: number;
-  bio: string;
+  whyHireYou: string;
+  experiences: CoachingExperienceItem[];
 }
 
 export interface CoachVenueAffiliation {
@@ -35,6 +45,7 @@ export interface CoachVenueAffiliation {
   sport: string;
   hourly_rate: number;
   bio?: string;
+  coaching_experiences?: CoachingExperienceItem[];
   employment_type?: string;
   venue_id?: string | null;
   venue_name?: string | null;
@@ -75,6 +86,7 @@ export const partnerService = {
           .from('coach_venue_affiliations')
           .select('status')
           .eq('coach_user_id', userId)
+          .is('venue_id', null)
           .in('status', ['pending', 'pending_venue_approval', 'approved'])
           .order('created_at', { ascending: false })
           .limit(1),
@@ -214,8 +226,9 @@ export const partnerService = {
             coach_name: data.coachName,
             coach_email: data.coachEmail.trim().toLowerCase(),
             sport: data.sport,
-            hourly_rate: Number(data.hourlyRate),
-            bio: data.bio,
+            hourly_rate: 0,
+            bio: data.whyHireYou.trim(),
+            coaching_experiences: data.experiences || [],
             employment_type: 'coach',
             venue_id: null,
             initiated_by: 'coach',
@@ -242,6 +255,73 @@ export const partnerService = {
     }
   },
 
+  // Fetch standalone coach profile for ProfileView specialization
+  async getStandaloneCoachProfile(
+    userId: string
+  ): Promise<CoachVenueAffiliation | null> {
+    try {
+      const { data, error } = await supabase
+        .from('coach_venue_affiliations')
+        .select('*')
+        .eq('coach_user_id', userId)
+        .is('venue_id', null)
+        .limit(1)
+        .maybeSingle();
+
+      if (error || !data) return null;
+      return data as CoachVenueAffiliation;
+    } catch {
+      return null;
+    }
+  },
+
+  // Update standalone coach credentials from ProfileView and sync across affiliated venue rows
+  async updateCoachProfile(
+    userId: string,
+    updates: {
+      coachName: string;
+      sport: string;
+      whyHireYou: string;
+      experiences: CoachingExperienceItem[];
+    }
+  ) {
+    try {
+      const { data, error } = await supabase
+        .from('coach_venue_affiliations')
+        .update({
+          coach_name: updates.coachName,
+          sport: updates.sport,
+          bio: updates.whyHireYou.trim(),
+          coaching_experiences: updates.experiences || [],
+        })
+        .eq('coach_user_id', userId)
+        .is('venue_id', null)
+        .select();
+
+      if (error) throw error;
+
+      // Keep affiliated venue rows in sync with latest name, sport, bio & experiences
+      await supabase
+        .from('coach_venue_affiliations')
+        .update({
+          coach_name: updates.coachName,
+          sport: updates.sport,
+          bio: updates.whyHireYou.trim(),
+          coaching_experiences: updates.experiences || [],
+        })
+        .eq('coach_user_id', userId)
+        .not('venue_id', 'is', null);
+
+      return {
+        success: true,
+        data: data?.[0] as CoachVenueAffiliation | undefined,
+      };
+    } catch (error: any) {
+      console.error('updateCoachProfile Error:', error);
+      return { success: false, error: error.message };
+    }
+  },
+
   // 2. Coach applies to affiliate with a specific venue
   async applyCoachToVenue(
     userId: string,
@@ -250,7 +330,6 @@ export const partnerService = {
       coachName?: string;
       coachEmail?: string;
       sport?: string;
-      hourlyRate?: number;
       bio?: string;
     }
   ) {
@@ -276,6 +355,8 @@ export const partnerService = {
           error:
             existingPair.status === 'approved'
               ? `You are already affiliated with ${venue.name}.`
+              : existingPair.status === 'pending_coach_approval'
+              ? `${venue.name} has already invited you — accept their invite below.`
               : `You already have a pending request with ${venue.name}.`,
         };
       }
@@ -294,8 +375,9 @@ export const partnerService = {
               .trim()
               .toLowerCase(),
             sport: baseProfile?.sport || profile?.sport || 'Badminton',
-            hourly_rate: Number(baseProfile?.hourly_rate ?? profile?.hourlyRate ?? 500),
+            hourly_rate: Number(baseProfile?.hourly_rate ?? 0),
             bio: baseProfile?.bio || profile?.bio || '',
+            coaching_experiences: baseProfile?.coaching_experiences || [],
             employment_type: 'venue_affiliated',
             venue_id: venue.id,
             venue_name: venue.name,
@@ -313,14 +395,13 @@ export const partnerService = {
     }
   },
 
-  // 3. Venue owner adds/invites a coach to their venue by email
-  async addCoachToVenueByEmail(
+  // 3. Venue owner sends an affiliation invite to a coach by email (requires coach acceptance)
+  async inviteCoachToVenueByEmail(
     venue: { id: string; name: string },
     coachInput: {
       coachEmail: string;
       coachName?: string;
       sport?: string;
-      hourlyRate?: number;
     }
   ) {
     try {
@@ -328,15 +409,6 @@ export const partnerService = {
       if (!normalizedEmail) {
         return { success: false, error: 'Please enter a coach email address.' };
       }
-
-      // Look up existing coach profile on Motion by email
-      const { data: existingCoach } = await supabase
-        .from('coach_venue_affiliations')
-        .select('*')
-        .ilike('coach_email', normalizedEmail)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle();
 
       // Check if already affiliated/invited to this venue
       const { data: dup } = await supabase
@@ -353,9 +425,20 @@ export const partnerService = {
           error:
             dup.status === 'approved'
               ? 'This coach is already affiliated with your venue.'
-              : 'An affiliation request or invite is already active for this coach.',
+              : dup.status === 'pending_coach_approval'
+              ? 'An affiliation invite has already been sent to this coach.'
+              : 'This coach has already applied to your venue — approve their request below.',
         };
       }
+
+      // Look up existing coach profile on Motion by email
+      const { data: existingCoach } = await supabase
+        .from('coach_venue_affiliations')
+        .select('*')
+        .ilike('coach_email', normalizedEmail)
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
 
       const { data, error } = await supabase
         .from('coach_venue_affiliations')
@@ -363,20 +446,19 @@ export const partnerService = {
           {
             coach_user_id: existingCoach?.coach_user_id || null,
             coach_name:
-              existingCoach?.coach_name ||
               coachInput.coachName?.trim() ||
+              existingCoach?.coach_name ||
               normalizedEmail.split('@')[0],
             coach_email: normalizedEmail,
-            sport: existingCoach?.sport || coachInput.sport || 'Badminton',
-            hourly_rate: Number(
-              existingCoach?.hourly_rate ?? coachInput.hourlyRate ?? 500
-            ),
+            sport: coachInput.sport || existingCoach?.sport || 'Badminton',
+            hourly_rate: Number(existingCoach?.hourly_rate ?? 0),
             bio: existingCoach?.bio || '',
+            coaching_experiences: existingCoach?.coaching_experiences || [],
             employment_type: 'venue_affiliated',
             venue_id: venue.id,
             venue_name: venue.name,
             initiated_by: 'venue',
-            status: 'approved',
+            status: 'pending_coach_approval',
           },
         ])
         .select();
@@ -384,7 +466,7 @@ export const partnerService = {
       if (error) throw error;
       return { success: true, data };
     } catch (error: any) {
-      console.error('addCoachToVenueByEmail Error:', error);
+      console.error('inviteCoachToVenueByEmail Error:', error);
       return { success: false, error: error.message };
     }
   },
@@ -407,7 +489,7 @@ export const partnerService = {
     }
   },
 
-  // Get base profile + venue affiliations for a coach
+  // Get base profile + venue affiliations & incoming invites for a coach
   async getCoachAffiliations(userId: string, userEmail?: string): Promise<CoachVenueAffiliation[]> {
     try {
       const filters = [`coach_user_id.eq.${userId}`];

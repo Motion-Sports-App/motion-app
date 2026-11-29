@@ -12,6 +12,9 @@ import {
   Trophy,
   Sparkles,
   ShieldCheck,
+  Award,
+  Briefcase,
+  Building2,
 } from 'lucide-react';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import {
@@ -19,6 +22,11 @@ import {
   type UserProfile,
   type SportEntry,
 } from '@/lib/services/profileService';
+import {
+  partnerService,
+  type CoachingExperienceItem,
+  type CoachVenueAffiliation,
+} from '@/lib/services/partnerService';
 
 const SPORT_OPTIONS = [
   'Badminton',
@@ -31,9 +39,31 @@ const SPORT_OPTIONS = [
   'Table Tennis',
 ];
 
+const COACH_SPORT_OPTIONS = [
+  'Badminton',
+  'Tennis',
+  'Padel',
+  'Pickleball',
+  'Basketball',
+  'Futsal',
+];
+
 const SKILL_LEVELS = ['Casual', 'Intermediate', 'Club', 'Competitive'] as const;
 const HANDEDNESS_OPTIONS = ['Right-handed', 'Left-handed', 'Ambidextrous'] as const;
 const FORMAT_OPTIONS = ['Singles', 'Doubles', 'Mixed Doubles', 'Team / 5v5'] as const;
+
+const createEmptyExperience = (): CoachingExperienceItem => ({
+  id:
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  organization: '',
+  role: '',
+  startDate: '',
+  endDate: '',
+  isCurrent: false,
+  description: '',
+});
 
 function compressImage(
   source: File | Blob,
@@ -76,11 +106,17 @@ function compressImage(
 export default function ProfileView({
   user,
   profile,
+  hasActiveCoach = false,
   onProfileUpdated,
+  onApplyCoachOpen,
+  onOpenCoachPortal,
 }: {
   user: any;
   profile: UserProfile | null;
+  hasActiveCoach?: boolean;
   onProfileUpdated?: (updatedProfile: UserProfile) => void;
+  onApplyCoachOpen?: () => void;
+  onOpenCoachPortal?: () => void;
 }) {
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -92,6 +128,7 @@ export default function ProfileView({
   const streamRef = useRef<MediaStream | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Player fields
   const [avatarUrl, setAvatarUrl] = useState<string>(profile?.avatar_url || '');
   const [displayName, setDisplayName] = useState<string>(
     profile?.display_name || user?.email?.split('@')[0] || ''
@@ -117,6 +154,15 @@ export default function ProfileView({
   const [gearList, setGearList] = useState<string[]>(profile?.gear || []);
   const [gearInput, setGearInput] = useState('');
 
+  // Specialized Coach fields
+  const [coachRecord, setCoachRecord] = useState<CoachVenueAffiliation | null>(null);
+  const [affiliatedVenues, setAffiliatedVenues] = useState<CoachVenueAffiliation[]>([]);
+  const [coachSport, setCoachSport] = useState<string>('Badminton');
+  const [whyHireYou, setWhyHireYou] = useState<string>('');
+  const [coachExperiences, setCoachExperiences] = useState<CoachingExperienceItem[]>([]);
+
+  const isCoach = hasActiveCoach || Boolean(coachRecord);
+
   useEffect(() => {
     if (!profile) return;
     setAvatarUrl(profile.avatar_url || '');
@@ -135,6 +181,32 @@ export default function ProfileView({
       setGearList(profile.gear);
     }
   }, [profile, user?.email]);
+
+  // Load standalone coach record & affiliated venues when user is a coach
+  useEffect(() => {
+    if (!user?.id) {
+      setCoachRecord(null);
+      setAffiliatedVenues([]);
+      return;
+    }
+
+    partnerService.getStandaloneCoachProfile(user.id).then((record) => {
+      setCoachRecord(record);
+      if (record) {
+        setCoachSport(record.sport || 'Badminton');
+        setWhyHireYou(record.bio || '');
+        setCoachExperiences(
+          Array.isArray(record.coaching_experiences) ? record.coaching_experiences : []
+        );
+      }
+    });
+
+    partnerService.getCoachAffiliations(user.id, user.email).then((links) => {
+      setAffiliatedVenues(
+        links.filter((l) => l.venue_id && l.status === 'approved')
+      );
+    });
+  }, [user?.id, user?.email, hasActiveCoach]);
 
   useEffect(() => {
     return () => {
@@ -251,9 +323,61 @@ export default function ProfileView({
     setGearInput('');
   };
 
+  // Coach Experience handlers
+  const handleAddCoachExperience = () => {
+    setCoachExperiences((prev) => [...prev, createEmptyExperience()]);
+  };
+
+  const handleRemoveCoachExperience = (id: string) => {
+    setCoachExperiences((prev) => prev.filter((exp) => exp.id !== id));
+  };
+
+  const handleUpdateCoachExperience = <K extends keyof CoachingExperienceItem>(
+    id: string,
+    field: K,
+    value: CoachingExperienceItem[K]
+  ) => {
+    setCoachExperiences((prev) =>
+      prev.map((exp) =>
+        exp.id === id
+          ? {
+              ...exp,
+              [field]: value,
+              ...(field === 'isCurrent' && value === true ? { endDate: '' } : {}),
+            }
+          : exp
+      )
+    );
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
+
+    const cleanedExperiences = coachExperiences.filter(
+      (exp) =>
+        exp.organization.trim() ||
+        exp.role.trim() ||
+        exp.startDate ||
+        exp.description.trim()
+    );
+
+    if (isCoach) {
+      const incompleteExp = cleanedExperiences.find(
+        (exp) =>
+          !exp.organization.trim() ||
+          !exp.startDate ||
+          (!exp.isCurrent && !exp.endDate) ||
+          !exp.description.trim()
+      );
+
+      if (incompleteExp) {
+        alert(
+          'Please complete the company/venue, dates, and description for each coaching experience entry (or remove unused entries).'
+        );
+        return;
+      }
+    }
 
     setSaving(true);
     setSavedToast(false);
@@ -272,12 +396,36 @@ export default function ProfileView({
       gear: gearList,
     });
 
-    setSaving(false);
-
     if (error) {
+      setSaving(false);
       alert(`Could not save profile: ${error}`);
       return;
     }
+
+    if (isCoach) {
+      const coachRes = await partnerService.updateCoachProfile(user.id, {
+        coachName:
+          fullName.trim() ||
+          displayName.trim() ||
+          user.user_metadata?.full_name ||
+          user.email?.split('@')[0] ||
+          'Coach',
+        sport: coachSport,
+        whyHireYou,
+        experiences: cleanedExperiences,
+      });
+
+      if (!coachRes.success) {
+        setSaving(false);
+        alert(`Player profile saved, but coach details failed: ${coachRes.error}`);
+        return;
+      }
+      if (coachRes.data) {
+        setCoachRecord(coachRes.data);
+      }
+    }
+
+    setSaving(false);
 
     if (updated && onProfileUpdated) {
       onProfileUpdated(updated);
@@ -290,9 +438,16 @@ export default function ProfileView({
   return (
     <section className="mx-auto min-h-[85vh] max-w-6xl px-5 py-6 lg:px-8 lg:py-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-black/10 dark:border-white/10 pb-4">
-        <p className="text-xs font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">
-          Player Profile
-        </p>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <p className="text-xs font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">
+            {isCoach ? 'Player & Coach Profile' : 'Player Profile'}
+          </p>
+          {isCoach && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#d8ff3e] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#101310]">
+              <Award size={12} /> Certified Coach · {coachSport}
+            </span>
+          )}
+        </div>
         <p className="text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/60">
           {user?.email}
         </p>
@@ -428,7 +583,7 @@ export default function ProfileView({
 
             <div className="sm:col-span-3">
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Bio / Description
+                Player Bio / Description
               </label>
               <textarea
                 rows={2}
@@ -440,6 +595,285 @@ export default function ProfileView({
             </div>
           </div>
         </div>
+
+        {/* SPECIALIZED COACH PROFILE CARD */}
+        {isCoach ? (
+          <div className="rounded-3xl border-2 border-[#81971d]/40 dark:border-[#d8ff3e]/35 bg-white dark:bg-[#16171A] p-6 sm:p-8 shadow-sm space-y-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-black/10 dark:border-white/10 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Award size={18} className="text-[#81971d] dark:text-[#d8ff3e]" />
+                  <h2 className="text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
+                    Coach Profile &amp; Credentials
+                  </h2>
+                </div>
+                <p className="mt-0.5 text-xs text-black/55 dark:text-[#F7F8F4]/60">
+                  Manage your public coaching pitch, primary sport, and LinkedIn-style coaching career timeline.
+                </p>
+              </div>
+
+              {onOpenCoachPortal && (
+                <button
+                  type="button"
+                  onClick={onOpenCoachPortal}
+                  className="inline-flex items-center gap-1.5 self-start rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 text-xs font-black text-[#d8ff3e] dark:text-[#101310] transition hover:opacity-90"
+                >
+                  Open Coach Portal
+                </button>
+              )}
+            </div>
+
+            {/* Affiliated Venues Summary Strip */}
+            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4">
+              <div className="flex items-center gap-1.5 text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                <Building2 size={14} className="text-[#81971d] dark:text-[#d8ff3e]" />
+                Affiliated Partner Venues ({affiliatedVenues.length})
+              </div>
+              {affiliatedVenues.length > 0 ? (
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {affiliatedVenues.map((v) => (
+                    <span
+                      key={v.id}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#edf5d2] dark:bg-[#d8ff3e]/20 px-3 py-1 text-xs font-black text-[#5d7112] dark:text-[#d8ff3e]"
+                    >
+                      ✓ {v.venue_name || 'Partner Venue'} ({v.sport})
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
+                  Not affiliated with any venues yet — accept a venue invite or apply inside your Coach Portal.
+                </p>
+              )}
+            </div>
+
+            {/* Primary Coaching Sport */}
+            <div>
+              <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
+                Primary Coaching Sport
+              </label>
+              <select
+                value={coachSport}
+                onChange={(e) => setCoachSport(e.target.value)}
+                className="mt-1.5 w-full sm:max-w-xs rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+              >
+                {COACH_SPORT_OPTIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Why should people hire you */}
+            <div>
+              <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
+                Why should people hire you
+              </label>
+              <textarea
+                rows={3}
+                value={whyHireYou}
+                onChange={(e) => setWhyHireYou(e.target.value)}
+                placeholder="Share your coaching philosophy, certifications, tournament achievements, and what students gain from training with you..."
+                className="mt-1.5 w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
+              />
+            </div>
+
+            {/* Coaching Experience Builder */}
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
+                    <Briefcase size={14} className="text-[#81971d] dark:text-[#d8ff3e]" />
+                    Coaching Experience
+                  </label>
+                  <p className="mt-0.5 text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
+                    Clubs, academies, or venues you have coached at, tenure dates, and what you did.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddCoachExperience}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-1.5 text-xs font-black text-[#101310] dark:text-[#F7F8F4] transition hover:border-black/40 dark:hover:border-[#d8ff3e]"
+                >
+                  <Plus size={14} /> Add experience
+                </button>
+              </div>
+
+              {coachExperiences.length === 0 ? (
+                <div className="mt-3 rounded-2xl border border-dashed border-black/15 dark:border-white/15 bg-[#f7f8f4]/60 dark:bg-[#0B0B0C]/60 p-5 text-center">
+                  <p className="text-xs text-black/50 dark:text-[#F7F8F4]/60">
+                    No coaching experience listed yet.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAddCoachExperience}
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-black text-[#586c12] dark:text-[#d8ff3e] hover:underline"
+                  >
+                    <Plus size={14} /> Add coaching experience
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 space-y-3.5">
+                  {coachExperiences.map((exp, idx) => (
+                    <div
+                      key={exp.id}
+                      className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between border-b border-black/5 dark:border-white/5 pb-2">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-black/50 dark:text-[#F7F8F4]/60">
+                          Position #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCoachExperience(exp.id)}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline"
+                        >
+                          <Trash2 size={13} /> Remove
+                        </button>
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                            Company / Venue *
+                          </label>
+                          <input
+                            type="text"
+                            value={exp.organization}
+                            onChange={(e) =>
+                              handleUpdateCoachExperience(
+                                exp.id,
+                                'organization',
+                                e.target.value
+                              )
+                            }
+                            placeholder="e.g. Smash Arena Bangkok"
+                            className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                            Role / Title
+                          </label>
+                          <input
+                            type="text"
+                            value={exp.role}
+                            onChange={(e) =>
+                              handleUpdateCoachExperience(exp.id, 'role', e.target.value)
+                            }
+                            placeholder="e.g. Head Coach"
+                            className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-3 items-end">
+                        <div>
+                          <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                            Start Date *
+                          </label>
+                          <input
+                            type="month"
+                            value={exp.startDate}
+                            onChange={(e) =>
+                              handleUpdateCoachExperience(
+                                exp.id,
+                                'startDate',
+                                e.target.value
+                              )
+                            }
+                            className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                              End Date {!exp.isCurrent && '*'}
+                            </label>
+                            <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-black/65 dark:text-[#F7F8F4]/75 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={exp.isCurrent}
+                                onChange={(e) =>
+                                  handleUpdateCoachExperience(
+                                    exp.id,
+                                    'isCurrent',
+                                    e.target.checked
+                                  )
+                                }
+                                className="h-3.5 w-3.5 accent-[#81971d]"
+                              />
+                              Currently coaching here
+                            </label>
+                          </div>
+                          <input
+                            type="month"
+                            disabled={exp.isCurrent}
+                            value={exp.isCurrent ? '' : exp.endDate}
+                            onChange={(e) =>
+                              handleUpdateCoachExperience(
+                                exp.id,
+                                'endDate',
+                                e.target.value
+                              )
+                            }
+                            className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none disabled:opacity-45"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                          What you did *
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={exp.description}
+                          onChange={(e) =>
+                            handleUpdateCoachExperience(
+                              exp.id,
+                              'description',
+                              e.target.value
+                            )
+                          }
+                          placeholder="Describe your training programs, player levels, or results..."
+                          className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2.5 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          onApplyCoachOpen && (
+            <div className="flex flex-col gap-3 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:flex-row sm:items-center sm:justify-between shadow-sm">
+              <div>
+                <p className="text-xs font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
+                  COACHING ON MOTION
+                </p>
+                <h2 className="mt-0.5 text-base font-black text-[#101310] dark:text-[#F7F8F4]">
+                  Are you a sports coach?
+                </h2>
+                <p className="mt-0.5 text-xs text-black/55 dark:text-[#F7F8F4]/60">
+                  Register as a certified coach to unlock your specialized coach profile and accept invites from partner venues.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onApplyCoachOpen}
+                className="shrink-0 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-5 py-2.5 text-xs font-black text-[#d8ff3e] dark:text-[#101310] transition hover:opacity-90"
+              >
+                Register as a Coach
+              </button>
+            </div>
+          )
+        )}
 
         {/* CARD 2: SPORTS I PLAY & PLAYSTYLE */}
         <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:p-8 shadow-sm">

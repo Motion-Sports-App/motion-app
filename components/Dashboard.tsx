@@ -872,11 +872,12 @@ export default function Dashboard({
   };
 
   // Venue Owner: Add a coach to this venue by email
+  // Venue Owner: Send an affiliation invite to a coach by email
   const handleVenueAddCoach = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedVenue?.id || !coachInviteEmail.trim()) return;
     setIsAddingVenueCoach(true);
-    const res = await partnerService.addCoachToVenueByEmail(
+    const res = await partnerService.inviteCoachToVenueByEmail(
       { id: selectedVenue.id, name: selectedVenue.name },
       {
         coachEmail: coachInviteEmail,
@@ -2339,10 +2340,10 @@ export default function Dashboard({
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-                    Venue Coaches & Requests
+                    Venue Coaches &amp; Invites
                   </h2>
                   <p className="mt-0.5 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                    Add coaches to {selectedVenue.name} or review coaches applying to teach here.
+                    Send affiliation invites to coaches or review coaches applying to teach at {selectedVenue.name}.
                   </p>
                 </div>
 
@@ -2366,7 +2367,7 @@ export default function Dashboard({
                 </label>
               </div>
 
-              {/* Add a coach by email */}
+              {/* Send affiliation invite to a coach by email */}
               <form
                 onSubmit={handleVenueAddCoach}
                 className="mt-4 flex flex-wrap items-center gap-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs"
@@ -2402,11 +2403,11 @@ export default function Dashboard({
                   disabled={isAddingVenueCoach}
                   className="rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 font-black text-[#d8ff3e] dark:text-[#101310] disabled:opacity-50"
                 >
-                  {isAddingVenueCoach ? 'Adding...' : '+ Add Coach'}
+                  {isAddingVenueCoach ? 'Sending Invite...' : 'Send Invite'}
                 </button>
               </form>
 
-              {/* List of affiliated & pending coaches */}
+              {/* List of affiliated, invited & applying coaches */}
               {venueCoaches.length > 0 ? (
                 <div className="mt-4 divide-y divide-black/10 dark:divide-white/10 rounded-2xl border border-black/10 dark:border-white/10">
                   {venueCoaches.map((c) => (
@@ -2414,7 +2415,7 @@ export default function Dashboard({
                       key={c.id}
                       className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div>
+                      <div className="max-w-xl">
                         <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
                           {c.coach_name}{' '}
                           <span className="text-xs font-normal text-black/50 dark:text-[#F7F8F4]/60">
@@ -2422,13 +2423,17 @@ export default function Dashboard({
                           </span>
                         </p>
                         <p className="text-xs text-black/55 dark:text-[#F7F8F4]/60 mt-0.5">
-                          {c.sport} · {money(c.hourly_rate)}/hr
+                          {c.sport}
+                          {c.bio ? ` · "${c.bio}"` : ''}
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {c.status === 'pending_venue_approval' ? (
                           <>
+                            <span className="rounded-full bg-blue-100 dark:bg-blue-500/20 px-2.5 py-1 text-[10px] font-black text-blue-700 dark:text-blue-300">
+                              Applied to Venue
+                            </span>
                             <button
                               type="button"
                               onClick={async () => {
@@ -2448,6 +2453,22 @@ export default function Dashboard({
                               className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white"
                             >
                               Decline
+                            </button>
+                          </>
+                        ) : c.status === 'pending_coach_approval' ? (
+                          <>
+                            <span className="rounded-full bg-amber-100 dark:bg-amber-500/20 px-3 py-1 text-[10px] font-black text-amber-800 dark:text-amber-300">
+                              Invite Sent · Awaiting Coach
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await partnerService.removeCoachAffiliation(c.id);
+                                await loadVenueCoaches();
+                              }}
+                              className="text-xs font-bold text-red-600 dark:text-red-400 underline"
+                            >
+                              Cancel Invite
                             </button>
                           </>
                         ) : (
@@ -2473,7 +2494,7 @@ export default function Dashboard({
                 </div>
               ) : (
                 <p className="mt-4 text-xs text-black/45 dark:text-[#F7F8F4]/50">
-                  No coaches affiliated with this venue yet.
+                  No coaches affiliated or invited yet.
                 </p>
               )}
             </div>
@@ -2760,13 +2781,13 @@ export default function Dashboard({
             </div>
           </div>
 
-          {/* VENUE AFFILIATIONS (APPLY TO SPECIFIC VENUES) */}
+          {/* VENUE AFFILIATIONS (APPLY TO VENUES OR ACCEPT INVITES) */}
           <div className="mt-8 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:p-8 shadow-sm">
             <h2 className="text-2xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-              Venue Affiliations
+              Venue Affiliations &amp; Invites
             </h2>
             <p className="mt-1 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-              Apply to teach at specific partner venues or manage your current venue affiliations.
+              Accept affiliation invites from partner venues or apply to teach at specific venues.
             </p>
 
             <form
@@ -2786,7 +2807,11 @@ export default function Dashboard({
                       !coachVenueLinks.some(
                         (link) =>
                           link.venue_id === v.id &&
-                          ['approved', 'pending_venue_approval'].includes(link.status)
+                          [
+                            'approved',
+                            'pending_venue_approval',
+                            'pending_coach_approval',
+                          ].includes(link.status)
                       )
                   )
                   .map((v) => (
@@ -2814,7 +2839,7 @@ export default function Dashboard({
                     return (
                       <div
                         key={link.id}
-                        className="flex items-center justify-between gap-3 p-4"
+                        className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div>
                           <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
@@ -2825,33 +2850,71 @@ export default function Dashboard({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={`rounded-full px-3 py-1 text-[10px] font-black ${
-                              link.status === 'approved'
-                                ? 'bg-[#edf5d2] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
-                                : link.status === 'rejected'
-                                ? 'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400'
-                                : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
-                            }`}
-                          >
-                            {link.status === 'approved'
-                              ? 'Affiliated'
-                              : link.status === 'rejected'
-                              ? 'Declined'
-                              : 'Pending Venue Approval'}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          {link.status === 'pending_coach_approval' ? (
+                            <>
+                              <span className="rounded-full bg-amber-100 dark:bg-amber-500/20 px-3 py-1 text-[10px] font-black text-amber-800 dark:text-amber-300">
+                                Invited by Venue
+                              </span>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await partnerService.respondToCoachAffiliation(
+                                    link.id,
+                                    'approved',
+                                    user.id
+                                  );
+                                  await loadCoachAffiliations();
+                                }}
+                                className="rounded-xl bg-[#d8ff3e] px-3.5 py-1.5 text-xs font-black text-[#101310]"
+                              >
+                                Accept Invite
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await partnerService.respondToCoachAffiliation(
+                                    link.id,
+                                    'rejected',
+                                    user.id
+                                  );
+                                  await loadCoachAffiliations();
+                                }}
+                                className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white"
+                              >
+                                Decline
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <span
+                                className={`rounded-full px-3 py-1 text-[10px] font-black ${
+                                  link.status === 'approved'
+                                    ? 'bg-[#edf5d2] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
+                                    : link.status === 'rejected'
+                                    ? 'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400'
+                                    : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                                }`}
+                              >
+                                {link.status === 'approved'
+                                  ? 'Affiliated'
+                                  : link.status === 'rejected'
+                                  ? 'Declined'
+                                  : 'Pending Venue Approval'}
+                              </span>
 
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await partnerService.removeCoachAffiliation(link.id);
-                              await loadCoachAffiliations();
-                            }}
-                            className="text-xs font-bold text-red-600 dark:text-red-400 underline"
-                          >
-                            {link.status === 'approved' ? 'Leave' : 'Withdraw'}
-                          </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await partnerService.removeCoachAffiliation(link.id);
+                                  await loadCoachAffiliations();
+                                }}
+                                className="text-xs font-bold text-red-600 dark:text-red-400 underline"
+                              >
+                                {link.status === 'approved' ? 'Leave' : 'Withdraw'}
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     );
@@ -2859,7 +2922,7 @@ export default function Dashboard({
               </div>
             ) : (
               <p className="mt-4 text-xs text-black/45 dark:text-[#F7F8F4]/50">
-                You are not affiliated with any venues yet. Apply above or have a venue owner add your email.
+                You are not affiliated with any venues yet. Apply above or accept an invite from a partner venue.
               </p>
             )}
           </div>

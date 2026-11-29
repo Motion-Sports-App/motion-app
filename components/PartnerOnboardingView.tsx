@@ -6,8 +6,15 @@ import {
   CheckCircle2,
   ShieldAlert,
   Clock,
+  Briefcase,
+  Plus,
+  Trash2,
 } from 'lucide-react';
-import { partnerService, type SportConfig } from '@/lib/services/partnerService';
+import {
+  partnerService,
+  type SportConfig,
+  type CoachingExperienceItem,
+} from '@/lib/services/partnerService';
 import type { Venue } from '@/lib/data';
 
 const VENUE_SPORT_OPTIONS = [
@@ -21,25 +28,39 @@ const VENUE_SPORT_OPTIONS = [
   'Table Tennis',
 ];
 
+const createEmptyExperience = (): CoachingExperienceItem => ({
+  id:
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  organization: '',
+  role: '',
+  startDate: '',
+  endDate: '',
+  isCurrent: false,
+  description: '',
+});
+
 export default function PartnerOnboardingView({
   user,
   venues,
   initialMode = 'venue_form',
   onBack,
   onAuthModalOpen,
+  onCoachRegistered,
 }: {
   user: any;
   venues: Venue[];
   initialMode?: 'venue_form' | 'coach_form';
   onBack: () => void;
   onAuthModalOpen: () => void;
+  onCoachRegistered?: () => void;
 }) {
   const [mode, setMode] = useState<'venue_form' | 'coach_form' | 'success'>(initialMode);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Existing application status states
   const [venueAppStatus, setVenueAppStatus] = useState<'pending_motion_approval' | 'approved' | null>(null);
   const [coachAppStatus, setCoachAppStatus] = useState<'pending_venue_approval' | 'approved' | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(true);
@@ -49,7 +70,6 @@ export default function PartnerOnboardingView({
     setErrorMsg('');
   }, [initialMode]);
 
-  // Multi-Sport Venue Form
   const [venueData, setVenueData] = useState({
     name: '',
     sports: ['Badminton'] as string[],
@@ -65,11 +85,10 @@ export default function PartnerOnboardingView({
     description: '',
   });
 
-  // Standalone Coach Registration Form
   const [coachData, setCoachData] = useState({
     sport: 'Badminton',
-    hourlyRate: 500,
-    bio: '',
+    whyHireYou: '',
+    experiences: [createEmptyExperience()] as CoachingExperienceItem[],
   });
 
   const fetchApplicationStatuses = useCallback(async () => {
@@ -152,6 +171,39 @@ export default function PartnerOnboardingView({
           [field]: value,
         },
       },
+    }));
+  };
+
+  const handleAddExperience = () => {
+    setCoachData((prev) => ({
+      ...prev,
+      experiences: [...prev.experiences, createEmptyExperience()],
+    }));
+  };
+
+  const handleRemoveExperience = (id: string) => {
+    setCoachData((prev) => ({
+      ...prev,
+      experiences: prev.experiences.filter((exp) => exp.id !== id),
+    }));
+  };
+
+  const handleUpdateExperience = <K extends keyof CoachingExperienceItem>(
+    id: string,
+    field: K,
+    value: CoachingExperienceItem[K]
+  ) => {
+    setCoachData((prev) => ({
+      ...prev,
+      experiences: prev.experiences.map((exp) =>
+        exp.id === id
+          ? {
+              ...exp,
+              [field]: value,
+              ...(field === 'isCurrent' && value === true ? { endDate: '' } : {}),
+            }
+          : exp
+      ),
     }));
   };
 
@@ -248,6 +300,34 @@ export default function PartnerOnboardingView({
       return;
     }
 
+    if (!coachData.whyHireYou.trim()) {
+      setErrorMsg('Please tell players why they should hire you.');
+      return;
+    }
+
+    const cleanedExperiences = coachData.experiences.filter(
+      (exp) =>
+        exp.organization.trim() ||
+        exp.role.trim() ||
+        exp.startDate ||
+        exp.description.trim()
+    );
+
+    const incompleteExp = cleanedExperiences.find(
+      (exp) =>
+        !exp.organization.trim() ||
+        !exp.startDate ||
+        (!exp.isCurrent && !exp.endDate) ||
+        !exp.description.trim()
+    );
+
+    if (incompleteExp) {
+      setErrorMsg(
+        'Please complete the venue/company, dates, and description for each coaching experience entry (or remove unused entries).'
+      );
+      return;
+    }
+
     setSubmitting(true);
     setErrorMsg('');
 
@@ -255,8 +335,8 @@ export default function PartnerOnboardingView({
       coachName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Coach',
       coachEmail: user.email || '',
       sport: coachData.sport,
-      hourlyRate: Number(coachData.hourlyRate),
-      bio: coachData.bio,
+      whyHireYou: coachData.whyHireYou,
+      experiences: cleanedExperiences,
     });
 
     setSubmitting(false);
@@ -264,8 +344,9 @@ export default function PartnerOnboardingView({
     if (res.success) {
       setCoachAppStatus('approved');
       await fetchApplicationStatuses();
+      onCoachRegistered?.();
       setSuccessMsg(
-        'Your coach profile is live! You can manage sessions and apply to affiliate with specific venues from your Coach Portal.'
+        'Your coach profile is live! You can manage sessions, accept venue invites, and customize your coach credentials anytime.'
       );
       setMode('success');
     } else if (res.error?.includes('duplicate')) {
@@ -523,55 +604,194 @@ export default function PartnerOnboardingView({
               </button>
             </div>
           ) : (
-            <form onSubmit={handleCoachSubmit} className="mt-6 space-y-4">
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
-                    Coaching Sport *
-                  </label>
-                  <select
-                    value={coachData.sport}
-                    onChange={(e) => setCoachData({ ...coachData, sport: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  >
-                    <option>Badminton</option>
-                    <option>Tennis</option>
-                    <option>Padel</option>
-                    <option>Pickleball</option>
-                    <option>Basketball</option>
-                    <option>Futsal</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
-                    Hourly Coaching Rate (฿) *
-                  </label>
-                  <input
-                    type="number"
-                    min={200}
-                    required
-                    value={coachData.hourlyRate}
-                    onChange={(e) =>
-                      setCoachData({ ...coachData, hourlyRate: Number(e.target.value) })
-                    }
-                    className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  />
-                </div>
+            <form onSubmit={handleCoachSubmit} className="mt-6 space-y-6">
+              <div>
+                <label className="block text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                  Coaching Sport *
+                </label>
+                <select
+                  value={coachData.sport}
+                  onChange={(e) => setCoachData({ ...coachData, sport: e.target.value })}
+                  className="mt-1 w-full sm:max-w-xs rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                >
+                  <option>Badminton</option>
+                  <option>Tennis</option>
+                  <option>Padel</option>
+                  <option>Pickleball</option>
+                  <option>Basketball</option>
+                  <option>Futsal</option>
+                </select>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
-                  Bio & Experience *
+                  Why should people hire you *
                 </label>
                 <textarea
-                  rows={4}
+                  rows={3}
                   required
-                  value={coachData.bio}
-                  onChange={(e) => setCoachData({ ...coachData, bio: e.target.value })}
-                  placeholder="Provide your background, tournament achievements, or certified coaching levels..."
+                  value={coachData.whyHireYou}
+                  onChange={(e) =>
+                    setCoachData({ ...coachData, whyHireYou: e.target.value })
+                  }
+                  placeholder="Highlight your coaching style, certifications, tournament achievements, or what makes your sessions stand out..."
                   className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
                 />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="flex items-center gap-1.5 text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                      <Briefcase size={14} className="text-[#81971d] dark:text-[#d8ff3e]" />
+                      Coaching Experience
+                    </label>
+                    <p className="mt-0.5 text-[11px] text-black/45 dark:text-[#F7F8F4]/55">
+                      Add venues, academies, or clubs you have coached at, how long you worked there, and what you did.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleAddExperience}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-1.5 text-xs font-black text-[#101310] dark:text-[#F7F8F4] transition hover:border-black/40 dark:hover:border-[#d8ff3e] hover:text-[#586c12] dark:hover:text-[#d8ff3e]"
+                  >
+                    <Plus size={14} /> Add experience
+                  </button>
+                </div>
+
+                {coachData.experiences.length === 0 ? (
+                  <div className="mt-3 rounded-2xl border border-dashed border-black/15 dark:border-white/15 bg-[#f7f8f4]/60 dark:bg-[#0B0B0C]/60 p-6 text-center">
+                    <p className="text-xs text-black/50 dark:text-[#F7F8F4]/60">
+                      No coaching experience added yet.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleAddExperience}
+                      className="mt-2.5 inline-flex items-center gap-1 text-xs font-black text-[#586c12] dark:text-[#d8ff3e] hover:underline"
+                    >
+                      <Plus size={14} /> Add your first experience
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-4">
+                    {coachData.experiences.map((exp, index) => (
+                      <div
+                        key={exp.id}
+                        className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4 sm:p-5 space-y-3.5"
+                      >
+                        <div className="flex items-center justify-between border-b border-black/5 dark:border-white/5 pb-2.5">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-black/50 dark:text-[#F7F8F4]/60">
+                            Position #{index + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveExperience(exp.id)}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline"
+                          >
+                            <Trash2 size={13} /> Remove
+                          </button>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                              Company / Venue *
+                            </label>
+                            <input
+                              type="text"
+                              value={exp.organization}
+                              onChange={(e) =>
+                                handleUpdateExperience(exp.id, 'organization', e.target.value)
+                              }
+                              placeholder="e.g. Smash Arena Bangkok / National Academy"
+                              className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                              Role / Title
+                            </label>
+                            <input
+                              type="text"
+                              value={exp.role}
+                              onChange={(e) =>
+                                handleUpdateExperience(exp.id, 'role', e.target.value)
+                              }
+                              placeholder="e.g. Head Coach / Junior Academy Coach"
+                              className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-3.5 items-end">
+                          <div>
+                            <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                              Start Date *
+                            </label>
+                            <input
+                              type="month"
+                              value={exp.startDate}
+                              onChange={(e) =>
+                                handleUpdateExperience(exp.id, 'startDate', e.target.value)
+                              }
+                              className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                                End Date {!exp.isCurrent && '*'}
+                              </label>
+                              <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-black/65 dark:text-[#F7F8F4]/75 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={exp.isCurrent}
+                                  onChange={(e) =>
+                                    handleUpdateExperience(
+                                      exp.id,
+                                      'isCurrent',
+                                      e.target.checked
+                                    )
+                                  }
+                                  className="h-3.5 w-3.5 accent-[#81971d]"
+                                />
+                                Currently coaching here
+                              </label>
+                            </div>
+                            <input
+                              type="month"
+                              disabled={exp.isCurrent}
+                              value={exp.isCurrent ? '' : exp.endDate}
+                              onChange={(e) =>
+                                handleUpdateExperience(exp.id, 'endDate', e.target.value)
+                              }
+                              placeholder={exp.isCurrent ? 'Present' : ''}
+                              className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none disabled:opacity-45"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                            What you did *
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={exp.description}
+                            onChange={(e) =>
+                              handleUpdateExperience(exp.id, 'description', e.target.value)
+                            }
+                            placeholder="Describe the age/skill levels you trained, group clinics vs. 1-on-1s, tournament prep, or key results..."
+                            className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2.5 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {errorMsg && <p className="text-xs font-bold text-red-600 dark:text-red-400">{errorMsg}</p>}
