@@ -9,18 +9,30 @@ import type { UserProfile } from '@/lib/services/profileService';
 export default function Navbar({
   user,
   profile,
+  activeView,
+  partnerMode,
+  hasActiveCoach,
   onNavigate,
   onProfileOpen,
   onBookingsOpen,
+  onForVenuesOpen,
+  onForCoachesOpen,
+  onApplyToVenueOpen,
   onVenueAdminOpen,
   onMotionAdminOpen,
   onAuthModalOpen,
 }: {
   user: any;
   profile?: UserProfile | null;
+  activeView?: string;
+  partnerMode?: 'venue_form' | 'coach_form' | 'apply_venue';
+  hasActiveCoach?: boolean;
   onNavigate: (targetId?: string) => void;
   onProfileOpen: () => void;
   onBookingsOpen: () => void;
+  onForVenuesOpen: () => void;
+  onForCoachesOpen: () => void;
+  onApplyToVenueOpen?: () => void;
   onVenueAdminOpen: () => void;
   onMotionAdminOpen: () => void;
   onAuthModalOpen: () => void;
@@ -55,8 +67,27 @@ export default function Navbar({
           <button onClick={() => onNavigate('how-it-works')} className="hover:opacity-60 transition">
             How it works
           </button>
-          <button onClick={onVenueAdminOpen} className="hover:opacity-60 transition">
-            Partners & Venues ↗
+          <button
+            type="button"
+            onClick={onForVenuesOpen}
+            className={`transition ${
+              activeView === 'partner-onboarding' && partnerMode === 'venue_form'
+                ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
+                : 'hover:opacity-60'
+            }`}
+          >
+            For Venues ↗
+          </button>
+          <button
+            type="button"
+            onClick={onForCoachesOpen}
+            className={`transition ${
+              activeView === 'partner-onboarding' && partnerMode === 'coach_form'
+                ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
+                : 'hover:opacity-60'
+            }`}
+          >
+            For Coaches ↗
           </button>
         </nav>
 
@@ -79,8 +110,10 @@ export default function Navbar({
             <AccountDropdown
               user={user}
               profile={profile}
+              hasActiveCoach={hasActiveCoach}
               onProfileOpen={onProfileOpen}
               onBookingsOpen={onBookingsOpen}
+              onApplyToVenueOpen={onApplyToVenueOpen}
               onVenueAdminOpen={onVenueAdminOpen}
               onMotionAdminOpen={onMotionAdminOpen}
             />
@@ -140,11 +173,20 @@ export default function Navbar({
             <button
               className="block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
               onClick={() => {
-                onVenueAdminOpen();
+                onForVenuesOpen();
                 setMobileMenu(false);
               }}
             >
-              Partners & Venues ↗
+              For Venues ↗
+            </button>
+            <button
+              className="block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
+              onClick={() => {
+                onForCoachesOpen();
+                setMobileMenu(false);
+              }}
+            >
+              For Coaches ↗
             </button>
 
             {!user && (
