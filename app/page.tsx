@@ -68,6 +68,7 @@ export default function Home() {
 
   // Unified View State synced with browser history
   const [activeView, setActiveView] = useState<ActiveView>('home');
+  const [partnerMode, setPartnerMode] = useState<'venue_form' | 'coach_form'>('venue_form');
   const [hasActiveCoach, setHasActiveCoach] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -108,6 +109,10 @@ export default function Home() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const initialView = params.get('view');
+    const initialPartnerMode = params.get('partner');
+    if (initialPartnerMode === 'coach_form' || initialPartnerMode === 'venue_form') {
+      setPartnerMode(initialPartnerMode);
+    }
     if (initialView) {
       handleSetActiveView(initialView);
     }
@@ -229,6 +234,19 @@ export default function Home() {
     });
   }, [venues, activeSport, query, area, maxPrice]);
 
+  // Opens the dedicated Venue Application view
+  const handleForVenuesOpen = () => {
+    setPartnerMode('venue_form');
+    navigateTo('partner-onboarding', null);
+  };
+
+  // Opens the dedicated Coach Application view
+  const handleForCoachesOpen = () => {
+    setPartnerMode('coach_form');
+    navigateTo('partner-onboarding', null);
+  };
+
+  // Opens the Partner Dashboard (from AccountDropdown) or falls back to onboarding
   const handleVenueAdminAccess = async () => {
     const latestVenues = await loadVenues();
 
@@ -255,6 +273,7 @@ export default function Home() {
     if (isSuperAdmin || userHasActiveVenue || userHasActiveCoach) {
       navigateTo('venue-admin', null);
     } else {
+      setPartnerMode('venue_form');
       navigateTo('partner-onboarding', null);
     }
   };
@@ -298,9 +317,13 @@ export default function Home() {
         <Navbar
           user={user}
           profile={profile}
+          activeView={activeView}
+          partnerMode={partnerMode}
           onNavigate={handleNavigate}
           onProfileOpen={handleProfileOpen}
           onBookingsOpen={handleBookingsOpen}
+          onForVenuesOpen={handleForVenuesOpen}
+          onForCoachesOpen={handleForCoachesOpen}
           onVenueAdminOpen={handleVenueAdminAccess}
           onMotionAdminOpen={handleMotionAdminOpen}
           onAuthModalOpen={() => setShowAuthModal(true)}
@@ -324,6 +347,7 @@ export default function Home() {
         <PartnerOnboardingView
           user={user}
           venues={venues}
+          initialMode={partnerMode}
           onBack={() => resetViews(true)}
           onAuthModalOpen={() => setShowAuthModal(true)}
         />
@@ -370,7 +394,7 @@ export default function Home() {
                   move<span className="absolute -bottom-1 left-1 h-2 w-[95%] -rotate-2 bg-[#d8ff3e] sm:h-3" />
                 </span>
                 <span className="relative z-10">?</span><br />
-                <span className="text-[#849c24]">It's Motion.</span>
+                <span className="text-[#849c24]">It&apos;s Motion.</span>
               </h1>
 
               <p className="mt-7 max-w-lg text-base leading-7 text-black/60 dark:text-[#F7F8F4]/70 sm:text-lg">
@@ -538,7 +562,7 @@ export default function Home() {
               <Check size={30} strokeWidth={3} />
             </div>
 
-            <h2 className="mt-4 text-3xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">You're in. Game on!</h2>
+            <h2 className="mt-4 text-3xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">You&apos;re in. Game on!</h2>
 
             <div className="mt-4 rounded-2xl border border-transparent dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4 text-sm space-y-2">
               <div className="flex justify-between items-start">

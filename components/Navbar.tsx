@@ -9,18 +9,26 @@ import type { UserProfile } from '@/lib/services/profileService';
 export default function Navbar({
   user,
   profile,
+  activeView,
+  partnerMode,
   onNavigate,
   onProfileOpen,
   onBookingsOpen,
+  onForVenuesOpen,
+  onForCoachesOpen,
   onVenueAdminOpen,
   onMotionAdminOpen,
   onAuthModalOpen,
 }: {
   user: any;
   profile?: UserProfile | null;
+  activeView?: string;
+  partnerMode?: 'venue_form' | 'coach_form';
   onNavigate: (targetId?: string) => void;
   onProfileOpen: () => void;
   onBookingsOpen: () => void;
+  onForVenuesOpen: () => void;
+  onForCoachesOpen: () => void;
   onVenueAdminOpen: () => void;
   onMotionAdminOpen: () => void;
   onAuthModalOpen: () => void;
@@ -48,15 +56,34 @@ export default function Navbar({
           </span>
         </button>
 
-        <nav className="hidden items-center gap-8 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] md:flex">
+        <nav className="hidden items-center gap-6 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] md:flex">
           <button onClick={() => onNavigate('explore')} className="hover:opacity-60 transition">
             Explore courts
           </button>
           <button onClick={() => onNavigate('how-it-works')} className="hover:opacity-60 transition">
             How it works
           </button>
-          <button onClick={onVenueAdminOpen} className="hover:opacity-60 transition">
-            Partners & Venues ↗
+          <button
+            type="button"
+            onClick={onForVenuesOpen}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+              activeView === 'partner-onboarding' && partnerMode === 'venue_form'
+                ? 'border-[#101310] dark:border-[#d8ff3e] text-[#101310] dark:text-[#d8ff3e]'
+                : 'border-black/15 dark:border-white/15 hover:border-black/40 dark:hover:border-white/35'
+            }`}
+          >
+            For Venues ↗
+          </button>
+          <button
+            type="button"
+            onClick={onForCoachesOpen}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+              activeView === 'partner-onboarding' && partnerMode === 'coach_form'
+                ? 'border-[#101310] dark:border-[#d8ff3e] text-[#101310] dark:text-[#d8ff3e]'
+                : 'border-black/15 dark:border-white/15 hover:border-black/40 dark:hover:border-white/35'
+            }`}
+          >
+            For Coaches ↗
           </button>
         </nav>
 
@@ -140,11 +167,20 @@ export default function Navbar({
             <button
               className="block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
               onClick={() => {
-                onVenueAdminOpen();
+                onForVenuesOpen();
                 setMobileMenu(false);
               }}
             >
-              Partners & Venues ↗
+              For Venues ↗
+            </button>
+            <button
+              className="block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
+              onClick={() => {
+                onForCoachesOpen();
+                setMobileMenu(false);
+              }}
+            >
+              For Coaches ↗
             </button>
 
             {!user && (
