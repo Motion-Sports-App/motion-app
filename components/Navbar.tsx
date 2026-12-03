@@ -23,6 +23,7 @@ export default function Navbar({
   hasActiveCoach,
   onNavigate,
   onCoachesOpen,
+  onFindPlayersOpen,
   onProfileOpen,
   onBookingsOpen,
   onForVenuesOpen,
@@ -39,6 +40,7 @@ export default function Navbar({
   hasActiveCoach?: boolean;
   onNavigate: (targetId?: string) => void;
   onCoachesOpen: () => void;
+  onFindPlayersOpen: () => void;
   onProfileOpen: () => void;
   onBookingsOpen: () => void;
   onForVenuesOpen: () => void;
@@ -92,7 +94,7 @@ export default function Navbar({
           </span>
         </button>
 
-        <nav className="hidden items-center gap-8 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] md:flex">
+        <nav className="hidden items-center gap-7 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] md:flex">
           <button
             type="button"
             onClick={() => onNavigate('explore')}
@@ -111,6 +113,18 @@ export default function Navbar({
             }`}
           >
             Get a Coach
+          </button>
+
+          <button
+            type="button"
+            onClick={onFindPlayersOpen}
+            className={`transition ${
+              activeView === 'find-players'
+                ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
+                : 'hover:opacity-60'
+            }`}
+          >
+            Find Players
           </button>
 
           {/* WORK WITH MOTION DROPDOWN */}
@@ -244,7 +258,7 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* INVISIBLE CLICK-OUT BACKDROP & CLEAN FLOATING DRAWER */}
+      {/* MOBILE DRAWER */}
       {mobileMenu && (
         <>
           <div
@@ -274,6 +288,19 @@ export default function Navbar({
               }}
             >
               Get a Coach
+            </button>
+            <button
+              className={`block w-full text-left py-2 text-sm font-bold transition ${
+                activeView === 'find-players'
+                  ? 'text-[#7b941c] dark:text-[#d8ff3e]'
+                  : 'text-[#101310] dark:text-[#F7F8F4] hover:opacity-60'
+              }`}
+              onClick={() => {
+                onFindPlayersOpen();
+                setMobileMenu(false);
+              }}
+            >
+              Find Players
             </button>
 
             <div className="border-t border-black/10 dark:border-white/10 pt-2.5 space-y-1.5">

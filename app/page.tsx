@@ -9,6 +9,7 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  Users,
   Zap,
   Check,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ import PartnerOnboardingView from '@/components/PartnerOnboardingView';
 import MotionAdminCenter from '@/components/MotionAdminCenter';
 import ProfileView from '@/components/ProfileView';
 import CoachDirectoryView from '@/components/CoachDirectoryView';
+import FindPlayersView, { type LobbyDraftPrefill } from '@/components/FindPlayersView';
 import { partnerService } from '@/lib/services/partnerService';
 
 const money = (n?: number | null) => {
@@ -47,6 +49,7 @@ const dateLabel = (d: Date) => {
 type ActiveView =
   | 'home'
   | 'coaches'
+  | 'find-players'
   | 'profile'
   | 'bookings'
   | 'venue-admin'
@@ -67,6 +70,7 @@ export default function Home() {
   const [selectedDate, setSelectedDate] = useState(dateLabel(today));
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [confirmed, setConfirmed] = useState<Booking | null>(null);
+  const [lobbyPrefill, setLobbyPrefill] = useState<LobbyDraftPrefill | null>(null);
 
   // Unified View State synced with browser history
   const [activeView, setActiveView] = useState<ActiveView>('home');
@@ -90,6 +94,7 @@ export default function Home() {
     const validViews: ActiveView[] = [
       'home',
       'coaches',
+      'find-players',
       'profile',
       'bookings',
       'venue-admin',
@@ -115,6 +120,11 @@ export default function Home() {
 
   const handleCoachesOpen = () => {
     navigateTo('coaches', null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleFindPlayersOpen = () => {
+    navigateTo('find-players', null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -202,7 +212,6 @@ export default function Home() {
     venuesRef.current = safeData;
     setLoading(false);
 
-    // If URL had ?venue=<id> on initial page load, open that venue modal once venues are fetched
     const params = new URLSearchParams(window.location.search);
     const initialVenueId = params.get('venue');
     if (initialVenueId) {
@@ -251,19 +260,16 @@ export default function Home() {
     });
   }, [venues, activeSport, query, area, maxPrice]);
 
-  // Opens the dedicated Venue Application view
   const handleForVenuesOpen = () => {
     setPartnerMode('venue_form');
     navigateTo('partner-onboarding', null);
   };
 
-  // Opens the dedicated Coach Application view
   const handleForCoachesOpen = () => {
     setPartnerMode('coach_form');
     navigateTo('partner-onboarding', null);
   };
 
-  // Opens the Partner Dashboard (from AccountDropdown) or falls back to onboarding
   const handleVenueAdminAccess = async () => {
     const latestVenues = await loadVenues();
 
@@ -339,6 +345,7 @@ export default function Home() {
           hasActiveCoach={hasActiveCoach}
           onNavigate={handleNavigate}
           onCoachesOpen={handleCoachesOpen}
+          onFindPlayersOpen={handleFindPlayersOpen}
           onProfileOpen={handleProfileOpen}
           onBookingsOpen={handleBookingsOpen}
           onForVenuesOpen={handleForVenuesOpen}
@@ -351,7 +358,19 @@ export default function Home() {
       </div>
 
       {/* RENDER ACTIVE VIEW BASED ON SYNCED VIEW STATE */}
-      {activeView === 'coaches' ? (
+      {activeView === 'find-players' ? (
+        <FindPlayersView
+          user={user}
+          profile={profile}
+          venues={venues}
+          prefillLobby={lobbyPrefill}
+          onClearPrefill={() => setLobbyPrefill(null)}
+          onBack={() => resetViews(true)}
+          onAuthModalOpen={() => setShowAuthModal(true)}
+          onOpenVenue={(v) => handleOpenVenueModal(v)}
+          onOpenProfile={handleProfileOpen}
+        />
+      ) : activeView === 'coaches' ? (
         <CoachDirectoryView
           venues={venues}
           onBack={() => resetViews(true)}
@@ -621,10 +640,31 @@ export default function Home() {
             <div className="mt-6 flex flex-col gap-2">
               <button
                 onClick={() => {
+                  const matchedVenue = venues.find(
+                    (v) => v.name.toLowerCase() === confirmed.venue.toLowerCase()
+                  );
+                  setLobbyPrefill({
+                    venueId: matchedVenue ? String(matchedVenue.id) : undefined,
+                    venueName: confirmed.venue,
+                    sport: confirmed.sport,
+                    area: matchedVenue?.area || 'Sukhumvit',
+                    date: confirmed.date,
+                    timeSlot: confirmed.time,
+                  });
+                  setConfirmed(null);
+                  handleFindPlayersOpen();
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#d8ff3e] py-3 text-sm font-black text-[#101310] transition hover:bg-[#c9f02e]"
+              >
+                <Users size={16} /> Post to Find Players to fill spots
+              </button>
+
+              <button
+                onClick={() => {
                   setConfirmed(null);
                   handleBookingsOpen();
                 }}
-                className="w-full rounded-full bg-[#101310] dark:bg-[#d8ff3e] py-3 text-sm font-bold text-white dark:text-[#101310] transition hover:bg-[#30372a] dark:hover:bg-[#c9f02e]"
+                className="w-full rounded-full bg-[#101310] dark:bg-white/10 py-3 text-sm font-bold text-white dark:text-[#F7F8F4] transition hover:opacity-90"
               >
                 View my bookings
               </button>
