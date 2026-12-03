@@ -29,6 +29,7 @@ import Dashboard from '@/components/Dashboard';
 import PartnerOnboardingView from '@/components/PartnerOnboardingView';
 import MotionAdminCenter from '@/components/MotionAdminCenter';
 import ProfileView from '@/components/ProfileView';
+import CoachDirectoryView from '@/components/CoachDirectoryView';
 import { partnerService } from '@/lib/services/partnerService';
 
 const money = (n?: number | null) => {
@@ -45,6 +46,7 @@ const dateLabel = (d: Date) => {
 
 type ActiveView =
   | 'home'
+  | 'coaches'
   | 'profile'
   | 'bookings'
   | 'venue-admin'
@@ -87,6 +89,7 @@ export default function Home() {
   const handleSetActiveView = useCallback((view: string) => {
     const validViews: ActiveView[] = [
       'home',
+      'coaches',
       'profile',
       'bookings',
       'venue-admin',
@@ -108,6 +111,11 @@ export default function Home() {
   const handleApplyToVenueOpen = () => {
     setPartnerMode('apply_venue');
     navigateTo('partner-onboarding', null);
+  };
+
+  const handleCoachesOpen = () => {
+    navigateTo('coaches', null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Restore initial view / venue from URL on initial load or refresh
@@ -330,6 +338,7 @@ export default function Home() {
           partnerMode={partnerMode}
           hasActiveCoach={hasActiveCoach}
           onNavigate={handleNavigate}
+          onCoachesOpen={handleCoachesOpen}
           onProfileOpen={handleProfileOpen}
           onBookingsOpen={handleBookingsOpen}
           onForVenuesOpen={handleForVenuesOpen}
@@ -342,7 +351,13 @@ export default function Home() {
       </div>
 
       {/* RENDER ACTIVE VIEW BASED ON SYNCED VIEW STATE */}
-      {activeView === 'profile' && user ? (
+      {activeView === 'coaches' ? (
+        <CoachDirectoryView
+          venues={venues}
+          onBack={() => resetViews(true)}
+          onApplyCoachOpen={handleForCoachesOpen}
+        />
+      ) : activeView === 'profile' && user ? (
         <ProfileView
           user={user}
           profile={profile}
