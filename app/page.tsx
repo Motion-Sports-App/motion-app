@@ -362,6 +362,11 @@ export default function Home() {
           user={user}
           venues={venues}
           initialMode={partnerMode}
+          hasActiveVenue={Boolean(
+            user?.id &&
+              venues.some((v) => v.user_id === user.id || v.owner_id === user.id)
+          )}
+          hasActiveCoach={hasActiveCoach}
           onBack={() => resetViews(true)}
           onAuthModalOpen={() => setShowAuthModal(true)}
           onCoachRegistered={() => setHasActiveCoach(true)}
