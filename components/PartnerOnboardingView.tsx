@@ -45,6 +45,8 @@ export default function PartnerOnboardingView({
   user,
   venues,
   initialMode = 'venue_form',
+  hasActiveVenue = false,
+  hasActiveCoach = false,
   onBack,
   onAuthModalOpen,
   onCoachRegistered,
@@ -52,6 +54,8 @@ export default function PartnerOnboardingView({
   user: any;
   venues: Venue[];
   initialMode?: 'venue_form' | 'coach_form' | 'apply_venue';
+  hasActiveVenue?: boolean;
+  hasActiveCoach?: boolean;
   onBack: () => void;
   onAuthModalOpen: () => void;
   onCoachRegistered?: () => void;
@@ -63,14 +67,40 @@ export default function PartnerOnboardingView({
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const [venueAppStatus, setVenueAppStatus] = useState<'pending_motion_approval' | 'approved' | null>(null);
-  const [coachAppStatus, setCoachAppStatus] = useState<'pending_motion_approval' | 'approved' | null>(null);
-  const [checkingStatus, setCheckingStatus] = useState(true);
+  // Derive synchronous known approval from already-loaded props so there is zero flash on mount
+  const knownVenueApproved = Boolean(
+    user?.id &&
+      (hasActiveVenue ||
+        venues.some((v) => v.user_id === user.id || v.owner_id === user.id))
+  );
+  const knownCoachApproved = Boolean(user?.id && hasActiveCoach);
+
+  const [venueAppStatus, setVenueAppStatus] = useState<'pending_motion_approval' | 'approved' | null>(
+    knownVenueApproved ? 'approved' : null
+  );
+  const [coachAppStatus, setCoachAppStatus] = useState<'pending_motion_approval' | 'approved' | null>(
+    knownCoachApproved ? 'approved' : null
+  );
+  const [checkingStatus, setCheckingStatus] = useState<boolean>(
+    Boolean(user?.id) && !knownVenueApproved && !knownCoachApproved
+  );
 
   useEffect(() => {
     setMode(initialMode);
     setErrorMsg('');
   }, [initialMode]);
+
+  useEffect(() => {
+    if (knownVenueApproved) {
+      setVenueAppStatus('approved');
+    }
+  }, [knownVenueApproved]);
+
+  useEffect(() => {
+    if (knownCoachApproved) {
+      setCoachAppStatus('approved');
+    }
+  }, [knownCoachApproved]);
 
   const [venueData, setVenueData] = useState({
     name: '',
@@ -101,31 +131,30 @@ export default function PartnerOnboardingView({
       return;
     }
 
-    setCheckingStatus(true);
     const { venueStatus, coachStatus } =
       await partnerService.getUserApplicationStatuses(user.id);
 
     setVenueAppStatus(
-      venueStatus === 'approved'
+      venueStatus === 'approved' || knownVenueApproved
         ? 'approved'
         : venueStatus
         ? 'pending_motion_approval'
         : null
     );
     setCoachAppStatus(
-      coachStatus === 'approved'
+      coachStatus === 'approved' || knownCoachApproved
         ? 'approved'
         : coachStatus
         ? 'pending_motion_approval'
         : null
     );
-    if (coachStatus === 'approved') {
+    if (coachStatus === 'approved' || knownCoachApproved) {
       onCoachRegistered?.();
       const links = await partnerService.getCoachAffiliations(user.id, user.email);
       setCoachLinks(links.filter((l) => l.venue_id));
     }
     setCheckingStatus(false);
-  }, [user?.id, user?.email, onCoachRegistered]);
+  }, [user?.id, user?.email, knownVenueApproved, knownCoachApproved, onCoachRegistered]);
 
   useEffect(() => {
     fetchApplicationStatuses();
@@ -363,6 +392,14 @@ export default function PartnerOnboardingView({
     }
   };
 
+  const statusLoadingSkeleton = (
+    <div className="mt-6 rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-10 text-center">
+      <div className="mx-auto h-9 w-9 animate-pulse rounded-full bg-black/10 dark:bg-white/10" />
+      <div className="mx-auto mt-3 h-4 w-48 animate-pulse rounded-full bg-black/10 dark:bg-white/10" />
+      <div className="mx-auto mt-2 h-3 w-64 animate-pulse rounded-full bg-black/5 dark:bg-white/5" />
+    </div>
+  );
+
   return (
     <section className="mx-auto min-h-[75vh] max-w-4xl px-5 py-10 lg:px-8 lg:py-14">
       <button
@@ -385,7 +422,9 @@ export default function PartnerOnboardingView({
             List your courts across one or multiple sports, configure hourly rates, and manage bookings.
           </p>
 
-          {!checkingStatus && isVenueLocked ? (
+          {checkingStatus && !isVenueLocked ? (
+            statusLoadingSkeleton
+          ) : isVenueLocked ? (
             <div className="mt-6 rounded-2xl border border-[#81971d]/30 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-6 text-center">
               {venueAppStatus === 'approved' ? (
                 <>
@@ -568,7 +607,7 @@ export default function PartnerOnboardingView({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting || checkingStatus}
+                  disabled={submitting}
                   className="flex-1 rounded-full bg-[#d8ff3e] py-3 text-xs font-black text-[#101310] hover:bg-[#c9f02e] disabled:opacity-50"
                 >
                   {submitting ? 'Submitting Application...' : 'Submit Venue for Review'}
@@ -592,7 +631,9 @@ export default function PartnerOnboardingView({
             Apply to become a certified coach on Motion. Once approved by Motion HQ, you can apply to specific venues anytime from your account menu.
           </p>
 
-          {!checkingStatus && isCoachLocked ? (
+          {checkingStatus && !isCoachLocked ? (
+            statusLoadingSkeleton
+          ) : isCoachLocked ? (
             <div className="mt-6 rounded-2xl border border-[#81971d]/30 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-6 text-center">
               {coachAppStatus === 'approved' ? (
                 <>
@@ -826,7 +867,7 @@ export default function PartnerOnboardingView({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting || checkingStatus}
+                  disabled={submitting}
                   className="flex-1 rounded-full bg-[#101310] dark:bg-[#d8ff3e] py-3 text-xs font-black text-white dark:text-[#101310] hover:bg-[#30372a] dark:hover:bg-[#c9f02e] disabled:opacity-50"
                 >
                   {submitting ? 'Submitting Application...' : 'Submit Coach Application'}
@@ -869,7 +910,9 @@ export default function PartnerOnboardingView({
             Choose a partner venue on Motion to apply to coach at. The venue owner will review your application in their Control Center.
           </p>
 
-          {!checkingStatus && coachAppStatus !== 'approved' ? (
+          {checkingStatus && coachAppStatus !== 'approved' ? (
+            statusLoadingSkeleton
+          ) : coachAppStatus !== 'approved' ? (
             <div className="mt-6 rounded-2xl border border-[#81971d]/30 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-6 text-center">
               <ShieldAlert className="mx-auto text-[#81971d] dark:text-[#d8ff3e]" size={36} />
               <h2 className="mt-3 text-lg font-black text-[#101310] dark:text-[#F7F8F4]">

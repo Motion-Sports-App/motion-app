@@ -1,7 +1,16 @@
 'use client';
 
-import { useState } from 'react';
-import { Menu, Moon, Sun, X, Zap } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import {
+  Building2,
+  ChevronDown,
+  Menu,
+  Moon,
+  Sun,
+  UserCheck,
+  X,
+  Zap,
+} from 'lucide-react';
 import AccountDropdown from '@/components/AccountDropdown';
 import { useTheme } from '@/components/ThemeProvider';
 import type { UserProfile } from '@/lib/services/profileService';
@@ -13,6 +22,8 @@ export default function Navbar({
   partnerMode,
   hasActiveCoach,
   onNavigate,
+  onCoachesOpen,
+  onFindPlayersOpen,
   onProfileOpen,
   onBookingsOpen,
   onForVenuesOpen,
@@ -28,6 +39,8 @@ export default function Navbar({
   partnerMode?: 'venue_form' | 'coach_form' | 'apply_venue';
   hasActiveCoach?: boolean;
   onNavigate: (targetId?: string) => void;
+  onCoachesOpen: () => void;
+  onFindPlayersOpen: () => void;
   onProfileOpen: () => void;
   onBookingsOpen: () => void;
   onForVenuesOpen: () => void;
@@ -38,8 +51,28 @@ export default function Navbar({
   onAuthModalOpen: () => void;
 }) {
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [workMenuOpen, setWorkMenuOpen] = useState(false);
+  const workDropdownRef = useRef<HTMLDivElement | null>(null);
+
   const { theme, toggleTheme, mounted } = useTheme();
   const isDark = mounted && theme === 'dark';
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        workDropdownRef.current &&
+        !workDropdownRef.current.contains(e.target as Node)
+      ) {
+        setWorkMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const isWorkWithMotionActive =
+    activeView === 'partner-onboarding' &&
+    (partnerMode === 'venue_form' || partnerMode === 'coach_form');
 
   return (
     <header className="relative z-30 border-b border-black/5 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] transition-colors">
@@ -49,6 +82,7 @@ export default function Navbar({
           onClick={() => {
             onNavigate();
             setMobileMenu(false);
+            setWorkMenuOpen(false);
           }}
           aria-label="Motion home"
         >
@@ -60,35 +94,116 @@ export default function Navbar({
           </span>
         </button>
 
-        <nav className="hidden items-center gap-8 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] md:flex">
-          <button onClick={() => onNavigate('explore')} className="hover:opacity-60 transition">
+        <nav className="hidden items-center gap-7 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] md:flex">
+          <button
+            type="button"
+            onClick={() => onNavigate('explore')}
+            className="hover:opacity-60 transition"
+          >
             Explore courts
           </button>
-          <button onClick={() => onNavigate('how-it-works')} className="hover:opacity-60 transition">
-            How it works
-          </button>
+
           <button
             type="button"
-            onClick={onForVenuesOpen}
+            onClick={onCoachesOpen}
             className={`transition ${
-              activeView === 'partner-onboarding' && partnerMode === 'venue_form'
+              activeView === 'coaches'
                 ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
                 : 'hover:opacity-60'
             }`}
           >
-            For Venues ↗
+            Get a Coach
           </button>
+
           <button
             type="button"
-            onClick={onForCoachesOpen}
+            onClick={onFindPlayersOpen}
             className={`transition ${
-              activeView === 'partner-onboarding' && partnerMode === 'coach_form'
+              activeView === 'find-players'
                 ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
                 : 'hover:opacity-60'
             }`}
           >
-            For Coaches ↗
+            Find Players
           </button>
+
+          {/* WORK WITH MOTION DROPDOWN */}
+          <div className="relative" ref={workDropdownRef}>
+            <button
+              type="button"
+              onClick={() => setWorkMenuOpen((prev) => !prev)}
+              aria-expanded={workMenuOpen}
+              className={`flex items-center gap-1.5 transition ${
+                isWorkWithMotionActive
+                  ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
+                  : 'hover:opacity-60'
+              }`}
+            >
+              <span>Work with Motion</span>
+              <ChevronDown
+                size={15}
+                className={`transition-transform duration-150 ${
+                  workMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {workMenuOpen && (
+              <div className="absolute left-0 top-full mt-3 w-64 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2 shadow-xl animate-in fade-in slide-in-from-top-1 duration-150">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWorkMenuOpen(false);
+                    onForVenuesOpen();
+                  }}
+                  className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition ${
+                    activeView === 'partner-onboarding' &&
+                    partnerMode === 'venue_form'
+                      ? 'bg-[#eef7cf] dark:bg-[#d8ff3e]/15'
+                      : 'hover:bg-[#f7f8f4] dark:hover:bg-white/5'
+                  }`}
+                >
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]">
+                    <Building2 size={15} />
+                  </span>
+                  <div>
+                    <p className="text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                      For Venues ↗
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-normal text-black/55 dark:text-[#F7F8F4]/60">
+                      List your courts &amp; manage bookings
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWorkMenuOpen(false);
+                    onForCoachesOpen();
+                  }}
+                  className={`mt-1 flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition ${
+                    activeView === 'partner-onboarding' &&
+                    partnerMode === 'coach_form'
+                      ? 'bg-[#eef7cf] dark:bg-[#d8ff3e]/15'
+                      : 'hover:bg-[#f7f8f4] dark:hover:bg-white/5'
+                  }`}
+                >
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]">
+                    <UserCheck size={15} />
+                  </span>
+                  <div>
+                    <p className="text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                      For Coaches ↗
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-normal text-black/55 dark:text-[#F7F8F4]/60">
+                      Apply to teach &amp; connect with venues
+                    </p>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -143,7 +258,7 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* INVISIBLE CLICK-OUT BACKDROP & CLEAN FLOATING DRAWER */}
+      {/* MOBILE DRAWER */}
       {mobileMenu && (
         <>
           <div
@@ -162,32 +277,57 @@ export default function Navbar({
               Explore courts
             </button>
             <button
-              className="block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
+              className={`block w-full text-left py-2 text-sm font-bold transition ${
+                activeView === 'coaches'
+                  ? 'text-[#7b941c] dark:text-[#d8ff3e]'
+                  : 'text-[#101310] dark:text-[#F7F8F4] hover:opacity-60'
+              }`}
               onClick={() => {
-                onNavigate('how-it-works');
+                onCoachesOpen();
                 setMobileMenu(false);
               }}
             >
-              How it works
+              Get a Coach
             </button>
             <button
-              className="block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
+              className={`block w-full text-left py-2 text-sm font-bold transition ${
+                activeView === 'find-players'
+                  ? 'text-[#7b941c] dark:text-[#d8ff3e]'
+                  : 'text-[#101310] dark:text-[#F7F8F4] hover:opacity-60'
+              }`}
               onClick={() => {
-                onForVenuesOpen();
+                onFindPlayersOpen();
                 setMobileMenu(false);
               }}
             >
-              For Venues ↗
+              Find Players
             </button>
-            <button
-              className="block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
-              onClick={() => {
-                onForCoachesOpen();
-                setMobileMenu(false);
-              }}
-            >
-              For Coaches ↗
-            </button>
+
+            <div className="border-t border-black/10 dark:border-white/10 pt-2.5 space-y-1.5">
+              <p className="text-[11px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
+                Work with Motion
+              </p>
+              <button
+                className="flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
+                onClick={() => {
+                  onForVenuesOpen();
+                  setMobileMenu(false);
+                }}
+              >
+                <Building2 size={15} className="text-[#81971d] dark:text-[#d8ff3e]" />
+                For Venues ↗
+              </button>
+              <button
+                className="flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
+                onClick={() => {
+                  onForCoachesOpen();
+                  setMobileMenu(false);
+                }}
+              >
+                <UserCheck size={15} className="text-[#81971d] dark:text-[#d8ff3e]" />
+                For Coaches ↗
+              </button>
+            </div>
 
             {!user && (
               <div className="border-t border-black/10 dark:border-white/10 pt-3">
