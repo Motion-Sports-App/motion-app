@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Building2,
   Calendar,
@@ -32,8 +32,10 @@ import {
   partnerService,
   type SportConfig,
   type CoachVenueAffiliation,
+  type CoachSearchResult,
 } from '@/lib/services/partnerService';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
+import DefaultAvatar from '@/components/DefaultAvatar';
 import type { Venue, OperatingHours } from '@/lib/data';
 import { money } from '@/lib/constants';
 
@@ -89,14 +91,12 @@ const getLocalTodayStr = () => {
   return `${yyyy}-${mm}-${dd}`;
 };
 
-// Format "08:00" -> "08:00 - 09:00" to stay compatible with ALL_BOOKING_SLOTS in bookingService
 const toFullSlotLabel = (startHourStr: string) => {
   const hr = parseInt(startHourStr.split(':')[0], 10);
   const nextHr = (hr + 1) % 24;
   return `${String(hr).padStart(2, '0')}:00 - ${String(nextHr).padStart(2, '0')}:00`;
 };
 
-// Normalize sport label for consistent display & comparison (e.g. "badminton" -> "Badminton")
 const formatSportLabel = (raw: string) => {
   const trimmed = raw.trim();
   if (!trimmed) return '';
@@ -106,7 +106,6 @@ const formatSportLabel = (raw: string) => {
     .join(' ');
 };
 
-// Extract all sports associated with a venue (supports comma-separated strings, sports[], or sport_configs)
 const extractVenueSports = (venue: Venue | null): string[] => {
   if (!venue) return [];
   const rawList: string[] = [];
@@ -137,7 +136,6 @@ const extractVenueSports = (venue: Venue | null): string[] => {
   return Array.from(uniqueMap.values());
 };
 
-// Clean display label for the matrix block — displays ONLY the player's name (no phone number)
 const getMatrixBookerLabel = (booking: DashboardBooking): string => {
   const rawName = String(booking.customerName || '').trim();
   if (rawName) {
@@ -159,7 +157,6 @@ const getMatrixBookerLabel = (booking: DashboardBooking): string => {
   return 'Walk-in';
 };
 
-// Stable identity key for grouping adjacent bookings by the same person
 const getBookerIdentityKey = (booking: DashboardBooking): string => {
   const label = getMatrixBookerLabel(booking).toLowerCase();
   if (label === 'walk-in') {
@@ -172,7 +169,6 @@ const getBookerIdentityKey = (booking: DashboardBooking): string => {
   return phoneKey ? `name:${label}:phone:${phoneKey}` : `name:${label}`;
 };
 
-// Determine if a booking is in the past based on current date and slot end time
 const isBookingInPast = (booking: DashboardBooking, now: Date) => {
   if (!booking.date) return false;
   const parts = booking.date.split('-').map(Number);
@@ -245,17 +241,14 @@ export default function Dashboard({
   const [isSaving, setIsSaving] = useState(false);
   const [showVenueStats, setShowVenueStats] = useState(false);
 
-  // Add-Sport inline modal state for multi-sport venues
   const [showAddSportModal, setShowAddSportModal] = useState(false);
   const [newSportName, setNewSportName] = useState('Padel');
   const [newSportCourts, setNewSportCourts] = useState(2);
   const [newSportRate, setNewSportRate] = useState(350);
   const [isAddingSport, setIsAddingSport] = useState(false);
 
-  // Front-Desk "Book Court" Mode States (for selecting open white slots)
   const [isBookingMode, setIsBookingMode] = useState(false);
 
-  // Drag & Drop Swap Courts Mode States
   const [isSwapMode, setIsSwapMode] = useState(false);
   const [draggedCell, setDraggedCell] = useState<SelectedBookedCell | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
@@ -268,14 +261,12 @@ export default function Dashboard({
   const [walkInPhone, setWalkInPhone] = useState('');
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
 
-  // Multi-select state for red/booked slots (for bulk cancel or moving courts)
   const [selectedBookedCells, setSelectedBookedCells] = useState<
     SelectedBookedCell[]
   >([]);
   const [targetMoveCourt, setTargetMoveCourt] = useState<number>(1);
   const [isProcessingBookedAction, setIsProcessingBookedAction] = useState(false);
 
-  // Master Reservation List Controls
   const [masterTimeTab, setMasterTimeTab] = useState<'active' | 'past'>('active');
   const [masterSearchQuery, setMasterSearchQuery] = useState<string>('');
   const [masterSportFilter, setMasterSportFilter] = useState<string>('ALL');
@@ -283,19 +274,24 @@ export default function Dashboard({
   const [masterViewMode, setMasterViewMode] = useState<'list' | 'grid'>('list');
   const [currentTime, setCurrentTime] = useState<Date>(() => new Date());
 
-  // Venue Coach Roster & Requests States
+  // Venue Coach Roster & Searchable Coach Invite States
   const [venueCoaches, setVenueCoaches] = useState<CoachVenueAffiliation[]>([]);
-  const [coachInviteEmail, setCoachInviteEmail] = useState('');
-  const [coachInviteName, setCoachInviteName] = useState('');
+  const [coachSearchQuery, setCoachSearchQuery] = useState('');
+  const [coachSearchResults, setCoachSearchResults] = useState<CoachSearchResult[]>([]);
+  const [selectedCoachCandidate, setSelectedCoachCandidate] =
+    useState<CoachSearchResult | null>(null);
+  const [isSearchingCoaches, setIsSearchingCoaches] = useState(false);
+  const [coachDropdownOpen, setCoachDropdownOpen] = useState(false);
   const [coachInviteSport, setCoachInviteSport] = useState('Badminton');
   const [isAddingVenueCoach, setIsAddingVenueCoach] = useState(false);
+  const coachSearchContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Coach Portal Venue Affiliation States
   const [coachVenueLinks, setCoachVenueLinks] = useState<CoachVenueAffiliation[]>([]);
   const [applyTargetVenueId, setApplyTargetVenueId] = useState('');
+  const [applyTargetSport, setApplyTargetSport] = useState('');
   const [isApplyingToVenue, setIsApplyingToVenue] = useState(false);
 
-  // Live venue bookings mapped from Supabase `bookings` columns
   const [venueBookings, setVenueBookings] = useState<DashboardBooking[]>(
     bookings || []
   );
@@ -351,6 +347,39 @@ export default function Dashboard({
       setActiveRole('coach');
     }
   }, [hasVenueAccess, hasCoachAccess]);
+
+  // Close coach search dropdown when clicking outside
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        coachSearchContainerRef.current &&
+        !coachSearchContainerRef.current.contains(e.target as Node)
+      ) {
+        setCoachDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  // Debounced coach search by username / nickname or User ID
+  useEffect(() => {
+    if (!coachDropdownOpen) return;
+    let active = true;
+    setIsSearchingCoaches(true);
+    const timer = setTimeout(async () => {
+      const results = await partnerService.searchRegisteredCoaches(coachSearchQuery);
+      if (active) {
+        setCoachSearchResults(results);
+        setIsSearchingCoaches(false);
+      }
+    }, 180);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [coachSearchQuery, coachDropdownOpen]);
 
   const fetchVenueBookings = useCallback(async () => {
     if (!selectedVenue?.id && !selectedVenue?.name) return;
@@ -429,7 +458,6 @@ export default function Dashboard({
     loadCoachAffiliations();
   }, [loadCoachAffiliations]);
 
-  // All sports available at this venue (from venue metadata + sport_configs + any existing bookings)
   const venueSportOptions = useMemo(() => {
     const map = new Map<string, string>();
 
@@ -457,7 +485,6 @@ export default function Dashboard({
     }
   }, [venueSportOptions, coachInviteSport]);
 
-  // Default / sync selectedMatrixSport whenever the venue or its sport options change
   useEffect(() => {
     if (venueSportOptions.length === 0) return;
     const isStillValid = venueSportOptions.some(
@@ -468,7 +495,6 @@ export default function Dashboard({
     }
   }, [venueSportOptions, selectedMatrixSport]);
 
-  // Resolve the active sport's config (courts, price_per_hour, operating_hours)
   const activeSportConfig = useMemo<SportConfig | null>(() => {
     if (!selectedVenue) return null;
     const sportConfigs = (selectedVenue as any).sport_configs || {};
@@ -500,7 +526,6 @@ export default function Dashboard({
     return () => clearInterval(interval);
   }, []);
 
-  // Load court count, operating hours, and rate for the currently selected sport tab
   useEffect(() => {
     if (!selectedVenue) return;
 
@@ -558,7 +583,6 @@ export default function Dashboard({
     });
   }, [openTime, closeTime]);
 
-  // Map confirmed bookings on selectedDate & selectedMatrixSport onto specific (Court, Time) cells
   const bookedCellMap = useMemo(() => {
     const map: Record<string, DashboardBooking> = {};
     const targetSportUpper = selectedMatrixSport.trim().toUpperCase();
@@ -629,7 +653,6 @@ export default function Dashboard({
     return map;
   }, [venueBookings, selectedDate, selectedMatrixSport, totalCourts]);
 
-  // Group contiguous booked cells by booker to compute outer perimeter borders & label placement
   const bookingClusterMeta = useMemo(() => {
     const meta: Record<string, ClusterCellVisual> = {};
     const visited = new Set<string>();
@@ -768,7 +791,6 @@ export default function Dashboard({
     return meta;
   }, [bookedCellMap, activeHours, totalCourts]);
 
-  // Determine which courts are conflict-free across all currently selected booked slots
   const validMoveCourts = useMemo(() => {
     if (selectedBookedCells.length === 0) return [];
     const selectedKeys = new Set(selectedBookedCells.map((c) => c.key));
@@ -816,7 +838,6 @@ export default function Dashboard({
     };
   }, [venueBookings, ownedVenues, totalCourts, activeHours, bookedCellMap]);
 
-  // Master Reservation List: Split into Current/Active vs Past
   const { activeTimeBookings, pastTimeBookings } = useMemo(() => {
     const activeList: DashboardBooking[] = [];
     const pastList: DashboardBooking[] = [];
@@ -878,16 +899,27 @@ export default function Dashboard({
     setDragOverKey(null);
   };
 
-  // Venue Owner: Send an affiliation invite to a coach by email
+  // Venue Owner: Send an affiliation invite to a coach by User ID / selected search candidate
   const handleVenueAddCoach = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedVenue?.id || !coachInviteEmail.trim()) return;
+    if (!selectedVenue?.id) return;
+
+    const resolvedUserId =
+      selectedCoachCandidate?.coach_user_id ||
+      (UUID_REGEX.test(coachSearchQuery.trim()) ? coachSearchQuery.trim() : '');
+
+    if (!resolvedUserId) {
+      alert(
+        'Please select a coach from the search dropdown or paste their full Motion User ID.'
+      );
+      return;
+    }
+
     setIsAddingVenueCoach(true);
-    const res = await partnerService.inviteCoachToVenueByEmail(
+    const res = await partnerService.inviteCoachToVenueByUserId(
       { id: selectedVenue.id, name: selectedVenue.name },
       {
-        coachEmail: coachInviteEmail,
-        coachName: coachInviteName,
+        coachUserId: resolvedUserId,
         sport: coachInviteSport,
       }
     );
@@ -896,8 +928,10 @@ export default function Dashboard({
       alert(res.error);
       return;
     }
-    setCoachInviteEmail('');
-    setCoachInviteName('');
+
+    setSelectedCoachCandidate(null);
+    setCoachSearchQuery('');
+    setCoachDropdownOpen(false);
     await loadVenueCoaches();
   };
 
@@ -914,6 +948,7 @@ export default function Dashboard({
       {
         coachName: user.user_metadata?.full_name || user.email?.split('@')[0],
         coachEmail: user.email,
+        sport: applyTargetSport || undefined,
       }
     );
     setIsApplyingToVenue(false);
@@ -922,10 +957,10 @@ export default function Dashboard({
       return;
     }
     setApplyTargetVenueId('');
+    setApplyTargetSport('');
     await loadCoachAffiliations();
   };
 
-  // Persist court updates (including splitting partial multi-court bookings) in Supabase
   const applyCourtMoves = async (
     moves: {
       booking: DashboardBooking;
@@ -1072,7 +1107,6 @@ export default function Dashboard({
     }
   };
 
-  // Handle Drag & Drop between two cells on the same timeslot
   const handleDropOnCell = async (targetCourt: number, targetTime: string) => {
     setDragOverKey(null);
     if (!isSwapMode || !draggedCell || !selectedVenue) return;
@@ -1179,13 +1213,11 @@ export default function Dashboard({
             timeSlot: `${toFullSlotLabel(slot.time)} · Court ${slot.court}`,
             courtCount: 1,
             totalPrice: sportHourlyRate,
-            // Save ONLY the player's name in customerName so the matrix never shows the phone number
             customerName: guestName,
             customerEmail: frontDeskEmail,
             totalCourts: Number(totalCourts),
           });
 
-          // Store phone number in its dedicated column when provided
           const bookingRecord = Array.isArray(res.data) ? res.data[0] : res.data;
           if (res.success && guestPhone && bookingRecord) {
             if (bookingRecord.id) {
@@ -1306,7 +1338,6 @@ export default function Dashboard({
     }
   };
 
-  // Save per-sport court count, hourly rate & operating hours
   const handleSaveConfig = async () => {
     if (!selectedVenue?.id) {
       alert('No venue selected to update.');
@@ -1321,7 +1352,6 @@ export default function Dashboard({
       const currentSportKey =
         selectedMatrixSport || venueSportOptions[0] || 'Badminton';
 
-      // Ensure all known sports at this venue have a config entry
       venueSportOptions.forEach((s) => {
         if (!existingConfigs[s]) {
           existingConfigs[s] = {
@@ -1410,7 +1440,6 @@ export default function Dashboard({
     }
   };
 
-  // Add another sport directly from the Venue Control Centre
   const handleAddSportToVenue = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedVenue?.id || !newSportName) return;
@@ -1500,6 +1529,16 @@ export default function Dashboard({
 
   const totalSelectedAmount = selectedSlots.length * sportHourlyRate;
   const openHourNum = parseInt(openTime.split(':')[0], 10);
+
+  const selectedApplyVenue = useMemo(
+    () => venues.find((v) => v.id === applyTargetVenueId) || null,
+    [venues, applyTargetVenueId]
+  );
+
+  const applyVenueSports = useMemo(
+    () => extractVenueSports(selectedApplyVenue),
+    [selectedApplyVenue]
+  );
 
   return (
     <section className="mx-auto min-h-[85vh] max-w-6xl px-5 py-6 lg:px-8 lg:py-8">
@@ -1595,7 +1634,6 @@ export default function Dashboard({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {/* DATE PICKER */}
                   <label className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-1.5 text-xs font-bold text-[#101310] dark:text-[#F7F8F4]">
                     <Calendar size={15} />
                     <input
@@ -1611,7 +1649,6 @@ export default function Dashboard({
                     />
                   </label>
 
-                  {/* BOOK COURT BUTTON */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1640,7 +1677,6 @@ export default function Dashboard({
                     )}
                   </button>
 
-                  {/* SWAP COURTS (DRAG & DROP MODE) BUTTON */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1673,7 +1709,6 @@ export default function Dashboard({
                     )}
                   </button>
 
-                  {/* EDIT SETTINGS BUTTON */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1711,7 +1746,7 @@ export default function Dashboard({
                 </div>
               </div>
 
-              {/* SPORT SWITCHER BAR (TABS FOR EACH SPORT + ADD SPORT) */}
+              {/* SPORT SWITCHER BAR */}
               <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {venueSportOptions.map((sport) => {
@@ -1851,7 +1886,7 @@ export default function Dashboard({
                 </div>
               )}
 
-              {/* SELECTED BOOKED SLOTS ACTION BAR (MOVE OR CANCEL) */}
+              {/* SELECTED BOOKED SLOTS ACTION BAR */}
               {!isSwapMode && selectedBookedCells.length > 0 && (
                 <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-red-200 dark:border-red-500/30 bg-red-50/80 dark:bg-red-500/10 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 text-xs">
@@ -1987,7 +2022,7 @@ export default function Dashboard({
                 </div>
               )}
 
-              {/* COURTS, RATE & HOURS CONFIG BAR (PER SPORT) */}
+              {/* COURTS, RATE & HOURS CONFIG BAR */}
               {!isBookingMode && !isSwapMode && selectedBookedCells.length === 0 && (
                 <div
                   className={`mt-3 flex flex-wrap items-center gap-6 rounded-xl px-3 py-2 text-xs font-bold transition ${
@@ -2381,7 +2416,7 @@ export default function Dashboard({
                     Venue Coaches &amp; Invites
                   </h2>
                   <p className="mt-0.5 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                    Send affiliation invites to coaches or review coaches applying to teach at {selectedVenue.name}.
+                    Search certified coaches by username / nickname or User ID, assign the sport they coach at {selectedVenue.name}, or review incoming requests.
                   </p>
                 </div>
 
@@ -2405,41 +2440,196 @@ export default function Dashboard({
                 </label>
               </div>
 
-              {/* Send affiliation invite to a coach by email */}
+              {/* Search & invite a certified coach by Username / Nickname or User ID */}
               <form
                 onSubmit={handleVenueAddCoach}
                 className="mt-4 flex flex-wrap items-center gap-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs"
               >
-                <input
-                  type="email"
-                  required
-                  value={coachInviteEmail}
-                  onChange={(e) => setCoachInviteEmail(e.target.value)}
-                  placeholder="Coach email address *"
-                  className="flex-1 min-w-[180px] rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                />
-                <input
-                  type="text"
-                  value={coachInviteName}
-                  onChange={(e) => setCoachInviteName(e.target.value)}
-                  placeholder="Coach name (optional)"
-                  className="w-44 rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                />
-                <select
-                  value={coachInviteSport}
-                  onChange={(e) => setCoachInviteSport(e.target.value)}
-                  className="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                <div
+                  ref={coachSearchContainerRef}
+                  className="relative flex-1 min-w-[260px]"
                 >
-                  {venueSportOptions.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
+                  {selectedCoachCandidate ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#81971d]/50 dark:border-[#d8ff3e]/40 bg-white dark:bg-[#16171A] px-3 py-1.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full bg-[#9E9E9E]">
+                          {selectedCoachCandidate.avatar_url ? (
+                            <img
+                              src={selectedCoachCandidate.avatar_url}
+                              alt={selectedCoachCandidate.display_name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <DefaultAvatar />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                            {selectedCoachCandidate.display_name}{' '}
+                            {selectedCoachCandidate.full_name &&
+                              selectedCoachCandidate.full_name !==
+                                selectedCoachCandidate.display_name && (
+                                <span className="font-normal text-black/50 dark:text-[#F7F8F4]/55">
+                                  ({selectedCoachCandidate.full_name})
+                                </span>
+                              )}
+                          </p>
+                          <p className="truncate font-mono text-[10px] text-black/45 dark:text-[#F7F8F4]/50">
+                            ID: {selectedCoachCandidate.coach_user_id}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedCoachCandidate(null);
+                          setCoachSearchQuery('');
+                          setCoachDropdownOpen(true);
+                        }}
+                        title="Clear selected coach"
+                        className="rounded-lg p-1 text-black/45 hover:text-black dark:text-white/50 dark:hover:text-white"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="relative flex items-center">
+                      <Search
+                        size={14}
+                        className="pointer-events-none absolute left-3 text-black/40 dark:text-[#F7F8F4]/45"
+                      />
+                      <input
+                        type="text"
+                        value={coachSearchQuery}
+                        onFocus={() => setCoachDropdownOpen(true)}
+                        onChange={(e) => {
+                          setCoachSearchQuery(e.target.value);
+                          setCoachDropdownOpen(true);
+                        }}
+                        placeholder="Search coach by username, nickname, or User ID..."
+                        className="w-full rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] py-2 pl-9 pr-3 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
+                      />
+                    </div>
+                  )}
+
+                  {/* MATCHING COACHES DROPDOWN LIST */}
+                  {coachDropdownOpen && !selectedCoachCandidate && (
+                    <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto rounded-2xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-1.5 shadow-xl">
+                      {isSearchingCoaches ? (
+                        <div className="flex items-center justify-center gap-2 py-5 text-xs font-bold text-black/50 dark:text-[#F7F8F4]/60">
+                          <Loader2 size={14} className="animate-spin" /> Searching certified coaches...
+                        </div>
+                      ) : coachSearchResults.length > 0 ? (
+                        coachSearchResults.map((coach) => {
+                          const existingStatus = venueCoaches.find(
+                            (vc) => vc.coach_user_id === coach.coach_user_id
+                          )?.status;
+
+                          return (
+                            <button
+                              key={coach.coach_user_id}
+                              type="button"
+                              disabled={Boolean(existingStatus)}
+                              onClick={() => {
+                                setSelectedCoachCandidate(coach);
+                                setCoachDropdownOpen(false);
+                                if (
+                                  venueSportOptions.some(
+                                    (s) =>
+                                      s.toLowerCase() ===
+                                      coach.primary_sport.toLowerCase()
+                                  )
+                                ) {
+                                  const matchedSport = venueSportOptions.find(
+                                    (s) =>
+                                      s.toLowerCase() ===
+                                      coach.primary_sport.toLowerCase()
+                                  );
+                                  if (matchedSport) setCoachInviteSport(matchedSport);
+                                }
+                              }}
+                              className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-[#f7f8f4] dark:hover:bg-white/5 disabled:opacity-50"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
+                                  {coach.avatar_url ? (
+                                    <img
+                                      src={coach.avatar_url}
+                                      alt={coach.display_name}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <DefaultAvatar />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                                    {coach.display_name}{' '}
+                                    {coach.full_name &&
+                                      coach.full_name !== coach.display_name && (
+                                        <span className="font-normal text-black/50 dark:text-[#F7F8F4]/55">
+                                          · {coach.full_name}
+                                        </span>
+                                      )}
+                                  </p>
+                                  <p className="truncate font-mono text-[10px] text-black/45 dark:text-[#F7F8F4]/50">
+                                    ID: {coach.coach_user_id}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="shrink-0 text-right">
+                                {existingStatus ? (
+                                  <span className="rounded-full bg-black/10 dark:bg-white/10 px-2 py-0.5 text-[10px] font-black text-black/60 dark:text-white/70">
+                                    {existingStatus === 'approved'
+                                      ? 'Affiliated'
+                                      : 'Pending'}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-2.5 py-0.5 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
+                                    {coach.primary_sport}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <div className="py-5 text-center text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/55">
+                          No certified coaches matched &ldquo;{coachSearchQuery}&rdquo;.
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sport they will coach at this venue */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-black/55 dark:text-[#F7F8F4]/60">
+                    Sport at venue:
+                  </span>
+                  <select
+                    value={coachInviteSport}
+                    onChange={(e) => setCoachInviteSport(e.target.value)}
+                    className="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                  >
+                    {venueSportOptions.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <button
                   type="submit"
-                  disabled={isAddingVenueCoach}
-                  className="rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 font-black text-[#d8ff3e] dark:text-[#101310] disabled:opacity-50"
+                  disabled={
+                    isAddingVenueCoach ||
+                    (!selectedCoachCandidate &&
+                      !UUID_REGEX.test(coachSearchQuery.trim()))
+                  }
+                  className="rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 font-black text-[#d8ff3e] dark:text-[#101310] disabled:opacity-40"
                 >
                   {isAddingVenueCoach ? 'Sending Invite...' : 'Send Invite'}
                 </button>
@@ -2454,14 +2644,18 @@ export default function Dashboard({
                       className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="max-w-xl">
-                        <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
-                          {c.coach_name}{' '}
-                          <span className="text-xs font-normal text-black/50 dark:text-[#F7F8F4]/60">
-                            ({c.coach_email})
-                          </span>
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
+                            {c.coach_name}
+                          </p>
+                          {c.coach_user_id && (
+                            <span className="rounded-md bg-[#f7f8f4] dark:bg-[#0B0B0C] px-2 py-0.5 font-mono text-[10px] font-bold text-black/50 dark:text-[#F7F8F4]/55 border border-black/10 dark:border-white/10">
+                              ID: {c.coach_user_id.slice(0, 8)}…
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-black/55 dark:text-[#F7F8F4]/60 mt-0.5">
-                          {c.sport}
+                          Coaching <strong className="text-[#101310] dark:text-[#F7F8F4]">{c.sport}</strong> at {selectedVenue.name}
                           {c.bio ? ` · "${c.bio}"` : ''}
                         </p>
                       </div>
@@ -2836,7 +3030,13 @@ export default function Dashboard({
               <select
                 required
                 value={applyTargetVenueId}
-                onChange={(e) => setApplyTargetVenueId(e.target.value)}
+                onChange={(e) => {
+                  const nextVenueId = e.target.value;
+                  setApplyTargetVenueId(nextVenueId);
+                  const v = venues.find((item) => item.id === nextVenueId);
+                  const sports = extractVenueSports(v || null);
+                  setApplyTargetSport(sports[0] || '');
+                }}
                 className="flex-1 min-w-[220px] rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
               >
                 <option value="">Select a venue to apply to...</option>
@@ -2859,6 +3059,20 @@ export default function Dashboard({
                     </option>
                   ))}
               </select>
+
+              {applyVenueSports.length > 0 && (
+                <select
+                  value={applyTargetSport}
+                  onChange={(e) => setApplyTargetSport(e.target.value)}
+                  className="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                >
+                  {applyVenueSports.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              )}
 
               <button
                 type="submit"
@@ -2885,7 +3099,7 @@ export default function Dashboard({
                             {matchedVenue?.name || link.venue_name || 'Partner Venue'}
                           </p>
                           <p className="text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                            {matchedVenue?.area || ''} · {link.sport}
+                            {matchedVenue?.area || ''} · Coaching {link.sport}
                           </p>
                         </div>
 

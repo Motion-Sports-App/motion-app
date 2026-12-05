@@ -62,6 +62,7 @@ export default function PartnerOnboardingView({
 }) {
   const [mode, setMode] = useState<'venue_form' | 'coach_form' | 'apply_venue' | 'success'>(initialMode);
   const [selectedAffiliateVenueId, setSelectedAffiliateVenueId] = useState('');
+  const [selectedAffiliateSport, setSelectedAffiliateSport] = useState('');
   const [coachLinks, setCoachLinks] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -907,7 +908,7 @@ export default function PartnerOnboardingView({
             Apply to a Venue
           </h1>
           <p className="text-xs text-black/55 dark:text-[#F7F8F4]/65 mt-1">
-            Choose a partner venue on Motion to apply to coach at. The venue owner will review your application in their Control Center.
+            Choose a partner venue on Motion and the sport you want to coach there. The venue owner will review your application in their Control Center.
           </p>
 
           {checkingStatus && coachAppStatus !== 'approved' ? (
@@ -950,6 +951,7 @@ export default function PartnerOnboardingView({
                     coachName:
                       user.user_metadata?.full_name || user.email?.split('@')[0],
                     coachEmail: user.email,
+                    sport: selectedAffiliateSport || undefined,
                   }
                 );
                 setSubmitting(false);
@@ -973,7 +975,21 @@ export default function PartnerOnboardingView({
                 <select
                   required
                   value={selectedAffiliateVenueId}
-                  onChange={(e) => setSelectedAffiliateVenueId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSelectedAffiliateVenueId(nextId);
+                    const target = venues.find((v) => v.id === nextId);
+                    const sportsList = target
+                      ? Array.isArray((target as any).sports) &&
+                        (target as any).sports.length > 0
+                        ? (target as any).sports
+                        : String(target.sport || '')
+                            .split(/[,/|]+/)
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                      : [];
+                    setSelectedAffiliateSport(sportsList[0] || '');
+                  }}
                   className="mt-1.5 w-full rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
                 >
                   <option value="">Choose a venue...</option>
@@ -997,6 +1013,40 @@ export default function PartnerOnboardingView({
                     ))}
                 </select>
               </div>
+
+              {selectedAffiliateVenueId && (() => {
+                const target = venues.find((v) => v.id === selectedAffiliateVenueId);
+                const sportsList = target
+                  ? Array.isArray((target as any).sports) &&
+                    (target as any).sports.length > 0
+                    ? (target as any).sports
+                    : String(target.sport || '')
+                        .split(/[,/|]+/)
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                  : [];
+
+                if (sportsList.length === 0) return null;
+
+                return (
+                  <div>
+                    <label className="block text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
+                      Sport You Will Coach at {target?.name} *
+                    </label>
+                    <select
+                      value={selectedAffiliateSport}
+                      onChange={(e) => setSelectedAffiliateSport(e.target.value)}
+                      className="mt-1.5 w-full sm:max-w-xs rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                    >
+                      {sportsList.map((s: string) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })()}
 
               {errorMsg && (
                 <p className="text-xs font-bold text-red-600 dark:text-red-400">
