@@ -21,6 +21,15 @@ const dateLabel = (d: Date) => {
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
+function extractCoordsFromMapsUrl(url?: string): [number, number] | null {
+  if (!url) return null;
+  const atMatch = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (atMatch) return [parseFloat(atMatch[1]), parseFloat(atMatch[2])];
+  const qMatch = url.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (qMatch) return [parseFloat(qMatch[1]), parseFloat(qMatch[2])];
+  return null;
+}
+
 
 export default function VenueModal({
   venue,
@@ -41,6 +50,39 @@ export default function VenueModal({
   const [customerEmail, setCustomerEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [coords, setCoords] = useState<[number, number]>([13.7945, 100.3235]);
+
+useEffect(() => {
+  const anyVenue = venue as Venue & { google_maps_url?: string };
+  const fromLink = extractCoordsFromMapsUrl(anyVenue.google_maps_url);
+  if (fromLink) {
+    setCoords(fromLink);
+    return;
+  }
+
+  const searchText = venue.address || venue.name;
+  if (!searchText) return;
+
+  let active = true;
+  fetch(
+    `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(searchText)}`
+  )
+    .then((res) => res.json())
+    .then((data) => {
+      if (!active || !Array.isArray(data) || data.length === 0) return;
+      const lat = parseFloat(data[0].lat);
+      const lng = parseFloat(data[0].lon);
+      if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+        setCoords([lat, lng]);
+      }
+    })
+    .catch(() => {});
+
+  return () => {
+    active = false;
+  };
+}, [venue]);
+
 
   const [slotBookings, setSlotBookings] = useState<Record<string, number>>({});
   const [loadingAvailability, setLoadingAvailability] = useState(true);
@@ -332,7 +374,13 @@ export default function VenueModal({
                
               </div>
               {venue.address && <p className="mb-2 text-xs text-black/60 dark:text-[#F7F8F4]/70">{venue.address}</p>}
-              <CourtInteractiveMap lat={13.7945} lng={100.3235} label={venue.name || "Figure Sports"} />
+             <CourtInteractiveMap
+                key={`${coords[0]}-${coords[1]}`}
+                lat={coords[0]}
+                lng={coords[1]}
+                label={venue.name || "Sports Court"}
+              />
+
 
             </div>
 
