@@ -704,12 +704,21 @@ export const partnerService = {
         updates.coach_user_id = coachUserId;
       }
 
-      const { error } = await supabase
+      const { data: updatedRows, error } = await supabase
         .from('coach_venue_affiliations')
         .update(updates)
-        .eq('id', affiliationId);
+        .eq('id', affiliationId)
+        .select('id, status');
 
       if (error) throw error;
+
+      if (!updatedRows || updatedRows.length === 0) {
+        return {
+          success: false,
+          error:
+            'Permission denied by database policy (0 rows updated). Please check your coach_venue_affiliations UPDATE RLS policy.',
+        };
+      }
 
       // Queue email notification when a venue approves a coach's application
       if (

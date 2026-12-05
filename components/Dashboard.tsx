@@ -285,6 +285,7 @@ export default function Dashboard({
   const [coachInviteSport, setCoachInviteSport] = useState('Badminton');
   const [isAddingVenueCoach, setIsAddingVenueCoach] = useState(false);
   const coachSearchContainerRef = useRef<HTMLDivElement | null>(null);
+  const [respondingAffiliationId, setRespondingAffiliationId] = useState<string | null>(null);
 
   // Coach Portal Venue Affiliation States
   const [coachVenueLinks, setCoachVenueLinks] = useState<CoachVenueAffiliation[]>([]);
@@ -3111,31 +3112,55 @@ export default function Dashboard({
                               </span>
                               <button
                                 type="button"
+                                disabled={respondingAffiliationId === link.id}
                                 onClick={async () => {
-                                  await partnerService.respondToCoachAffiliation(
-                                    link.id,
-                                    'approved',
-                                    user.id
-                                  );
+                                  setRespondingAffiliationId(link.id);
+                                  const res =
+                                    await partnerService.respondToCoachAffiliation(
+                                      link.id,
+                                      'approved',
+                                      user.id
+                                    );
+                                  if (!res.success) {
+                                    alert(
+                                      res.error || 'Could not accept invite.'
+                                    );
+                                  }
                                   await loadCoachAffiliations();
+                                  await loadVenueCoaches();
+                                  setRespondingAffiliationId(null);
                                 }}
-                                className="rounded-xl bg-[#d8ff3e] px-3.5 py-1.5 text-xs font-black text-[#101310]"
+                                className="rounded-xl bg-[#d8ff3e] px-3.5 py-1.5 text-xs font-black text-[#101310] hover:bg-[#cbf528] disabled:opacity-50"
                               >
-                                Accept Invite
+                                {respondingAffiliationId === link.id
+                                  ? 'Accepting...'
+                                  : 'Accept Invite'}
                               </button>
                               <button
                                 type="button"
+                                disabled={respondingAffiliationId === link.id}
                                 onClick={async () => {
-                                  await partnerService.respondToCoachAffiliation(
-                                    link.id,
-                                    'rejected',
-                                    user.id
-                                  );
+                                  setRespondingAffiliationId(link.id);
+                                  const res =
+                                    await partnerService.respondToCoachAffiliation(
+                                      link.id,
+                                      'rejected',
+                                      user.id
+                                    );
+                                  if (!res.success) {
+                                    alert(
+                                      res.error || 'Could not decline invite.'
+                                    );
+                                  }
                                   await loadCoachAffiliations();
+                                  await loadVenueCoaches();
+                                  setRespondingAffiliationId(null);
                                 }}
-                                className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white"
+                                className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white hover:bg-red-700 disabled:opacity-50"
                               >
-                                Decline
+                                {respondingAffiliationId === link.id
+                                  ? 'Declining...'
+                                  : 'Decline'}
                               </button>
                             </>
                           ) : (
