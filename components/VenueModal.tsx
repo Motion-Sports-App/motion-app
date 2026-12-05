@@ -6,6 +6,8 @@ import { bookingService, type Booking } from '@/lib/services/bookingService';
 import { ALL_BOOKING_SLOTS, DEFAULT_VENUE_IMAGE, money } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
 import { supabase } from '@/lib/supabase';
+import CourtInteractiveMap from './CourtInteractiveMap';
+
 
 const today = new Date();
 const dateLabel = (d: Date) => {
@@ -321,27 +323,12 @@ export default function VenueModal({
             <div className="mt-5 hidden sm:block">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4] uppercase">Address</h3>
-                <a
-                  href={googleMapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] font-extrabold text-[#758e1b] dark:text-[#d8ff3e] hover:underline"
-                >
-                  View larger map ↗
-                </a>
+                
+               
               </div>
               {venue.address && <p className="mb-2 text-xs text-black/60 dark:text-[#F7F8F4]/70">{venue.address}</p>}
-              <div className="h-36 w-full overflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-gray-100 dark:bg-[#0B0B0C]">
-                <iframe
-                  title="Venue Location Map"
-                  width="100%"
-                  height="100%"
-                  className="border-0"
-                  loading="lazy"
-                  allowFullScreen
-                  src={embedMapUrl}
-                />
-              </div>
+              <CourtInteractiveMap lat={13.7945} lng={100.3235} label={venue.name || "Figure Sports"} />
+
             </div>
 
             <h3 className="mt-5 text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4] uppercase">Facilities</h3>
