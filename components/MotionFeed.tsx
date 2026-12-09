@@ -19,11 +19,11 @@ import {
   Sparkles,
   Image as ImageIcon,
   Flame,
-  Zap,
   Compass,
   LayoutGrid,
   Radio,
   ArrowUpRight,
+  Lock,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import DefaultAvatar from '@/components/DefaultAvatar';
@@ -117,7 +117,7 @@ const SPORT_GRADIENTS: Record<string, string> = {
   Squash: 'from-[#1f132b] via-[#341f4a] to-[#101310]',
 };
 
-// Curated community starter cards so Explore never looks barren when DB is fresh
+// Stand-in starter cards shown only until the community reaches 6+ real posts
 const STARTER_EXPLORE_POSTS: FeedPostItem[] = [
   {
     id: 'starter-1',
@@ -256,8 +256,9 @@ export default function MotionFeed({
   const [selectedSportFilter, setSelectedSportFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Data states
-  const [posts, setPosts] = useState<FeedPostItem[]>([]);
+  // Data states: real user posts vs. stand-in posts (stand-ins auto-retire as realPosts grow)
+  const [realPosts, setRealPosts] = useState<FeedPostItem[]>([]);
+  const [starterPosts, setStarterPosts] = useState<FeedPostItem[]>(STARTER_EXPLORE_POSTS);
   const [lfgInvites, setLfgInvites] = useState<LfgGameInviteItem[]>([]);
   const [usersList, setUsersList] = useState<FeedUserResult[]>([]);
   const [loading, setLoading] = useState(true);
@@ -266,7 +267,7 @@ export default function MotionFeed({
   const [selectedModalPost, setSelectedModalPost] = useState<FeedPostItem | null>(null);
   const [doubleTapHeartId, setDoubleTapHeartId] = useState<string | null>(null);
 
-  // Composer modal / drawer states
+  // Composer states
   const [composerMode, setComposerMode] = useState<'none' | 'post' | 'lfg'>('none');
   const [postContent, setPostContent] = useState('');
   const [postSport, setPostSport] = useState('Badminton');
@@ -293,7 +294,18 @@ export default function MotionFeed({
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
 
+  const isAuthenticated = Boolean(user?.id);
   const isSearching = searchQuery.trim().length > 0;
+
+  // Progressively displace stand-in posts as real users publish, removing all stand-ins once >= 6 real posts exist
+  const posts = useMemo(() => {
+    const targetMinCards = STARTER_EXPLORE_POSTS.length;
+    if (realPosts.length >= targetMinCards) {
+      return realPosts;
+    }
+    const remainingFillCount = targetMinCards - realPosts.length;
+    return [...realPosts, ...starterPosts.slice(0, remainingFillCount)];
+  }, [realPosts, starterPosts]);
 
   const currentAuthorName =
     profile?.display_name ||
@@ -318,6 +330,11 @@ export default function MotionFeed({
   }, [isSearching, activeTab]);
 
   const fetchFeedData = useCallback(async () => {
+    if (!user?.id) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
       const [postsRes, lfgRes, profilesRes, coachesRes] = await Promise.all([
@@ -360,12 +377,7 @@ export default function MotionFeed({
             }))
           : [];
 
-      // Blend real DB posts with curated starter highlights if community has < 4 posts so Explore feels rich
-      setPosts(
-        dbPosts.length >= 4
-          ? dbPosts
-          : [...dbPosts, ...STARTER_EXPLORE_POSTS]
-      );
+      setRealPosts(dbPosts);
 
       if (!lfgRes.error && lfgRes.data) {
         setLfgInvites(
@@ -412,18 +424,18 @@ export default function MotionFeed({
       }
     } catch (err) {
       console.error('MotionFeed fetch error:', err);
-      setPosts(STARTER_EXPLORE_POSTS);
+      setRealPosts([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     fetchFeedData();
   }, [fetchFeedData]);
 
   useEffect(() => {
-    if (!prefillLobby) return;
+    if (!prefillLobby || !user?.id) return;
     setActiveTab('lfg');
     setSearchQuery('');
     setComposerMode('lfg');
@@ -433,7 +445,7 @@ export default function MotionFeed({
     if (prefillLobby.timeSlot) setLfgTime(prefillLobby.timeSlot);
     if (prefillLobby.notes) setLfgNotes(prefillLobby.notes);
     onClearPrefill?.();
-  }, [prefillLobby, onClearPrefill]);
+  }, [prefillLobby, onClearPrefill, user?.id]);
 
   // Swipe handlers for switching tabs on touch devices
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -558,7 +570,7 @@ export default function MotionFeed({
     setIsPublishingPost(false);
 
     if (error) {
-      setPosts((prev) => [
+      setRealPosts((prev) => [
         {
           id: `local-${Date.now()}`,
           ...newPostPayload,
@@ -567,7 +579,7 @@ export default function MotionFeed({
         ...prev,
       ]);
     } else if (data) {
-      setPosts((prev) => [data as FeedPostItem, ...prev]);
+      setRealPosts((prev) => [data as FeedPostItem, ...prev]);
     }
 
     setPostContent('');
@@ -633,8 +645,12 @@ export default function MotionFeed({
   };
 
   const handleToggleLike = async (post: FeedPostItem, forceLike = false) => {
-    const actorId = user?.id || 'guest-viewer';
-    const hasLiked = post.liked_by.includes(actorId);
+    if (!user?.id) {
+      onAuthModalOpen?.();
+      return;
+    }
+
+    const hasLiked = post.liked_by.includes(user.id);
     if (forceLike && hasLiked) {
       setDoubleTapHeartId(post.id);
       setTimeout(() => setDoubleTapHeartId(null), 650);
@@ -642,8 +658,8 @@ export default function MotionFeed({
     }
 
     const nextLikedBy = hasLiked
-      ? post.liked_by.filter((id) => id !== actorId)
-      : [...post.liked_by, actorId];
+      ? post.liked_by.filter((id) => id !== user.id)
+      : [...post.liked_by, user.id];
     const delta = hasLiked ? -1 : 1;
     const nextCount = Math.max(0, post.likes_count + delta);
 
@@ -652,13 +668,18 @@ export default function MotionFeed({
       setTimeout(() => setDoubleTapHeartId(null), 650);
     }
 
-    setPosts((prev) =>
-      prev.map((p) =>
+    const applyUpdate = (list: FeedPostItem[]) =>
+      list.map((p) =>
         p.id === post.id
           ? { ...p, liked_by: nextLikedBy, likes_count: nextCount }
           : p
-      )
-    );
+      );
+
+    if (post.id.startsWith('starter-')) {
+      setStarterPosts(applyUpdate);
+    } else {
+      setRealPosts(applyUpdate);
+    }
 
     if (selectedModalPost?.id === post.id) {
       setSelectedModalPost((prev) =>
@@ -666,7 +687,7 @@ export default function MotionFeed({
       );
     }
 
-    if (user?.id && !post.id.startsWith('local-') && !post.id.startsWith('starter-')) {
+    if (!post.id.startsWith('local-') && !post.id.startsWith('starter-')) {
       await supabase
         .from('feed_posts')
         .update({ liked_by: nextLikedBy, likes_count: nextCount })
@@ -692,9 +713,15 @@ export default function MotionFeed({
       },
     ];
 
-    setPosts((prev) =>
-      prev.map((p) => (p.id === post.id ? { ...p, comments: nextComments } : p))
-    );
+    const applyUpdate = (list: FeedPostItem[]) =>
+      list.map((p) => (p.id === post.id ? { ...p, comments: nextComments } : p));
+
+    if (post.id.startsWith('starter-')) {
+      setStarterPosts(applyUpdate);
+    } else {
+      setRealPosts(applyUpdate);
+    }
+
     if (selectedModalPost?.id === post.id) {
       setSelectedModalPost((prev) =>
         prev ? { ...prev, comments: nextComments } : null
@@ -738,14 +765,54 @@ export default function MotionFeed({
     }
   };
 
+  // LOGIN GATE: Require authentication before viewing or interacting with Motion Feed
+  if (!isAuthenticated) {
+    return (
+      <section className="mx-auto flex min-h-[78vh] max-w-2xl flex-col items-center justify-center px-4 py-12 text-center sm:px-6">
+        <div className="w-full rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-8 shadow-sm sm:p-12">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]">
+            <Lock size={24} />
+          </div>
+
+          <p className="mt-5 text-[11px] font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">
+            MEMBERS ONLY COMMUNITY
+          </p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4] sm:text-4xl">
+            Sign in to enter Motion Feed
+          </h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-black/60 dark:text-[#F7F8F4]/65">
+            Connect with local players, share match highlights, and join open LFG court squads across Bangkok.
+          </p>
+
+          <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => onAuthModalOpen?.()}
+              className="w-full rounded-full bg-[#d8ff3e] px-7 py-3.5 text-sm font-black text-[#101310] transition hover:bg-[#cbf528] sm:w-auto"
+            >
+              Sign in / Create account
+            </button>
+
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="w-full rounded-full border border-black/15 dark:border-white/15 bg-transparent px-6 py-3.5 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/5 sm:w-auto"
+              >
+                Back to courts
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   // INSTAGRAM EXPLORE TILE (4:5 Visual Card)
   const renderExploreTile = (post: FeedPostItem, idx: number) => {
     const gradient =
       SPORT_GRADIENTS[post.sport || 'Badminton'] || SPORT_GRADIENTS.Badminton;
-    const isLiked = Boolean(
-      (user?.id && post.liked_by.includes(user.id)) ||
-        post.liked_by.includes('guest-viewer')
-    );
+    const isLiked = Boolean(user?.id && post.liked_by.includes(user.id));
 
     return (
       <div
@@ -846,10 +913,7 @@ export default function MotionFeed({
 
   // INSTAGRAM / FACEBOOK FULL FEED CARD
   const renderPostCard = (post: FeedPostItem) => {
-    const isLiked = Boolean(
-      (user?.id && post.liked_by.includes(user.id)) ||
-        post.liked_by.includes('guest-viewer')
-    );
+    const isLiked = Boolean(user?.id && post.liked_by.includes(user.id));
     const showComments = Boolean(openCommentsPostIds[post.id]);
     const gradient =
       SPORT_GRADIENTS[post.sport || 'Badminton'] || SPORT_GRADIENTS.Badminton;
@@ -897,7 +961,7 @@ export default function MotionFeed({
           )}
         </div>
 
-        {/* Visual Body (Photo OR Instagram Quote Card for text-only posts) */}
+        {/* Visual Body */}
         {post.image_url ? (
           <div
             onDoubleClick={() => handleToggleLike(post, true)}
@@ -1042,7 +1106,6 @@ export default function MotionFeed({
         key={`lfg-${inv.id}`}
         className="overflow-hidden rounded-3xl border border-[#81971d]/40 dark:border-[#d8ff3e]/30 bg-white dark:bg-[#16171A] shadow-sm transition hover:shadow-md"
       >
-        {/* Top Neon Accent Strip */}
         <div className="flex items-center justify-between bg-[#101310] px-5 py-2.5 text-white">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-[#d8ff3e] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#101310]">
@@ -1114,7 +1177,6 @@ export default function MotionFeed({
             </div>
           </div>
 
-          {/* Roster Progress Bar + Join CTA */}
           <div className="mt-4 flex items-center justify-between gap-4">
             <div className="flex-1">
               <div className="flex items-center justify-between text-xs font-black">
@@ -1173,7 +1235,7 @@ export default function MotionFeed({
       onTouchEnd={handleTouchEnd}
       className="mx-auto min-h-[85vh] max-w-6xl px-4 py-6 sm:px-6 lg:px-8"
     >
-      {/* STICKY TOP SEARCH + INSTAGRAM STORIES / LIVE PULSE BAR */}
+      {/* STICKY TOP SEARCH + STORIES / TABS */}
       <div className="sticky top-16 z-20 -mx-4 bg-[#f7f8f4]/95 dark:bg-[#0B0B0C]/95 px-4 pb-3 pt-1 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="mx-auto flex max-w-3xl items-center gap-2.5">
           <div className="relative flex flex-1 items-center">
@@ -1203,13 +1265,9 @@ export default function MotionFeed({
 
           <button
             type="button"
-            onClick={() => {
-              if (!user?.id) {
-                onAuthModalOpen?.();
-                return;
-              }
-              setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'));
-            }}
+            onClick={() =>
+              setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'))
+            }
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2.5 text-xs font-black text-[#d8ff3e] dark:text-[#101310] shadow-xs transition hover:opacity-90"
           >
             <Plus size={15} />
@@ -1252,7 +1310,6 @@ export default function MotionFeed({
             })}
           </div>
 
-          {/* Sport Filter Pills */}
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
             {['All', ...SPORTS_OPTIONS.slice(0, 5)].map((sport) => (
               <button
@@ -1275,16 +1332,9 @@ export default function MotionFeed({
       {/* INSTAGRAM STORIES / LIVE COURT PULSE STRIP */}
       {!isSearching && (
         <div className="mt-4 flex items-center gap-4 overflow-x-auto pb-2 no-scrollbar">
-          {/* Your Story / Quick Check-In */}
           <button
             type="button"
-            onClick={() => {
-              if (!user?.id) {
-                onAuthModalOpen?.();
-                return;
-              }
-              setComposerMode('post');
-            }}
+            onClick={() => setComposerMode('post')}
             className="group flex shrink-0 flex-col items-center gap-1.5"
           >
             <div className="relative rounded-full bg-gradient-to-tr from-[#d8ff3e] to-[#7c9a12] p-[2.5px]">
@@ -1308,7 +1358,6 @@ export default function MotionFeed({
             </span>
           </button>
 
-          {/* Active LFG Hosts & Coaches Stories */}
           {lfgInvites.slice(0, 4).map((inv) => (
             <button
               key={`story-lfg-${inv.id}`}
@@ -1394,13 +1443,9 @@ export default function MotionFeed({
             </div>
             <button
               type="button"
-              onClick={() => {
-                if (!user?.id) {
-                  onAuthModalOpen?.();
-                  return;
-                }
-                setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'));
-              }}
+              onClick={() =>
+                setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'))
+              }
               className="flex-1 rounded-full bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-2.5 text-left text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/55 hover:bg-black/5 dark:hover:bg-white/5"
             >
               Drop a court highlight, match recap, or rally photo...
@@ -1410,13 +1455,9 @@ export default function MotionFeed({
           <div className="mt-3 flex items-center gap-2 border-t border-black/10 dark:border-white/10 pt-3">
             <button
               type="button"
-              onClick={() => {
-                if (!user?.id) {
-                  onAuthModalOpen?.();
-                  return;
-                }
-                setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'));
-              }}
+              onClick={() =>
+                setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'))
+              }
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition ${
                 composerMode === 'post'
                   ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
@@ -1428,13 +1469,9 @@ export default function MotionFeed({
 
             <button
               type="button"
-              onClick={() => {
-                if (!user?.id) {
-                  onAuthModalOpen?.();
-                  return;
-                }
-                setComposerMode((prev) => (prev === 'lfg' ? 'none' : 'lfg'));
-              }}
+              onClick={() =>
+                setComposerMode((prev) => (prev === 'lfg' ? 'none' : 'lfg'))
+              }
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition ${
                 composerMode === 'lfg'
                   ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
@@ -1674,7 +1711,6 @@ export default function MotionFeed({
           {/* TAB 1: INSTAGRAM EXPLORE GRID + LIVE LFG STRIP */}
           {activeTab === 'all' && (
             <div className="space-y-6">
-              {/* Live LFG Squads Horizontal Carousel (if any exist) */}
               {filteredLfg.length > 0 && (
                 <div>
                   <div className="mb-2.5 flex items-center justify-between">
@@ -1697,7 +1733,6 @@ export default function MotionFeed({
                 </div>
               )}
 
-              {/* Instagram 3-Column Visual Grid */}
               {filteredPosts.length > 0 ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                   {filteredPosts.map((p, idx) => renderExploreTile(p, idx))}
@@ -1723,7 +1758,6 @@ export default function MotionFeed({
                 )}
               </div>
 
-              {/* Right Sidebar: Trending Courts & Quick LFG */}
               <aside className="hidden space-y-4 lg:block">
                 {venues.length > 0 && (
                   <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
