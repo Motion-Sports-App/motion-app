@@ -18,6 +18,12 @@ import {
   Loader2,
   Sparkles,
   Image as ImageIcon,
+  Flame,
+  Zap,
+  Compass,
+  LayoutGrid,
+  Radio,
+  ArrowUpRight,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import DefaultAvatar from '@/components/DefaultAvatar';
@@ -50,6 +56,7 @@ export interface FeedPostItem {
     created_at: string;
   }[];
   created_at: string;
+  isFeatured?: boolean;
 }
 
 export interface LfgGameInviteItem {
@@ -83,11 +90,11 @@ export interface FeedUserResult {
 
 type FeedTabKey = 'all' | 'posts' | 'lfg' | 'users';
 
-const FEED_TABS: { key: FeedTabKey; label: string }[] = [
-  { key: 'all', label: 'For You' },
-  { key: 'posts', label: 'Posts' },
-  { key: 'lfg', label: 'LFG Squads' },
-  { key: 'users', label: 'Players' },
+const FEED_TABS: { key: FeedTabKey; label: string; icon: React.ReactNode }[] = [
+  { key: 'all', label: 'Explore', icon: <Compass size={14} /> },
+  { key: 'posts', label: 'Posts', icon: <LayoutGrid size={14} /> },
+  { key: 'lfg', label: 'LFG Squads', icon: <Users size={14} /> },
+  { key: 'users', label: 'Players', icon: <Trophy size={14} /> },
 ];
 
 const SPORTS_OPTIONS = [
@@ -100,16 +107,127 @@ const SPORTS_OPTIONS = [
   'Squash',
 ];
 
+const SPORT_GRADIENTS: Record<string, string> = {
+  Badminton: 'from-[#182208] via-[#27380c] to-[#101310]',
+  Tennis: 'from-[#1f2912] via-[#364718] to-[#111411]',
+  Padel: 'from-[#0d2229] via-[#153944] to-[#101310]',
+  Pickleball: 'from-[#28210a] via-[#463a10] to-[#101310]',
+  Basketball: 'from-[#2b140c] via-[#4a2113] to-[#101310]',
+  Futsal: 'from-[#0e2618] via-[#174229] to-[#101310]',
+  Squash: 'from-[#1f132b] via-[#341f4a] to-[#101310]',
+};
+
+// Curated community starter cards so Explore never looks barren when DB is fresh
+const STARTER_EXPLORE_POSTS: FeedPostItem[] = [
+  {
+    id: 'starter-1',
+    user_id: null,
+    author_name: 'Motion Bangkok',
+    sport: 'Badminton',
+    venue_name: 'Sukhumvit Smash Arena',
+    content: 'Friday night 4v4 king-of-the-court rally sessions are heating up. Drop your court check-in below!',
+    image_url:
+      'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=900&q=80',
+    likes_count: 42,
+    liked_by: [],
+    comments: [
+      {
+        id: 'sc-1',
+        author_name: 'Ken T.',
+        text: 'Court 3 was electric tonight 🔥',
+        created_at: new Date(Date.now() - 3600000).toISOString(),
+      },
+    ],
+    created_at: new Date(Date.now() - 7200000).toISOString(),
+    isFeatured: true,
+  },
+  {
+    id: 'starter-2',
+    user_id: null,
+    author_name: 'Coach Niran',
+    sport: 'Padel',
+    venue_name: 'Thong Lo Padel Club',
+    content: 'Quick tip: split-step right as your opponent makes contact on the bandeja—adds half a second to every defensive lob.',
+    image_url:
+      'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=900&q=80',
+    likes_count: 68,
+    liked_by: [],
+    comments: [],
+    created_at: new Date(Date.now() - 14400000).toISOString(),
+    isFeatured: true,
+  },
+  {
+    id: 'starter-3',
+    user_id: null,
+    author_name: 'Salaya Night Hoops',
+    sport: 'Basketball',
+    venue_name: 'Salaya Indoor Hardwood',
+    content: 'Full-court runs every Tuesday & Thursday at 20:00. Looking for two more guards for next week!',
+    image_url:
+      'https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=900&q=80',
+    likes_count: 31,
+    liked_by: [],
+    comments: [],
+    created_at: new Date(Date.now() - 21600000).toISOString(),
+    isFeatured: true,
+  },
+  {
+    id: 'starter-4',
+    user_id: null,
+    author_name: 'Ploy R.',
+    sport: 'Tennis',
+    venue_name: 'Phaya Thai Clay & Hard',
+    content: 'Golden hour serves before the evening rain rolled in. Nothing beats 18:00 court lighting.',
+    image_url:
+      'https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=900&q=80',
+    likes_count: 54,
+    liked_by: [],
+    comments: [],
+    created_at: new Date(Date.now() - 28800000).toISOString(),
+    isFeatured: true,
+  },
+  {
+    id: 'starter-5',
+    user_id: null,
+    author_name: 'Bangkok Pickleball Crew',
+    sport: 'Pickleball',
+    venue_name: 'Rama 9 Social Courts',
+    content: 'Open dink & third-shot drop mixer this Sunday morning. All skill levels welcome!',
+    image_url:
+      'https://images.unsplash.com/photo-1617083934555-ac7d4fee8909?auto=format&fit=crop&w=900&q=80',
+    likes_count: 29,
+    liked_by: [],
+    comments: [],
+    created_at: new Date(Date.now() - 36000000).toISOString(),
+    isFeatured: true,
+  },
+  {
+    id: 'starter-6',
+    user_id: null,
+    author_name: 'Chatuchak Futsal League',
+    sport: 'Futsal',
+    venue_name: 'Chatuchak Arena Pitch 2',
+    content: 'Matchday 6 highlights—last-minute nutmeg winner in extra time.',
+    image_url:
+      'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=900&q=80',
+    likes_count: 83,
+    liked_by: [],
+    comments: [],
+    created_at: new Date(Date.now() - 43200000).toISOString(),
+    isFeatured: true,
+  },
+];
+
 const formatRelativeTime = (isoDate?: string) => {
   if (!isoDate) return 'Just now';
   const diffMs = Date.now() - new Date(isoDate).getTime();
   const mins = Math.floor(diffMs / 60000);
   if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return `${hrs}h`;
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return `${days}d`;
   return new Date(isoDate).toLocaleDateString();
 };
 
@@ -135,6 +253,7 @@ export default function MotionFeed({
   onOpenProfile?: (userId?: string) => void;
 }) {
   const [activeTab, setActiveTab] = useState<FeedTabKey>('all');
+  const [selectedSportFilter, setSelectedSportFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Data states
@@ -143,12 +262,18 @@ export default function MotionFeed({
   const [usersList, setUsersList] = useState<FeedUserResult[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Composer states (Facebook-style quick post or LFG invite creator)
+  // Lightbox modal for clicking an Instagram Explore tile
+  const [selectedModalPost, setSelectedModalPost] = useState<FeedPostItem | null>(null);
+  const [doubleTapHeartId, setDoubleTapHeartId] = useState<string | null>(null);
+
+  // Composer modal / drawer states
   const [composerMode, setComposerMode] = useState<'none' | 'post' | 'lfg'>('none');
   const [postContent, setPostContent] = useState('');
   const [postSport, setPostSport] = useState('Badminton');
+  const [postVenueTag, setPostVenueTag] = useState('');
   const [postImageUrl, setPostImageUrl] = useState('');
   const [isPublishingPost, setIsPublishingPost] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // LFG Creator states
   const [lfgSport, setLfgSport] = useState('Badminton');
@@ -181,8 +306,6 @@ export default function MotionFeed({
   const currentAuthorAvatar =
     profile?.avatar_url || user?.user_metadata?.avatar_url || null;
 
-  // Visible tabs: when not searching, show Facebook-style feed tabs (For You, Posts, LFG Squads);
-  // when searching, include Players tab so users can switch across Posts, LFG, and Users.
   const visibleTabs = useMemo(() => {
     if (isSearching) return FEED_TABS;
     return FEED_TABS.filter((t) => t.key !== 'users');
@@ -219,24 +342,30 @@ export default function MotionFeed({
           .eq('status', 'approved'),
       ]);
 
-      if (!postsRes.error && postsRes.data) {
-        setPosts(
-          postsRes.data.map((p: any) => ({
-            id: String(p.id),
-            user_id: p.user_id || null,
-            author_name: p.author_name || 'Motion Player',
-            author_avatar: p.author_avatar || null,
-            sport: p.sport || null,
-            venue_name: p.venue_name || null,
-            content: p.content || '',
-            image_url: p.image_url || null,
-            likes_count: Number(p.likes_count || 0),
-            liked_by: Array.isArray(p.liked_by) ? p.liked_by : [],
-            comments: Array.isArray(p.comments) ? p.comments : [],
-            created_at: p.created_at || new Date().toISOString(),
-          }))
-        );
-      }
+      const dbPosts: FeedPostItem[] =
+        !postsRes.error && postsRes.data
+          ? postsRes.data.map((p: any) => ({
+              id: String(p.id),
+              user_id: p.user_id || null,
+              author_name: p.author_name || 'Motion Player',
+              author_avatar: p.author_avatar || null,
+              sport: p.sport || null,
+              venue_name: p.venue_name || null,
+              content: p.content || '',
+              image_url: p.image_url || null,
+              likes_count: Number(p.likes_count || 0),
+              liked_by: Array.isArray(p.liked_by) ? p.liked_by : [],
+              comments: Array.isArray(p.comments) ? p.comments : [],
+              created_at: p.created_at || new Date().toISOString(),
+            }))
+          : [];
+
+      // Blend real DB posts with curated starter highlights if community has < 4 posts so Explore feels rich
+      setPosts(
+        dbPosts.length >= 4
+          ? dbPosts
+          : [...dbPosts, ...STARTER_EXPLORE_POSTS]
+      );
 
       if (!lfgRes.error && lfgRes.data) {
         setLfgInvites(
@@ -283,6 +412,7 @@ export default function MotionFeed({
       }
     } catch (err) {
       console.error('MotionFeed fetch error:', err);
+      setPosts(STARTER_EXPLORE_POSTS);
     } finally {
       setLoading(false);
     }
@@ -294,7 +424,7 @@ export default function MotionFeed({
 
   useEffect(() => {
     if (!prefillLobby) return;
-    setActiveTab('all');
+    setActiveTab('lfg');
     setSearchQuery('');
     setComposerMode('lfg');
     if (prefillLobby.sport) setLfgSport(prefillLobby.sport);
@@ -318,7 +448,6 @@ export default function MotionFeed({
     touchStartX.current = null;
     touchStartY.current = null;
 
-    // Only trigger horizontal swipe when horizontal motion clearly exceeds vertical scroll
     if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
 
     const currentIdx = visibleTabs.findIndex((t) => t.key === activeTab);
@@ -331,24 +460,32 @@ export default function MotionFeed({
     }
   };
 
-  // Filtered datasets when search bar has text
+  // Filtered datasets
   const q = searchQuery.trim().toLowerCase();
 
   const filteredPosts = useMemo(() => {
-    if (!q) return posts;
-    return posts.filter((p) =>
-      [p.author_name, p.content, p.sport, p.venue_name]
+    return posts.filter((p) => {
+      const sportOk =
+        selectedSportFilter === 'All' ||
+        String(p.sport || '').toLowerCase() === selectedSportFilter.toLowerCase();
+      if (!sportOk) return false;
+      if (!q) return true;
+      return [p.author_name, p.content, p.sport, p.venue_name]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
-        .includes(q)
-    );
-  }, [posts, q]);
+        .includes(q);
+    });
+  }, [posts, q, selectedSportFilter]);
 
   const filteredLfg = useMemo(() => {
-    if (!q) return lfgInvites;
-    return lfgInvites.filter((inv) =>
-      [
+    return lfgInvites.filter((inv) => {
+      const sportOk =
+        selectedSportFilter === 'All' ||
+        String(inv.sport || '').toLowerCase() === selectedSportFilter.toLowerCase();
+      if (!sportOk) return false;
+      if (!q) return true;
+      return [
         inv.host_name,
         inv.title,
         inv.sport,
@@ -360,9 +497,9 @@ export default function MotionFeed({
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
-        .includes(q)
-    );
-  }, [lfgInvites, q]);
+        .includes(q);
+    });
+  }, [lfgInvites, q, selectedSportFilter]);
 
   const filteredUsers = useMemo(() => {
     if (!q) return [];
@@ -375,29 +512,18 @@ export default function MotionFeed({
     );
   }, [usersList, q]);
 
-  // Combined chronological stream (Facebook-style Posts + LFG Game Invitations)
-  const combinedStream = useMemo(() => {
-    const items: (
-      | { kind: 'post'; created_at: string; data: FeedPostItem }
-      | { kind: 'lfg'; created_at: string; data: LfgGameInviteItem }
-    )[] = [
-      ...filteredPosts.map((p) => ({
-        kind: 'post' as const,
-        created_at: p.created_at,
-        data: p,
-      })),
-      ...filteredLfg.map((inv) => ({
-        kind: 'lfg' as const,
-        created_at: inv.created_at,
-        data: inv,
-      })),
-    ];
-
-    return items.sort(
-      (a, b) =>
-        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
-  }, [filteredPosts, filteredLfg]);
+  // Handle local device image upload -> Data URL preview
+  const handleLocalImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPostImageUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Actions
   const handleCreatePost = async (e: React.FormEvent) => {
@@ -415,6 +541,7 @@ export default function MotionFeed({
       author_name: currentAuthorName,
       author_avatar: currentAuthorAvatar,
       sport: postSport,
+      venue_name: postVenueTag.trim() || null,
       content: postContent.trim(),
       image_url: postImageUrl.trim() || null,
       likes_count: 0,
@@ -431,7 +558,6 @@ export default function MotionFeed({
     setIsPublishingPost(false);
 
     if (error) {
-      // Optimistic local fallback if feed_posts table isn't created yet
       setPosts((prev) => [
         {
           id: `local-${Date.now()}`,
@@ -446,6 +572,7 @@ export default function MotionFeed({
 
     setPostContent('');
     setPostImageUrl('');
+    setPostVenueTag('');
     setComposerMode('none');
   };
 
@@ -505,17 +632,25 @@ export default function MotionFeed({
     setComposerMode('none');
   };
 
-  const handleToggleLike = async (post: FeedPostItem) => {
-    if (!user?.id) {
-      onAuthModalOpen?.();
+  const handleToggleLike = async (post: FeedPostItem, forceLike = false) => {
+    const actorId = user?.id || 'guest-viewer';
+    const hasLiked = post.liked_by.includes(actorId);
+    if (forceLike && hasLiked) {
+      setDoubleTapHeartId(post.id);
+      setTimeout(() => setDoubleTapHeartId(null), 650);
       return;
     }
 
-    const hasLiked = post.liked_by.includes(user.id);
     const nextLikedBy = hasLiked
-      ? post.liked_by.filter((id) => id !== user.id)
-      : [...post.liked_by, user.id];
-    const nextCount = nextLikedBy.length;
+      ? post.liked_by.filter((id) => id !== actorId)
+      : [...post.liked_by, actorId];
+    const delta = hasLiked ? -1 : 1;
+    const nextCount = Math.max(0, post.likes_count + delta);
+
+    if (!hasLiked) {
+      setDoubleTapHeartId(post.id);
+      setTimeout(() => setDoubleTapHeartId(null), 650);
+    }
 
     setPosts((prev) =>
       prev.map((p) =>
@@ -525,7 +660,13 @@ export default function MotionFeed({
       )
     );
 
-    if (!post.id.startsWith('local-')) {
+    if (selectedModalPost?.id === post.id) {
+      setSelectedModalPost((prev) =>
+        prev ? { ...prev, liked_by: nextLikedBy, likes_count: nextCount } : null
+      );
+    }
+
+    if (user?.id && !post.id.startsWith('local-') && !post.id.startsWith('starter-')) {
       await supabase
         .from('feed_posts')
         .update({ liked_by: nextLikedBy, likes_count: nextCount })
@@ -554,9 +695,14 @@ export default function MotionFeed({
     setPosts((prev) =>
       prev.map((p) => (p.id === post.id ? { ...p, comments: nextComments } : p))
     );
+    if (selectedModalPost?.id === post.id) {
+      setSelectedModalPost((prev) =>
+        prev ? { ...prev, comments: nextComments } : null
+      );
+    }
     setCommentDrafts((prev) => ({ ...prev, [post.id]: '' }));
 
-    if (!post.id.startsWith('local-')) {
+    if (!post.id.startsWith('local-') && !post.id.startsWith('starter-')) {
       await supabase
         .from('feed_posts')
         .update({ comments: nextComments })
@@ -592,27 +738,142 @@ export default function MotionFeed({
     }
   };
 
+  // INSTAGRAM EXPLORE TILE (4:5 Visual Card)
+  const renderExploreTile = (post: FeedPostItem, idx: number) => {
+    const gradient =
+      SPORT_GRADIENTS[post.sport || 'Badminton'] || SPORT_GRADIENTS.Badminton;
+    const isLiked = Boolean(
+      (user?.id && post.liked_by.includes(user.id)) ||
+        post.liked_by.includes('guest-viewer')
+    );
+
+    return (
+      <div
+        key={`tile-${post.id}`}
+        onClick={() => setSelectedModalPost(post)}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          handleToggleLike(post, true);
+        }}
+        className={`group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 bg-gradient-to-br ${gradient} shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-xl ${
+          idx === 0 ? 'sm:col-span-2 sm:row-span-2 sm:aspect-auto' : ''
+        }`}
+      >
+        {post.image_url ? (
+          <img
+            src={post.image_url}
+            alt={post.content}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col justify-between p-5 text-white">
+            <span className="self-start rounded-full bg-[#d8ff3e] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#101310]">
+              {post.sport || 'Motion'}
+            </span>
+            <p className="line-clamp-5 text-base font-black leading-snug tracking-tight sm:text-lg">
+              &ldquo;{post.content}&rdquo;
+            </p>
+            <div className="h-4" />
+          </div>
+        )}
+
+        {/* Dark Gradient Legibility Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/25 opacity-95 transition group-hover:opacity-100" />
+
+        {/* Double-Tap Burst Heart */}
+        {doubleTapHeartId === post.id && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <Heart
+              size={64}
+              className="animate-ping fill-[#d8ff3e] text-[#d8ff3e]"
+            />
+          </div>
+        )}
+
+        {/* Top Badges */}
+        <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
+          {post.sport && (
+            <span className="rounded-full bg-black/60 backdrop-blur-md border border-white/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#d8ff3e]">
+              {post.sport}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleToggleLike(post);
+            }}
+            className="ml-auto flex items-center gap-1 rounded-full bg-black/55 backdrop-blur-md px-2.5 py-1 text-[11px] font-black text-white transition hover:bg-black/80"
+          >
+            <Heart
+              size={13}
+              className={isLiked ? 'fill-red-500 text-red-500' : 'text-white'}
+            />
+            <span>{post.likes_count}</span>
+          </button>
+        </div>
+
+        {/* Bottom Caption & Author */}
+        <div className="absolute bottom-3 left-3 right-3 text-white">
+          <p className="line-clamp-2 text-xs font-bold leading-snug text-white/95 sm:text-sm">
+            {post.content}
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-white/75">
+            <div className="flex items-center gap-1.5 truncate">
+              <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-white/30 bg-[#9E9E9E]">
+                {post.author_avatar ? (
+                  <img
+                    src={post.author_avatar}
+                    alt={post.author_name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <DefaultAvatar />
+                )}
+              </div>
+              <span className="truncate font-extrabold text-white">
+                {post.author_name}
+              </span>
+            </div>
+            <span className="shrink-0 text-[10px] text-white/60">
+              {formatRelativeTime(post.created_at)}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // INSTAGRAM / FACEBOOK FULL FEED CARD
   const renderPostCard = (post: FeedPostItem) => {
-    const isLiked = Boolean(user?.id && post.liked_by.includes(user.id));
+    const isLiked = Boolean(
+      (user?.id && post.liked_by.includes(user.id)) ||
+        post.liked_by.includes('guest-viewer')
+    );
     const showComments = Boolean(openCommentsPostIds[post.id]);
+    const gradient =
+      SPORT_GRADIENTS[post.sport || 'Badminton'] || SPORT_GRADIENTS.Badminton;
 
     return (
       <article
         key={`post-${post.id}`}
-        className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-5 shadow-sm transition"
+        className="overflow-hidden rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] shadow-sm transition"
       >
-        <div className="flex items-center justify-between gap-3">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
-              {post.author_avatar ? (
-                <img
-                  src={post.author_avatar}
-                  alt={post.author_name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <DefaultAvatar />
-              )}
+            <div className="rounded-full bg-gradient-to-tr from-[#d8ff3e] to-[#7c9a12] p-[2px]">
+              <div className="h-9 w-9 overflow-hidden rounded-full bg-[#9E9E9E] border border-white dark:border-[#16171A]">
+                {post.author_avatar ? (
+                  <img
+                    src={post.author_avatar}
+                    alt={post.author_name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <DefaultAvatar />
+                )}
+              </div>
             </div>
             <div className="min-w-0">
               <button
@@ -622,114 +883,152 @@ export default function MotionFeed({
               >
                 {post.author_name}
               </button>
-              <p className="text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
+              <p className="text-[11px] font-medium text-black/50 dark:text-[#F7F8F4]/55">
                 {formatRelativeTime(post.created_at)}
-                {post.venue_name ? ` · ${post.venue_name}` : ''}
+                {post.venue_name ? ` · 📍 ${post.venue_name}` : ''}
               </p>
             </div>
           </div>
 
           {post.sport && (
-            <span className="shrink-0 rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-3 py-1 text-[10px] font-black uppercase text-[#5d7112] dark:text-[#d8ff3e]">
+            <span className="shrink-0 rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#5d7112] dark:text-[#d8ff3e]">
               {post.sport}
             </span>
           )}
         </div>
 
-        <p className="mt-3.5 whitespace-pre-line text-sm leading-relaxed text-[#101310] dark:text-[#F7F8F4]/90">
-          {post.content}
-        </p>
-
-        {post.image_url && (
-          <div className="mt-3.5 overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
+        {/* Visual Body (Photo OR Instagram Quote Card for text-only posts) */}
+        {post.image_url ? (
+          <div
+            onDoubleClick={() => handleToggleLike(post, true)}
+            className="relative cursor-pointer overflow-hidden bg-black"
+          >
             <img
               src={post.image_url}
               alt="Post attachment"
-              className="max-h-96 w-full object-cover"
+              className="max-h-[460px] w-full object-cover"
             />
-          </div>
-        )}
-
-        <div className="mt-4 flex items-center gap-5 border-t border-black/10 dark:border-white/10 pt-3 text-xs font-bold text-black/60 dark:text-[#F7F8F4]/65">
-          <button
-            type="button"
-            onClick={() => handleToggleLike(post)}
-            className={`flex items-center gap-1.5 transition ${
-              isLiked
-                ? 'text-red-500 font-black'
-                : 'hover:text-[#101310] dark:hover:text-white'
-            }`}
-          >
-            <Heart size={15} className={isLiked ? 'fill-red-500' : ''} />
-            <span>{post.likes_count}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setOpenCommentsPostIds((prev) => ({
-                ...prev,
-                [post.id]: !prev[post.id],
-              }))
-            }
-            className="flex items-center gap-1.5 transition hover:text-[#101310] dark:hover:text-white"
-          >
-            <MessageCircle size={15} />
-            <span>{post.comments.length} Comments</span>
-          </button>
-        </div>
-
-        {showComments && (
-          <div className="mt-3 space-y-2.5 border-t border-black/10 dark:border-white/10 pt-3">
-            {post.comments.map((c) => (
-              <div
-                key={c.id}
-                className="rounded-2xl bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs"
-              >
-                <span className="font-black text-[#101310] dark:text-[#F7F8F4]">
-                  {c.author_name}{' '}
-                </span>
-                <span className="text-black/75 dark:text-[#F7F8F4]/80">
-                  {c.text}
-                </span>
+            {doubleTapHeartId === post.id && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <Heart
+                  size={72}
+                  className="animate-ping fill-[#d8ff3e] text-[#d8ff3e]"
+                />
               </div>
-            ))}
-
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={commentDrafts[post.id] || ''}
-                onChange={(e) =>
-                  setCommentDrafts((prev) => ({
-                    ...prev,
-                    [post.id]: e.target.value,
-                  }))
-                }
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddComment(post);
-                  }
-                }}
-                placeholder="Write a comment..."
-                className="flex-1 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => handleAddComment(post)}
-                className="rounded-xl bg-[#101310] dark:bg-[#d8ff3e] p-2 text-[#d8ff3e] dark:text-[#101310]"
-              >
-                <Send size={14} />
-              </button>
-            </div>
+            )}
+          </div>
+        ) : (
+          <div
+            onDoubleClick={() => handleToggleLike(post, true)}
+            className={`relative cursor-pointer bg-gradient-to-br ${gradient} px-6 py-8 text-white`}
+          >
+            <p className="whitespace-pre-line text-lg font-black leading-snug tracking-tight">
+              {post.content}
+            </p>
+            {doubleTapHeartId === post.id && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <Heart
+                  size={64}
+                  className="animate-ping fill-[#d8ff3e] text-[#d8ff3e]"
+                />
+              </div>
+            )}
           </div>
         )}
+
+        {/* Caption & Action Bar */}
+        <div className="px-5 py-3.5">
+          <div className="flex items-center gap-5 text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+            <button
+              type="button"
+              onClick={() => handleToggleLike(post)}
+              className={`flex items-center gap-1.5 transition ${
+                isLiked ? 'text-red-500' : 'hover:opacity-75'
+              }`}
+            >
+              <Heart size={18} className={isLiked ? 'fill-red-500' : ''} />
+              <span>{post.likes_count}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setOpenCommentsPostIds((prev) => ({
+                  ...prev,
+                  [post.id]: !prev[post.id],
+                }))
+              }
+              className="flex items-center gap-1.5 transition hover:opacity-75"
+            >
+              <MessageCircle size={18} />
+              <span>{post.comments.length}</span>
+            </button>
+          </div>
+
+          {post.image_url && (
+            <p className="mt-2.5 text-sm leading-relaxed text-[#101310] dark:text-[#F7F8F4]/90">
+              <span className="mr-1.5 font-black">{post.author_name}</span>
+              {post.content}
+            </p>
+          )}
+
+          {showComments && (
+            <div className="mt-3 space-y-2 border-t border-black/10 dark:border-white/10 pt-3">
+              {post.comments.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-2xl bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs"
+                >
+                  <span className="font-black text-[#101310] dark:text-[#F7F8F4]">
+                    {c.author_name}{' '}
+                  </span>
+                  <span className="text-black/75 dark:text-[#F7F8F4]/80">
+                    {c.text}
+                  </span>
+                </div>
+              ))}
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={commentDrafts[post.id] || ''}
+                  onChange={(e) =>
+                    setCommentDrafts((prev) => ({
+                      ...prev,
+                      [post.id]: e.target.value,
+                    }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddComment(post);
+                    }
+                  }}
+                  placeholder="Add a comment..."
+                  className="flex-1 rounded-full border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-2 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleAddComment(post)}
+                  className="rounded-full bg-[#101310] dark:bg-[#d8ff3e] p-2 text-[#d8ff3e] dark:text-[#101310]"
+                >
+                  <Send size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </article>
     );
   };
 
+  // HIGH-ENERGY LFG SQUAD CARD
   const renderLfgCard = (inv: LfgGameInviteItem) => {
     const spotsLeft = Math.max(0, inv.spots_total - inv.spots_taken);
+    const fillPct = Math.min(
+      100,
+      Math.round((inv.spots_taken / Math.max(1, inv.spots_total)) * 100)
+    );
     const hasJoined = Boolean(user?.id && inv.joined_user_ids.includes(user.id));
     const isHost = Boolean(user?.id && inv.host_id === user.id);
     const matchedVenue = venues.find(
@@ -741,118 +1040,128 @@ export default function MotionFeed({
     return (
       <article
         key={`lfg-${inv.id}`}
-        className="rounded-3xl border border-[#81971d]/35 dark:border-[#d8ff3e]/25 bg-white dark:bg-[#16171A] p-5 shadow-sm transition"
+        className="overflow-hidden rounded-3xl border border-[#81971d]/40 dark:border-[#d8ff3e]/30 bg-white dark:bg-[#16171A] shadow-sm transition hover:shadow-md"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#d8ff3e] dark:text-[#101310]">
-              <Users size={12} /> Looking for Group
+        {/* Top Neon Accent Strip */}
+        <div className="flex items-center justify-between bg-[#101310] px-5 py-2.5 text-white">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#d8ff3e] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#101310]">
+              <Flame size={11} /> Open Squad
             </span>
-            <span className="rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-3 py-1 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
-              {inv.sport} · {inv.skill_level}
-            </span>
+            <span className="text-xs font-black text-[#d8ff3e]">{inv.sport}</span>
+            <span className="text-[11px] text-white/60">· {inv.skill_level}</span>
           </div>
-
-          <span className="text-[11px] font-semibold text-black/45 dark:text-[#F7F8F4]/50">
+          <span className="text-[11px] font-semibold text-white/60">
             {formatRelativeTime(inv.created_at)}
           </span>
         </div>
 
-        <div className="mt-3.5 flex items-center gap-3">
-          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
-            {inv.host_avatar ? (
-              <img
-                src={inv.host_avatar}
-                alt={inv.host_name}
-                className="h-full w-full object-cover"
-              />
+        <div className="p-5">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-[#d8ff3e] bg-[#9E9E9E]">
+              {inv.host_avatar ? (
+                <img
+                  src={inv.host_avatar}
+                  alt={inv.host_name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <DefaultAvatar />
+              )}
+            </div>
+            <div>
+              <p className="text-base font-black text-[#101310] dark:text-[#F7F8F4]">
+                {inv.title || `${inv.sport} Run with ${inv.host_name}`}
+              </p>
+              <p className="text-xs text-black/55 dark:text-[#F7F8F4]/60">
+                Hosted by{' '}
+                <strong className="text-[#101310] dark:text-[#F7F8F4]">
+                  {inv.host_name}
+                </strong>
+              </p>
+            </div>
+          </div>
+
+          {inv.notes && (
+            <p className="mt-3 text-xs leading-relaxed text-black/80 dark:text-[#F7F8F4]/85">
+              {inv.notes}
+            </p>
+          )}
+
+          <div className="mt-4 grid grid-cols-1 gap-2 rounded-2xl bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] sm:grid-cols-3">
+            {matchedVenue && onOpenVenue ? (
+              <button
+                type="button"
+                onClick={() => onOpenVenue(matchedVenue)}
+                className="flex items-center gap-2 truncate text-left hover:underline"
+              >
+                <MapPin size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
+                <span className="truncate">{inv.venue_name}</span>
+              </button>
             ) : (
-              <DefaultAvatar />
+              <div className="flex items-center gap-2 truncate">
+                <MapPin size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
+                <span className="truncate">{inv.venue_name}</span>
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <Calendar size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
+              <span>{inv.date || 'Flexible Date'}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Clock size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
+              <span>{inv.time_slot || 'Evening'}</span>
+            </div>
+          </div>
+
+          {/* Roster Progress Bar + Join CTA */}
+          <div className="mt-4 flex items-center justify-between gap-4">
+            <div className="flex-1">
+              <div className="flex items-center justify-between text-xs font-black">
+                <span className="text-[#101310] dark:text-[#F7F8F4]">
+                  {inv.spots_taken}/{inv.spots_total} Roster Filled
+                </span>
+                <span
+                  className={
+                    spotsLeft > 0
+                      ? 'text-[#6c8115] dark:text-[#d8ff3e]'
+                      : 'text-red-500'
+                  }
+                >
+                  {spotsLeft > 0 ? `${spotsLeft} spot${spotsLeft > 1 ? 's' : ''} left` : 'Full'}
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                <div
+                  className="h-full rounded-full bg-[#81971d] dark:bg-[#d8ff3e] transition-all"
+                  style={{ width: `${fillPct}%` }}
+                />
+              </div>
+            </div>
+
+            {!isHost && (
+              <button
+                type="button"
+                disabled={!hasJoined && spotsLeft === 0}
+                onClick={() => handleJoinLfg(inv)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-black transition ${
+                  hasJoined
+                    ? 'border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4]'
+                    : 'bg-[#d8ff3e] text-[#101310] hover:bg-[#cbf528] disabled:opacity-40'
+                }`}
+              >
+                {hasJoined ? (
+                  <>
+                    <Check size={14} /> Joined
+                  </>
+                ) : (
+                  <>
+                    <UserPlus size={14} /> Join Squad
+                  </>
+                )}
+              </button>
             )}
           </div>
-          <div>
-            <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
-              {inv.title || `${inv.sport} Session with ${inv.host_name}`}
-            </p>
-            <p className="text-[11px] text-black/55 dark:text-[#F7F8F4]/60">
-              Hosted by{' '}
-              <strong className="text-[#101310] dark:text-[#F7F8F4]">
-                {inv.host_name}
-              </strong>
-            </p>
-          </div>
-        </div>
-
-        {inv.notes && (
-          <p className="mt-3 text-xs leading-relaxed text-black/75 dark:text-[#F7F8F4]/80">
-            {inv.notes}
-          </p>
-        )}
-
-        <div className="mt-4 grid grid-cols-1 gap-2 rounded-2xl bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] sm:grid-cols-3">
-          {matchedVenue && onOpenVenue ? (
-            <button
-              type="button"
-              onClick={() => onOpenVenue(matchedVenue)}
-              className="flex items-center gap-2 truncate text-left hover:underline"
-            >
-              <MapPin size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
-              <span className="truncate">{inv.venue_name}</span>
-            </button>
-          ) : (
-            <div className="flex items-center gap-2 truncate">
-              <MapPin size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
-              <span className="truncate">{inv.venue_name}</span>
-            </div>
-          )}
-          <div className="flex items-center gap-2">
-            <Calendar size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
-            <span>{inv.date || 'Flexible Date'}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Clock size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
-            <span>{inv.time_slot || 'Evening'}</span>
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <div className="text-xs font-extrabold">
-            <span className="text-[#101310] dark:text-[#F7F8F4]">
-              {inv.spots_taken}/{inv.spots_total} Players
-            </span>{' '}
-            <span
-              className={
-                spotsLeft > 0
-                  ? 'text-[#6c8115] dark:text-[#d8ff3e]'
-                  : 'text-red-500'
-              }
-            >
-              ({spotsLeft > 0 ? `${spotsLeft} spots open` : 'Full'})
-            </span>
-          </div>
-
-          {!isHost && (
-            <button
-              type="button"
-              disabled={!hasJoined && spotsLeft === 0}
-              onClick={() => handleJoinLfg(inv)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-black transition ${
-                hasJoined
-                  ? 'border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4]'
-                  : 'bg-[#d8ff3e] text-[#101310] hover:bg-[#cbf528] disabled:opacity-40'
-              }`}
-            >
-              {hasJoined ? (
-                <>
-                  <Check size={14} /> Joined Squad
-                </>
-              ) : (
-                <>
-                  <UserPlus size={14} /> Join Squad
-                </>
-              )}
-            </button>
-          )}
         </div>
       </article>
     );
@@ -862,72 +1171,215 @@ export default function MotionFeed({
     <section
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="mx-auto min-h-[85vh] max-w-2xl px-4 py-6 sm:px-6"
+      className="mx-auto min-h-[85vh] max-w-6xl px-4 py-6 sm:px-6 lg:px-8"
     >
-      {/* TOP SEARCH BAR (exact placeholder: "Search") */}
-      <div className="sticky top-16 z-20 -mx-4 bg-[#f7f8f4]/90 dark:bg-[#0B0B0C]/90 px-4 pb-3 pt-1 backdrop-blur-md sm:-mx-6 sm:px-6">
-        <div className="relative flex items-center">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-4 text-black/45 dark:text-[#F7F8F4]/50"
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search"
-            aria-label="Search"
-            className="w-full rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] py-2.5 pl-11 pr-10 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/45 dark:placeholder:text-[#F7F8F4]/45 shadow-xs outline-none transition focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-              className="absolute right-3.5 rounded-full p-1 text-black/45 hover:text-black dark:text-[#F7F8F4]/50 dark:hover:text-white"
-            >
-              <X size={15} />
-            </button>
-          )}
+      {/* STICKY TOP SEARCH + INSTAGRAM STORIES / LIVE PULSE BAR */}
+      <div className="sticky top-16 z-20 -mx-4 bg-[#f7f8f4]/95 dark:bg-[#0B0B0C]/95 px-4 pb-3 pt-1 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="mx-auto flex max-w-3xl items-center gap-2.5">
+          <div className="relative flex flex-1 items-center">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-4 text-black/45 dark:text-[#F7F8F4]/50"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search"
+              aria-label="Search"
+              className="w-full rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] py-2.5 pl-11 pr-10 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/45 dark:placeholder:text-[#F7F8F4]/45 shadow-xs outline-none transition focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-3.5 rounded-full p-1 text-black/45 hover:text-black dark:text-[#F7F8F4]/50 dark:hover:text-white"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!user?.id) {
+                onAuthModalOpen?.();
+                return;
+              }
+              setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'));
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2.5 text-xs font-black text-[#d8ff3e] dark:text-[#101310] shadow-xs transition hover:opacity-90"
+          >
+            <Plus size={15} />
+            <span className="hidden sm:inline">Post</span>
+          </button>
         </div>
 
-        {/* CLICKABLE & SWIPEABLE SUB-TABS */}
-        <div className="mt-3 flex items-center gap-1.5 overflow-x-auto border-b border-black/10 dark:border-white/10 pb-2 no-scrollbar">
-          {visibleTabs.map((tab) => {
-            const isActive = activeTab === tab.key;
-            const count =
-              tab.key === 'posts'
-                ? filteredPosts.length
-                : tab.key === 'lfg'
-                ? filteredLfg.length
-                : tab.key === 'users'
-                ? filteredUsers.length
-                : null;
+        {/* SWIPEABLE & CLICKABLE TABS + SPORT FILTER CHIPS */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-black/10 dark:border-white/10 pb-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {visibleTabs.map((tab) => {
+              const isActive = activeTab === tab.key;
+              const count =
+                tab.key === 'posts'
+                  ? filteredPosts.length
+                  : tab.key === 'lfg'
+                  ? filteredLfg.length
+                  : tab.key === 'users'
+                  ? filteredUsers.length
+                  : null;
 
-            return (
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-black transition ${
+                    isActive
+                      ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-xs'
+                      : 'bg-white dark:bg-[#16171A] text-black/65 dark:text-[#F7F8F4]/70 border border-black/10 dark:border-white/10 hover:text-[#101310] dark:hover:text-white'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  {isSearching && count !== null && (
+                    <span className="opacity-75">({count})</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sport Filter Pills */}
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {['All', ...SPORTS_OPTIONS.slice(0, 5)].map((sport) => (
               <button
-                key={tab.key}
+                key={sport}
                 type="button"
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-black transition ${
-                  isActive
-                    ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-xs'
-                    : 'bg-white dark:bg-[#16171A] text-black/60 dark:text-[#F7F8F4]/70 border border-black/10 dark:border-white/10 hover:text-[#101310] dark:hover:text-white'
+                onClick={() => setSelectedSportFilter(sport)}
+                className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                  selectedSportFilter === sport
+                    ? 'bg-[#eef7cf] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
+                    : 'text-black/50 dark:text-[#F7F8F4]/55 hover:text-[#101310] dark:hover:text-white'
                 }`}
               >
-                <span>{tab.label}</span>
-                {isSearching && count !== null && (
-                  <span className="opacity-75">({count})</span>
-                )}
+                {sport}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* FACEBOOK-STYLE QUICK COMPOSER BAR (shown when not actively searching) */}
+      {/* INSTAGRAM STORIES / LIVE COURT PULSE STRIP */}
       {!isSearching && (
-        <div className="mt-3 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
+        <div className="mt-4 flex items-center gap-4 overflow-x-auto pb-2 no-scrollbar">
+          {/* Your Story / Quick Check-In */}
+          <button
+            type="button"
+            onClick={() => {
+              if (!user?.id) {
+                onAuthModalOpen?.();
+                return;
+              }
+              setComposerMode('post');
+            }}
+            className="group flex shrink-0 flex-col items-center gap-1.5"
+          >
+            <div className="relative rounded-full bg-gradient-to-tr from-[#d8ff3e] to-[#7c9a12] p-[2.5px]">
+              <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-[#f7f8f4] dark:border-[#0B0B0C] bg-[#9E9E9E]">
+                {currentAuthorAvatar ? (
+                  <img
+                    src={currentAuthorAvatar}
+                    alt={currentAuthorName}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <DefaultAvatar />
+                )}
+              </div>
+              <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white dark:border-[#0B0B0C] bg-[#101310] text-[#d8ff3e]">
+                <Plus size={12} strokeWidth={3} />
+              </span>
+            </div>
+            <span className="max-w-[68px] truncate text-[11px] font-bold text-[#101310] dark:text-[#F7F8F4]">
+              Your Post
+            </span>
+          </button>
+
+          {/* Active LFG Hosts & Coaches Stories */}
+          {lfgInvites.slice(0, 4).map((inv) => (
+            <button
+              key={`story-lfg-${inv.id}`}
+              type="button"
+              onClick={() => setActiveTab('lfg')}
+              className="flex shrink-0 flex-col items-center gap-1.5"
+            >
+              <div className="relative rounded-full bg-gradient-to-tr from-[#d8ff3e] via-amber-400 to-emerald-500 p-[2.5px]">
+                <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-[#f7f8f4] dark:border-[#0B0B0C] bg-[#9E9E9E]">
+                  {inv.host_avatar ? (
+                    <img
+                      src={inv.host_avatar}
+                      alt={inv.host_name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <DefaultAvatar />
+                  )}
+                </div>
+                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-[#101310] px-1.5 py-0.2 text-[8px] font-black uppercase text-[#d8ff3e]">
+                  LFG
+                </span>
+              </div>
+              <span className="max-w-[68px] truncate text-[11px] font-semibold text-black/75 dark:text-[#F7F8F4]/80">
+                {inv.host_name}
+              </span>
+            </button>
+          ))}
+
+          {usersList.slice(0, 8).map((u) => (
+            <button
+              key={`story-user-${u.id}`}
+              type="button"
+              onClick={() => onOpenProfile?.(u.id)}
+              className="flex shrink-0 flex-col items-center gap-1.5"
+            >
+              <div
+                className={`relative rounded-full p-[2.5px] ${
+                  u.is_certified_coach
+                    ? 'bg-gradient-to-tr from-[#d8ff3e] to-lime-500'
+                    : 'bg-black/15 dark:bg-white/20'
+                }`}
+              >
+                <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-[#f7f8f4] dark:border-[#0B0B0C] bg-[#9E9E9E]">
+                  {u.avatar_url ? (
+                    <img
+                      src={u.avatar_url}
+                      alt={u.display_name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <DefaultAvatar />
+                  )}
+                </div>
+                {u.is_certified_coach && (
+                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-[#d8ff3e] px-1.5 py-0.2 text-[8px] font-black uppercase text-[#101310]">
+                    Coach
+                  </span>
+                )}
+              </div>
+              <span className="max-w-[68px] truncate text-[11px] font-semibold text-black/75 dark:text-[#F7F8F4]/80">
+                {u.display_name}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* FACEBOOK-STYLE QUICK COMPOSER */}
+      {!isSearching && (
+        <div className="mx-auto mt-3 max-w-3xl rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
               {currentAuthorAvatar ? (
@@ -951,7 +1403,7 @@ export default function MotionFeed({
               }}
               className="flex-1 rounded-full bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-2.5 text-left text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/55 hover:bg-black/5 dark:hover:bg-white/5"
             >
-              Share a highlight, match recap, or court update...
+              Drop a court highlight, match recap, or rally photo...
             </button>
           </div>
 
@@ -971,7 +1423,7 @@ export default function MotionFeed({
                   : 'bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] hover:bg-[#eef7cf] dark:hover:bg-white/10'
               }`}
             >
-              <Sparkles size={14} /> Create Post
+              <Sparkles size={14} /> Photo / Highlight Post
             </button>
 
             <button
@@ -989,7 +1441,7 @@ export default function MotionFeed({
                   : 'bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] hover:bg-[#eef7cf] dark:hover:bg-white/10'
               }`}
             >
-              <Plus size={14} /> Post LFG Squad Invite
+              <Users size={14} /> Host LFG Squad
             </button>
           </div>
 
@@ -1004,9 +1456,27 @@ export default function MotionFeed({
                 required
                 value={postContent}
                 onChange={(e) => setPostContent(e.target.value)}
-                placeholder="What's happening on the court?"
+                placeholder="Share what went down on court..."
                 className="w-full rounded-2xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none"
               />
+
+              {postImageUrl && (
+                <div className="relative overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
+                  <img
+                    src={postImageUrl}
+                    alt="Upload preview"
+                    className="max-h-56 w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPostImageUrl('')}
+                    className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={postSport}
@@ -1020,26 +1490,35 @@ export default function MotionFeed({
                   ))}
                 </select>
 
-                <div className="relative flex-1 min-w-[180px]">
-                  <ImageIcon
-                    size={13}
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-black/40 dark:text-white/40"
-                  />
-                  <input
-                    type="url"
-                    value={postImageUrl}
-                    onChange={(e) => setPostImageUrl(e.target.value)}
-                    placeholder="Photo URL (optional)"
-                    className="w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] py-2 pl-8 pr-3 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  />
-                </div>
+                <input
+                  type="text"
+                  value={postVenueTag}
+                  onChange={(e) => setPostVenueTag(e.target.value)}
+                  placeholder="Tag venue (optional)"
+                  className="w-40 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                />
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleLocalImagePick}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5"
+                >
+                  <ImageIcon size={14} /> Add Photo
+                </button>
 
                 <button
                   type="submit"
                   disabled={isPublishingPost || !postContent.trim()}
-                  className="rounded-xl bg-[#d8ff3e] px-5 py-2 text-xs font-black text-[#101310] hover:bg-[#cbf528] disabled:opacity-40"
+                  className="ml-auto rounded-xl bg-[#d8ff3e] px-5 py-2 text-xs font-black text-[#101310] hover:bg-[#cbf528] disabled:opacity-40"
                 >
-                  {isPublishingPost ? 'Posting...' : 'Post'}
+                  {isPublishingPost ? 'Posting...' : 'Share Post'}
                 </button>
               </div>
             </form>
@@ -1134,17 +1613,17 @@ export default function MotionFeed({
         </div>
       )}
 
-      {/* FEED CONTENT */}
+      {/* MAIN CONTENT AREA */}
       {loading ? (
-        <div className="mt-10 flex flex-col items-center justify-center gap-2 text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-          <Loader2 size={22} className="animate-spin text-[#81971d] dark:text-[#d8ff3e]" />
+        <div className="mt-12 flex flex-col items-center justify-center gap-2 text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
+          <Loader2 size={24} className="animate-spin text-[#81971d] dark:text-[#d8ff3e]" />
           <span>Loading Motion Feed...</span>
         </div>
       ) : (
-        <div className="mt-5 space-y-4">
-          {/* WHEN SEARCHING & ON "ALL / FOR YOU" TAB: SHOW MATCHING USERS SECTION AT TOP */}
+        <div className="mt-6">
+          {/* MATCHING USERS ROW WHEN SEARCHING ON EXPLORE */}
           {isSearching && activeTab === 'all' && filteredUsers.length > 0 && (
-            <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
+            <div className="mb-5 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-black uppercase tracking-wider text-black/50 dark:text-[#F7F8F4]/55">
                   Players &amp; Coaches ({filteredUsers.length})
@@ -1160,127 +1639,206 @@ export default function MotionFeed({
                 )}
               </div>
 
-              <div className="mt-3 divide-y divide-black/10 dark:divide-white/10">
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
                 {filteredUsers.slice(0, 3).map((u) => (
                   <div
                     key={u.id}
                     onClick={() => onOpenProfile?.(u.id)}
-                    className="flex items-center justify-between gap-3 py-2.5 cursor-pointer hover:opacity-80"
+                    className="flex items-center gap-2.5 rounded-2xl bg-[#f7f8f4] dark:bg-[#0B0B0C] p-2.5 cursor-pointer transition hover:opacity-80"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
-                        {u.avatar_url ? (
-                          <img
-                            src={u.avatar_url}
-                            alt={u.display_name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <DefaultAvatar />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
-                          {u.display_name}
-                        </p>
-                        <p className="truncate text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
-                          {u.bio || u.favorite_sport || 'Motion Member'}
-                        </p>
-                      </div>
+                    <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
+                      {u.avatar_url ? (
+                        <img
+                          src={u.avatar_url}
+                          alt={u.display_name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <DefaultAvatar />
+                      )}
                     </div>
-
-                    {u.is_certified_coach && (
-                      <span className="shrink-0 rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-2.5 py-0.5 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
-                        Coach
-                      </span>
-                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                        {u.display_name}
+                      </p>
+                      <p className="truncate text-[10px] text-black/50 dark:text-[#F7F8F4]/55">
+                        {u.is_certified_coach ? 'Certified Coach' : u.favorite_sport || 'Member'}
+                      </p>
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* TAB: FOR YOU (MIXED FACEBOOK-STYLE FEED OF POSTS & LFG INVITES) */}
-          {activeTab === 'all' &&
-            (combinedStream.length > 0 ? (
-              combinedStream.map((item) =>
-                item.kind === 'post'
-                  ? renderPostCard(item.data)
-                  : renderLfgCard(item.data)
-              )
-            ) : !isSearching || filteredUsers.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                {isSearching
-                  ? `No posts, LFG invites, or users matched "${searchQuery}".`
-                  : 'No posts or game invitations yet. Be the first to post above!'}
-              </div>
-            ) : null)}
-
-          {/* TAB: POSTS ONLY */}
-          {activeTab === 'posts' &&
-            (filteredPosts.length > 0 ? (
-              filteredPosts.map((p) => renderPostCard(p))
-            ) : (
-              <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                No posts found.
-              </div>
-            ))}
-
-          {/* TAB: LFG SQUADS ONLY */}
-          {activeTab === 'lfg' &&
-            (filteredLfg.length > 0 ? (
-              filteredLfg.map((inv) => renderLfgCard(inv))
-            ) : (
-              <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                No LFG squad invitations found.
-              </div>
-            ))}
-
-          {/* TAB: USERS (SEARCH RESULTS) */}
-          {activeTab === 'users' &&
-            (filteredUsers.length > 0 ? (
-              <div className="divide-y divide-black/10 dark:divide-white/10 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2 shadow-sm">
-                {filteredUsers.map((u) => (
-                  <div
-                    key={u.id}
-                    onClick={() => onOpenProfile?.(u.id)}
-                    className="flex items-center justify-between gap-3 rounded-2xl p-3 cursor-pointer transition hover:bg-[#f7f8f4] dark:hover:bg-white/5"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
-                        {u.avatar_url ? (
-                          <img
-                            src={u.avatar_url}
-                            alt={u.display_name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <DefaultAvatar />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
-                          {u.display_name}
-                        </p>
-                        <p className="truncate text-xs text-black/55 dark:text-[#F7F8F4]/60">
-                          {u.bio || u.favorite_sport || 'Motion Player'}
-                        </p>
-                      </div>
+          {/* TAB 1: INSTAGRAM EXPLORE GRID + LIVE LFG STRIP */}
+          {activeTab === 'all' && (
+            <div className="space-y-6">
+              {/* Live LFG Squads Horizontal Carousel (if any exist) */}
+              {filteredLfg.length > 0 && (
+                <div>
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#101310] dark:text-[#F7F8F4]">
+                      <Radio size={14} className="text-[#81971d] dark:text-[#d8ff3e]" />
+                      <span>Happening Soon · Open Squads</span>
                     </div>
-
-                    {u.is_certified_coach && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-3 py-1 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
-                        <Trophy size={11} /> Certified Coach
-                      </span>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('lfg')}
+                      className="text-xs font-black text-[#81971d] dark:text-[#d8ff3e] hover:underline"
+                    >
+                      All Squads ({filteredLfg.length})
+                    </button>
                   </div>
-                ))}
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {filteredLfg.slice(0, 2).map((inv) => renderLfgCard(inv))}
+                  </div>
+                </div>
+              )}
+
+              {/* Instagram 3-Column Visual Grid */}
+              {filteredPosts.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                  {filteredPosts.map((p, idx) => renderExploreTile(p, idx))}
+                </div>
+              ) : (
+                <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
+                  No highlights matched your filter.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: FACEBOOK / INSTAGRAM TIMELINE + TRENDING COURTS SIDEBAR */}
+          {activeTab === 'posts' && (
+            <div className="grid gap-6 lg:grid-cols-[1.55fr_0.95fr]">
+              <div className="space-y-4">
+                {filteredPosts.length > 0 ? (
+                  filteredPosts.map((p) => renderPostCard(p))
+                ) : (
+                  <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
+                    No posts found.
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                No players matched &ldquo;{searchQuery}&rdquo;.
-              </div>
-            ))}
+
+              {/* Right Sidebar: Trending Courts & Quick LFG */}
+              <aside className="hidden space-y-4 lg:block">
+                {venues.length > 0 && (
+                  <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
+                    <p className="text-xs font-black uppercase tracking-wider text-black/50 dark:text-[#F7F8F4]/55">
+                      Trending Courts
+                    </p>
+                    <div className="mt-3 space-y-2.5">
+                      {venues.slice(0, 4).map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => onOpenVenue?.(v)}
+                          className="flex w-full items-center justify-between gap-2 rounded-2xl bg-[#f7f8f4] dark:bg-[#0B0B0C] p-2.5 text-left transition hover:bg-[#eef7cf] dark:hover:bg-white/10"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                              {v.name}
+                            </p>
+                            <p className="truncate text-[10px] text-black/50 dark:text-[#F7F8F4]/55">
+                              {v.sport} · {v.area}
+                            </p>
+                          </div>
+                          <ArrowUpRight size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </aside>
+            </div>
+          )}
+
+          {/* TAB 3: LFG SQUADS */}
+          {activeTab === 'lfg' && (
+            <div className="mx-auto max-w-3xl space-y-4">
+              {filteredLfg.length > 0 ? (
+                filteredLfg.map((inv) => renderLfgCard(inv))
+              ) : (
+                <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
+                  No open LFG squads yet. Click &ldquo;Host LFG Squad&rdquo; above to start one!
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 4: PLAYERS & COACHES SEARCH RESULTS */}
+          {activeTab === 'users' && (
+            <div className="mx-auto max-w-3xl">
+              {filteredUsers.length > 0 ? (
+                <div className="divide-y divide-black/10 dark:divide-white/10 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2 shadow-sm">
+                  {filteredUsers.map((u) => (
+                    <div
+                      key={u.id}
+                      onClick={() => onOpenProfile?.(u.id)}
+                      className="flex items-center justify-between gap-3 rounded-2xl p-3 cursor-pointer transition hover:bg-[#f7f8f4] dark:hover:bg-white/5"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
+                          {u.avatar_url ? (
+                            <img
+                              src={u.avatar_url}
+                              alt={u.display_name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <DefaultAvatar />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
+                            {u.display_name}
+                          </p>
+                          <p className="truncate text-xs text-black/55 dark:text-[#F7F8F4]/60">
+                            {u.bio || u.favorite_sport || 'Motion Player'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {u.is_certified_coach && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-3 py-1 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
+                          <Trophy size={11} /> Certified Coach
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
+                  No players matched &ldquo;{searchQuery}&rdquo;.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* INSTAGRAM LIGHTBOX MODAL WHEN CLICKING AN EXPLORE TILE */}
+      {selectedModalPost && (
+        <div
+          onClick={() => setSelectedModalPost(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/15 bg-white dark:bg-[#16171A] shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedModalPost(null)}
+              className="absolute right-3 top-3 z-10 rounded-full bg-black/65 p-2 text-white hover:bg-black"
+            >
+              <X size={16} />
+            </button>
+            {renderPostCard(selectedModalPost)}
+          </div>
         </div>
       )}
     </section>
