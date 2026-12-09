@@ -124,7 +124,7 @@ export default function Navbar({
                 : 'hover:opacity-60'
             }`}
           >
-            Find Players
+            Motion Feed
           </button>
 
           {/* WORK WITH MOTION DROPDOWN */}
