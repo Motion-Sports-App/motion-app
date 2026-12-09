@@ -31,7 +31,7 @@ import PartnerOnboardingView from '@/components/PartnerOnboardingView';
 import MotionAdminCenter from '@/components/MotionAdminCenter';
 import ProfileView from '@/components/ProfileView';
 import CoachDirectoryView from '@/components/CoachDirectoryView';
-import FindPlayersView, { type LobbyDraftPrefill } from '@/components/FindPlayersView';
+import MotionFeed, { type LobbyDraftPrefill } from '@/components/MotionFeed';
 import { partnerService } from '@/lib/services/partnerService';
 
 const money = (n?: number | null) => {
@@ -359,7 +359,7 @@ export default function Home() {
 
       {/* RENDER ACTIVE VIEW BASED ON SYNCED VIEW STATE */}
       {activeView === 'find-players' ? (
-        <FindPlayersView
+        <MotionFeed
           user={user}
           profile={profile}
           venues={venues}
