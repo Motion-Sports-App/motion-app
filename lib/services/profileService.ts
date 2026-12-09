@@ -104,6 +104,25 @@ export const profileService = {
       return { profile: null, error: error.message };
     }
 
+    // Keep Supabase Auth user_metadata in sync so session snapshots never hold stale avatars
+    if (
+      updates.avatar_url !== undefined ||
+      updates.display_name !== undefined ||
+      updates.full_name !== undefined
+    ) {
+      const metaPatch: Record<string, any> = {};
+      if (updates.avatar_url !== undefined) {
+        metaPatch.avatar_url = updates.avatar_url;
+      }
+      if (updates.display_name !== undefined) {
+        metaPatch.display_name = updates.display_name;
+      }
+      if (updates.full_name !== undefined) {
+        metaPatch.full_name = updates.full_name;
+      }
+      await supabase.auth.updateUser({ data: metaPatch }).catch(() => {});
+    }
+
     return { profile: data as UserProfile, error: null };
   },
 
@@ -126,6 +145,6 @@ export const profileService = {
     }
 
     const { data } = supabase.storage.from('avatars').getPublicUrl(filePath);
-    return data.publicUrl;
+    return `${data.publicUrl}?t=${Date.now()}`;
   },
 };

@@ -56,10 +56,44 @@ type ActiveView =
   | 'partner-onboarding'
   | 'motion-admin';
 
+const VALID_VIEWS: ActiveView[] = [
+  'home',
+  'coaches',
+  'find-players',
+  'profile',
+  'bookings',
+  'venue-admin',
+  'partner-onboarding',
+  'motion-admin',
+];
+
+function getInitialView(): ActiveView {
+  if (typeof window === 'undefined') return 'home';
+  const urlView = new URLSearchParams(window.location.search).get('view');
+  if (urlView && VALID_VIEWS.includes(urlView as ActiveView)) {
+    return urlView as ActiveView;
+  }
+  const storedView = window.localStorage.getItem('motion_active_view');
+  if (storedView && VALID_VIEWS.includes(storedView as ActiveView)) {
+    return storedView as ActiveView;
+  }
+  return 'home';
+}
+
+function getInitialPartnerMode(): 'venue_form' | 'coach_form' | 'apply_venue' {
+  if (typeof window === 'undefined') return 'venue_form';
+  const mode = new URLSearchParams(window.location.search).get('partner');
+  if (mode === 'coach_form' || mode === 'venue_form' || mode === 'apply_venue') {
+    return mode;
+  }
+  return 'venue_form';
+}
+
 export default function Home() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeSport, setActiveSport] = useState<Sport>('All sports');
@@ -72,14 +106,22 @@ export default function Home() {
   const [confirmed, setConfirmed] = useState<Booking | null>(null);
   const [lobbyPrefill, setLobbyPrefill] = useState<LobbyDraftPrefill | null>(null);
 
-  // Unified View State synced with browser history
-  const [activeView, setActiveView] = useState<ActiveView>('home');
-  const [partnerMode, setPartnerMode] = useState<'venue_form' | 'coach_form' | 'apply_venue'>('venue_form');
+  // Unified View State synced with browser history + URL/localStorage so refresh never flashes home
+  const [activeView, setActiveView] = useState<ActiveView>(getInitialView);
+  const [partnerMode, setPartnerMode] = useState<
+    'venue_form' | 'coach_form' | 'apply_venue'
+  >(getInitialPartnerMode);
   const [hasActiveCoach, setHasActiveCoach] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
   const venuesRef = useRef<Venue[]>([]);
   venuesRef.current = venues;
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('motion_active_view', activeView);
+    }
+  }, [activeView]);
 
   const restoreVenueById = useCallback((venueId: string | null) => {
     if (!venueId) {
@@ -91,18 +133,8 @@ export default function Home() {
   }, []);
 
   const handleSetActiveView = useCallback((view: string) => {
-    const validViews: ActiveView[] = [
-      'home',
-      'coaches',
-      'find-players',
-      'profile',
-      'bookings',
-      'venue-admin',
-      'partner-onboarding',
-      'motion-admin',
-    ];
     setActiveView(
-      validViews.includes(view as ActiveView) ? (view as ActiveView) : 'home'
+      VALID_VIEWS.includes(view as ActiveView) ? (view as ActiveView) : 'home'
     );
   }, []);
 
@@ -128,23 +160,6 @@ export default function Home() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Restore initial view / venue from URL on initial load or refresh
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const initialView = params.get('view');
-    const initialPartnerMode = params.get('partner');
-    if (
-      initialPartnerMode === 'coach_form' ||
-      initialPartnerMode === 'venue_form' ||
-      initialPartnerMode === 'apply_venue'
-    ) {
-      setPartnerMode(initialPartnerMode);
-    }
-    if (initialView) {
-      handleSetActiveView(initialView);
-    }
-  }, [handleSetActiveView]);
-
   const resetViews = (pushHistory = true) => {
     if (pushHistory) {
       navigateTo('home', null);
@@ -167,21 +182,43 @@ export default function Home() {
     }
   };
 
+  // Resolve session + profile atomically so neither Navbar nor MotionFeed flashes stale UI
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data.user));
-    const { data: authListener } = supabase.auth.onAuthStateChange((_, session) => {
-      setUser(session?.user ?? null);
-    });
-    return () => authListener.subscription.unsubscribe();
-  }, []);
+    let isMounted = true;
 
-  useEffect(() => {
-    if (user?.id) {
-      profileService.getOrCreate(user).then(setProfile);
-    } else {
-      setProfile(null);
-    }
-  }, [user]);
+    const hydrateAuthAndProfile = async (sessionUser: any) => {
+      if (!sessionUser) {
+        if (isMounted) {
+          setUser(null);
+          setProfile(null);
+          setAuthLoading(false);
+        }
+        return;
+      }
+
+      const prof = await profileService.getOrCreate(sessionUser);
+      if (isMounted) {
+        setUser(sessionUser);
+        setProfile(prof);
+        setAuthLoading(false);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      hydrateAuthAndProfile(session?.user ?? null);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        hydrateAuthAndProfile(session?.user ?? null);
+      }
+    );
+
+    return () => {
+      isMounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     if (user?.email) {
@@ -189,7 +226,7 @@ export default function Home() {
     } else {
       setBookings([]);
     }
-  }, [user]);
+  }, [user?.email]);
 
   useEffect(() => {
     if (user?.id) {
@@ -199,7 +236,7 @@ export default function Home() {
     } else {
       setHasActiveCoach(false);
     }
-  }, [user]);
+  }, [user?.id]);
 
   const loadVenues = async () => {
     const data = await venueService.getAll();
@@ -227,7 +264,9 @@ export default function Home() {
   }, []);
 
   const handleCancelBooking = async (id: string) => {
-    setBookings((old) => old.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b)));
+    setBookings((old) =>
+      old.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b))
+    );
     await bookingService.cancel(id);
   };
 
@@ -251,10 +290,15 @@ export default function Home() {
 
       const facilitiesList = Array.isArray(v.facilities) ? v.facilities.join(' ') : '';
       const queryMatch =
-        !q || `${v.name || ''} ${v.sport || ''} ${v.area || ''} ${facilitiesList}`.toLowerCase().includes(q);
+        !q ||
+        `${v.name || ''} ${v.sport || ''} ${v.area || ''} ${facilitiesList}`
+          .toLowerCase()
+          .includes(q);
       const areaMatch =
-        area === 'Anywhere in Bangkok' || (v.area && v.area.toLowerCase().includes(area.toLowerCase()));
-      const priceMatch = maxPrice === 'Any price' || (v.price && v.price <= Number(maxPrice));
+        area === 'Anywhere in Bangkok' ||
+        (v.area && v.area.toLowerCase().includes(area.toLowerCase()));
+      const priceMatch =
+        maxPrice === 'Any price' || (v.price && v.price <= Number(maxPrice));
 
       return sportMatch && queryMatch && areaMatch && priceMatch;
     });
@@ -288,7 +332,9 @@ export default function Home() {
 
     let userHasActiveCoach = hasActiveCoach;
     if (user?.id) {
-      const { coachStatus } = await partnerService.getUserApplicationStatuses(user.id);
+      const { coachStatus } = await partnerService.getUserApplicationStatuses(
+        user.id
+      );
       userHasActiveCoach = coachStatus === 'approved';
       setHasActiveCoach(userHasActiveCoach);
     }
@@ -340,6 +386,7 @@ export default function Home() {
         <Navbar
           user={user}
           profile={profile}
+          authLoading={authLoading}
           activeView={activeView}
           partnerMode={partnerMode}
           hasActiveCoach={hasActiveCoach}
@@ -362,6 +409,7 @@ export default function Home() {
         <MotionFeed
           user={user}
           profile={profile}
+          authLoading={authLoading}
           venues={venues}
           prefillLobby={lobbyPrefill}
           onClearPrefill={() => setLobbyPrefill(null)}
@@ -376,15 +424,38 @@ export default function Home() {
           onBack={() => resetViews(true)}
           onApplyCoachOpen={handleForCoachesOpen}
         />
-      ) : activeView === 'profile' && user ? (
-        <ProfileView
-          user={user}
-          profile={profile}
-          hasActiveCoach={hasActiveCoach}
-          onProfileUpdated={(updatedProfile) => setProfile(updatedProfile)}
-          onApplyCoachOpen={handleForCoachesOpen}
-          onOpenCoachPortal={() => navigateTo('venue-admin', null)}
-        />
+      ) : activeView === 'profile' ? (
+        authLoading ? (
+          <div className="mx-auto min-h-[70vh] max-w-4xl px-5 py-16 text-center text-sm font-bold text-black/50 dark:text-[#F7F8F4]/60">
+            Loading profile...
+          </div>
+        ) : user ? (
+          <ProfileView
+            user={user}
+            profile={profile}
+            hasActiveCoach={hasActiveCoach}
+            onProfileUpdated={(updatedProfile) => {
+              setProfile(updatedProfile);
+              setUser((prev: any) =>
+                prev
+                  ? {
+                      ...prev,
+                      user_metadata: {
+                        ...(prev.user_metadata || {}),
+                        avatar_url: updatedProfile.avatar_url || '',
+                        full_name:
+                          updatedProfile.full_name ||
+                          updatedProfile.display_name ||
+                          prev.user_metadata?.full_name,
+                      },
+                    }
+                  : prev
+              );
+            }}
+            onApplyCoachOpen={handleForCoachesOpen}
+            onOpenCoachPortal={() => navigateTo('venue-admin', null)}
+          />
+        ) : null
       ) : activeView === 'motion-admin' ? (
         <MotionAdminCenter
           user={user}
