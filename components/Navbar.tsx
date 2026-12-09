@@ -13,11 +13,13 @@ import {
 } from 'lucide-react';
 import AccountDropdown from '@/components/AccountDropdown';
 import { useTheme } from '@/components/ThemeProvider';
+import { supabase } from '@/lib/supabase';
 import type { UserProfile } from '@/lib/services/profileService';
 
 export default function Navbar({
   user,
   profile,
+  authLoading,
   activeView,
   partnerMode,
   hasActiveCoach,
@@ -35,6 +37,7 @@ export default function Navbar({
 }: {
   user: any;
   profile?: UserProfile | null;
+  authLoading?: boolean;
   activeView?: string;
   partnerMode?: 'venue_form' | 'coach_form' | 'apply_venue';
   hasActiveCoach?: boolean;
@@ -54,8 +57,63 @@ export default function Navbar({
   const [workMenuOpen, setWorkMenuOpen] = useState(false);
   const workDropdownRef = useRef<HTMLDivElement | null>(null);
 
+  // Prevent logged-out flash on refresh & keep profile avatar synced with live DB row
+  const [resolvedUser, setResolvedUser] = useState<any>(user ?? null);
+  const [liveProfile, setLiveProfile] = useState<UserProfile | null>(
+    profile ?? null
+  );
+  const [checkingAuth, setCheckingAuth] = useState<boolean>(
+    !user?.id && authLoading !== false
+  );
+
   const { theme, toggleTheme, mounted } = useTheme();
   const isDark = mounted && theme === 'dark';
+
+  useEffect(() => {
+    if (user !== undefined) {
+      setResolvedUser(user);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (profile !== undefined) {
+      setLiveProfile(profile);
+    }
+  }, [profile]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchLatestProfile = async (uid: string) => {
+      const { data } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', uid)
+        .single();
+      if (isMounted && data) {
+        setLiveProfile((prev) => ({ ...(prev || {}), ...data } as UserProfile));
+      }
+    };
+
+    if (user?.id) {
+      setCheckingAuth(false);
+      fetchLatestProfile(user.id);
+    } else {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!isMounted) return;
+        const sessionUser = session?.user ?? null;
+        setResolvedUser(sessionUser);
+        setCheckingAuth(false);
+        if (sessionUser?.id) {
+          fetchLatestProfile(sessionUser.id);
+        }
+      });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -69,6 +127,13 @@ export default function Navbar({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const activeUser = resolvedUser;
+  const activeProfile =
+    profile && liveProfile
+      ? ({ ...liveProfile, ...profile, avatar_url: profile.avatar_url || liveProfile.avatar_url } as UserProfile)
+      : profile || liveProfile;
+  const isHydratingAuth = Boolean(authLoading || checkingAuth);
 
   const isWorkWithMotionActive =
     activeView === 'partner-onboarding' &&
@@ -221,10 +286,15 @@ export default function Navbar({
             )}
           </button>
 
-          {user ? (
+          {isHydratingAuth ? (
+            <div
+              aria-hidden="true"
+              className="h-9 w-9 sm:h-10 sm:w-10 animate-pulse rounded-full border border-black/10 dark:border-white/10 bg-black/10 dark:bg-white/10"
+            />
+          ) : activeUser ? (
             <AccountDropdown
-              user={user}
-              profile={profile}
+              user={activeUser}
+              profile={activeProfile}
               hasActiveCoach={hasActiveCoach}
               onProfileOpen={onProfileOpen}
               onBookingsOpen={onBookingsOpen}
@@ -300,7 +370,7 @@ export default function Navbar({
                 setMobileMenu(false);
               }}
             >
-              Find Players
+              Motion Feed
             </button>
 
             <div className="border-t border-black/10 dark:border-white/10 pt-2.5 space-y-1.5">
@@ -329,7 +399,7 @@ export default function Navbar({
               </button>
             </div>
 
-            {!user && (
+            {!isHydratingAuth && !activeUser && (
               <div className="border-t border-black/10 dark:border-white/10 pt-3">
                 <button
                   onClick={() => {

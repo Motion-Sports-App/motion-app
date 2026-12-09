@@ -236,6 +236,7 @@ const formatRelativeTime = (isoDate?: string) => {
 export default function MotionFeed({
   user,
   profile,
+  authLoading = false,
   venues = [],
   prefillLobby,
   onClearPrefill,
@@ -246,6 +247,7 @@ export default function MotionFeed({
 }: {
   user?: any;
   profile?: any;
+  authLoading?: boolean;
   venues?: any[];
   prefillLobby?: LobbyDraftPrefill | null;
   onClearPrefill?: () => void;
@@ -257,6 +259,13 @@ export default function MotionFeed({
   const [activeTab, setActiveTab] = useState<FeedTabKey>('all');
   const [selectedSportFilter, setSelectedSportFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Internal session + fresh profile sync so refresh never flashes logged-out or stale avatar
+  const [resolvedUser, setResolvedUser] = useState<any>(user ?? null);
+  const [freshProfile, setFreshProfile] = useState<any>(profile ?? null);
+  const [checkingSession, setCheckingSession] = useState<boolean>(
+    !user?.id && authLoading !== false
+  );
 
   // Data states: real user posts vs. stand-in posts (stand-ins auto-retire as realPosts grow)
   const [realPosts, setRealPosts] = useState<FeedPostItem[]>([]);
@@ -298,7 +307,53 @@ export default function MotionFeed({
   const sheetStartY = useRef<number | null>(null);
   const [sheetDragY, setSheetDragY] = useState(0);
 
-  const isAuthenticated = Boolean(user?.id);
+  // Sync props when parent updates
+  useEffect(() => {
+    if (user !== undefined) setResolvedUser(user);
+  }, [user]);
+
+  useEffect(() => {
+    if (profile !== undefined && profile !== null) setFreshProfile(profile);
+  }, [profile]);
+
+  // Verify Supabase session & always pull the latest profiles row so avatar_url is never stale
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadCurrentProfile = async (uid: string) => {
+      const { data } = await supabase
+        .from('profiles')
+        .select('id, display_name, full_name, avatar_url, bio, favorite_sport')
+        .eq('id', uid)
+        .single();
+      if (isMounted && data) {
+        setFreshProfile(data);
+      }
+    };
+
+    if (user?.id) {
+      setCheckingSession(false);
+      loadCurrentProfile(user.id);
+    } else {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!isMounted) return;
+        const sessionUser = session?.user ?? null;
+        setResolvedUser(sessionUser);
+        setCheckingSession(false);
+        if (sessionUser?.id) {
+          loadCurrentProfile(sessionUser.id);
+        }
+      });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id]);
+
+  const activeUser = resolvedUser;
+  const activeProfile = freshProfile || profile;
+  const isAuthenticated = Boolean(activeUser?.id);
   const isSearching = searchQuery.trim().length > 0;
 
   // Progressively displace stand-in posts as real users publish, removing all stand-ins once >= 6 real posts exist
@@ -312,15 +367,16 @@ export default function MotionFeed({
   }, [realPosts, starterPosts]);
 
   const currentAuthorName =
-    profile?.display_name ||
-    profile?.full_name ||
-    user?.user_metadata?.display_name ||
-    user?.user_metadata?.full_name ||
-    user?.email?.split('@')[0] ||
+    activeProfile?.display_name ||
+    activeProfile?.full_name ||
+    activeUser?.user_metadata?.display_name ||
+    activeUser?.user_metadata?.full_name ||
+    activeUser?.email?.split('@')[0] ||
     'Motion Player';
 
+  // Always prioritize the live `profiles.avatar_url` row over stale `user_metadata.avatar_url`
   const currentAuthorAvatar =
-    profile?.avatar_url || user?.user_metadata?.avatar_url || null;
+    activeProfile?.avatar_url || activeUser?.user_metadata?.avatar_url || null;
 
   const visibleTabs = useMemo(() => {
     if (isSearching) return FEED_TABS;
@@ -347,7 +403,7 @@ export default function MotionFeed({
   }, [createStep]);
 
   const fetchFeedData = useCallback(async () => {
-    if (!user?.id) {
+    if (!activeUser?.id) {
       setLoading(false);
       return;
     }
@@ -426,18 +482,25 @@ export default function MotionFeed({
       );
 
       if (!profilesRes.error && profilesRes.data) {
-        setUsersList(
-          profilesRes.data.map((prof: any) => ({
-            id: String(prof.id),
-            display_name:
-              prof.display_name || prof.full_name || 'Motion Player',
-            full_name: prof.full_name || prof.display_name || '',
-            avatar_url: prof.avatar_url || '',
-            bio: prof.bio || '',
-            favorite_sport: prof.favorite_sport || '',
-            is_certified_coach: coachIds.has(String(prof.id)),
-          }))
+        const mappedProfiles = profilesRes.data.map((prof: any) => ({
+          id: String(prof.id),
+          display_name:
+            prof.display_name || prof.full_name || 'Motion Player',
+          full_name: prof.full_name || prof.display_name || '',
+          avatar_url: prof.avatar_url || '',
+          bio: prof.bio || '',
+          favorite_sport: prof.favorite_sport || '',
+          is_certified_coach: coachIds.has(String(prof.id)),
+        }));
+        setUsersList(mappedProfiles);
+
+        // Keep current user's profile avatar synced with latest profiles query
+        const me = profilesRes.data.find(
+          (prof: any) => String(prof.id) === String(activeUser.id)
         );
+        if (me) {
+          setFreshProfile((prev: any) => ({ ...prev, ...me }));
+        }
       }
     } catch (err) {
       console.error('MotionFeed fetch error:', err);
@@ -445,14 +508,14 @@ export default function MotionFeed({
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [activeUser?.id]);
 
   useEffect(() => {
     fetchFeedData();
   }, [fetchFeedData]);
 
   useEffect(() => {
-    if (!prefillLobby || !user?.id) return;
+    if (!prefillLobby || !activeUser?.id) return;
     setActiveTab('lfg');
     setSearchQuery('');
     setCreateStep('lfg');
@@ -462,7 +525,7 @@ export default function MotionFeed({
     if (prefillLobby.timeSlot) setLfgTime(prefillLobby.timeSlot);
     if (prefillLobby.notes) setLfgNotes(prefillLobby.notes);
     onClearPrefill?.();
-  }, [prefillLobby, onClearPrefill, user?.id]);
+  }, [prefillLobby, onClearPrefill, activeUser?.id]);
 
   // Swipe handlers for switching tabs on touch devices
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -557,7 +620,7 @@ export default function MotionFeed({
   // Actions
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.id) {
+    if (!activeUser?.id) {
       onAuthModalOpen?.();
       return;
     }
@@ -566,7 +629,7 @@ export default function MotionFeed({
     setIsPublishingPost(true);
 
     const newPostPayload = {
-      user_id: user.id,
+      user_id: activeUser.id,
       author_name: currentAuthorName,
       author_avatar: currentAuthorAvatar,
       sport: postSport,
@@ -607,7 +670,7 @@ export default function MotionFeed({
 
   const handleCreateLfg = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.id) {
+    if (!activeUser?.id) {
       onAuthModalOpen?.();
       return;
     }
@@ -615,7 +678,7 @@ export default function MotionFeed({
     setIsPublishingLfg(true);
 
     const newLfgPayload = {
-      host_id: user.id,
+      host_id: activeUser.id,
       host_name: currentAuthorName,
       host_avatar: currentAuthorAvatar,
       sport: lfgSport,
@@ -625,7 +688,7 @@ export default function MotionFeed({
       time_slot: lfgTime,
       spots_total: Math.max(2, Number(lfgSpotsTotal)),
       spots_taken: 1,
-      joined_user_ids: [user.id],
+      joined_user_ids: [activeUser.id],
       notes: lfgNotes.trim(),
     };
 
@@ -662,12 +725,12 @@ export default function MotionFeed({
   };
 
   const handleToggleLike = async (post: FeedPostItem, forceLike = false) => {
-    if (!user?.id) {
+    if (!activeUser?.id) {
       onAuthModalOpen?.();
       return;
     }
 
-    const hasLiked = post.liked_by.includes(user.id);
+    const hasLiked = post.liked_by.includes(activeUser.id);
     if (forceLike && hasLiked) {
       setDoubleTapHeartId(post.id);
       setTimeout(() => setDoubleTapHeartId(null), 650);
@@ -675,8 +738,8 @@ export default function MotionFeed({
     }
 
     const nextLikedBy = hasLiked
-      ? post.liked_by.filter((id) => id !== user.id)
-      : [...post.liked_by, user.id];
+      ? post.liked_by.filter((id) => id !== activeUser.id)
+      : [...post.liked_by, activeUser.id];
     const delta = hasLiked ? -1 : 1;
     const nextCount = Math.max(0, post.likes_count + delta);
 
@@ -713,7 +776,7 @@ export default function MotionFeed({
   };
 
   const handleAddComment = async (post: FeedPostItem) => {
-    if (!user?.id) {
+    if (!activeUser?.id) {
       onAuthModalOpen?.();
       return;
     }
@@ -755,15 +818,15 @@ export default function MotionFeed({
   };
 
   const handleJoinLfg = async (invite: LfgGameInviteItem) => {
-    if (!user?.id) {
+    if (!activeUser?.id) {
       onAuthModalOpen?.();
       return;
     }
 
-    const alreadyJoined = invite.joined_user_ids.includes(user.id);
+    const alreadyJoined = invite.joined_user_ids.includes(activeUser.id);
     const nextJoined = alreadyJoined
-      ? invite.joined_user_ids.filter((id) => id !== user.id)
-      : [...invite.joined_user_ids, user.id];
+      ? invite.joined_user_ids.filter((id) => id !== activeUser.id)
+      : [...invite.joined_user_ids, activeUser.id];
     const nextTaken = Math.max(1, nextJoined.length);
 
     setLfgInvites((prev) =>
@@ -781,6 +844,18 @@ export default function MotionFeed({
         .eq('id', invite.id);
     }
   };
+
+  // PREVENT HYDRATION FLASH: Wait until auth session check completes before deciding between Gate and Feed
+  if (checkingSession || authLoading) {
+    return (
+      <section className="mx-auto flex min-h-[78vh] max-w-6xl items-center justify-center px-4 py-12">
+        <Loader2
+          size={26}
+          className="animate-spin text-[#81971d] dark:text-[#d8ff3e]"
+        />
+      </section>
+    );
+  }
 
   // LOGIN GATE: Require authentication before viewing or interacting with Motion Feed
   if (!isAuthenticated) {
@@ -829,7 +904,11 @@ export default function MotionFeed({
   const renderExploreTile = (post: FeedPostItem, idx: number) => {
     const gradient =
       SPORT_GRADIENTS[post.sport || 'Badminton'] || SPORT_GRADIENTS.Badminton;
-    const isLiked = Boolean(user?.id && post.liked_by.includes(user.id));
+    const isLiked = Boolean(activeUser?.id && post.liked_by.includes(activeUser.id));
+    const displayAvatar =
+      post.user_id && post.user_id === activeUser?.id && currentAuthorAvatar
+        ? currentAuthorAvatar
+        : post.author_avatar;
 
     return (
       <div
@@ -861,10 +940,8 @@ export default function MotionFeed({
           </div>
         )}
 
-        {/* Dark Gradient Legibility Overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/25 opacity-95 transition group-hover:opacity-100" />
 
-        {/* Double-Tap Burst Heart */}
         {doubleTapHeartId === post.id && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <Heart
@@ -874,7 +951,6 @@ export default function MotionFeed({
           </div>
         )}
 
-        {/* Top Badges */}
         <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
           {post.sport && (
             <span className="rounded-full bg-black/60 backdrop-blur-md border border-white/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#d8ff3e]">
@@ -897,7 +973,6 @@ export default function MotionFeed({
           </button>
         </div>
 
-        {/* Bottom Caption & Author */}
         <div className="absolute bottom-3 left-3 right-3 text-white">
           <p className="line-clamp-2 text-xs font-bold leading-snug text-white/95 sm:text-sm">
             {post.content}
@@ -905,9 +980,9 @@ export default function MotionFeed({
           <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-white/75">
             <div className="flex items-center gap-1.5 truncate">
               <div className="h-5 w-5 shrink-0 overflow-hidden rounded-full border border-white/30 bg-[#9E9E9E]">
-                {post.author_avatar ? (
+                {displayAvatar ? (
                   <img
-                    src={post.author_avatar}
+                    src={displayAvatar}
                     alt={post.author_name}
                     className="h-full w-full object-cover"
                   />
@@ -930,10 +1005,14 @@ export default function MotionFeed({
 
   // INSTAGRAM / FACEBOOK FULL FEED CARD
   const renderPostCard = (post: FeedPostItem) => {
-    const isLiked = Boolean(user?.id && post.liked_by.includes(user.id));
+    const isLiked = Boolean(activeUser?.id && post.liked_by.includes(activeUser.id));
     const showComments = Boolean(openCommentsPostIds[post.id]);
     const gradient =
       SPORT_GRADIENTS[post.sport || 'Badminton'] || SPORT_GRADIENTS.Badminton;
+    const displayAvatar =
+      post.user_id && post.user_id === activeUser?.id && currentAuthorAvatar
+        ? currentAuthorAvatar
+        : post.author_avatar;
 
     return (
       <article
@@ -944,9 +1023,9 @@ export default function MotionFeed({
           <div className="flex items-center gap-3 min-w-0">
             <div className="rounded-full bg-gradient-to-tr from-[#d8ff3e] to-[#7c9a12] p-[2px]">
               <div className="h-9 w-9 overflow-hidden rounded-full bg-[#9E9E9E] border border-white dark:border-[#16171A]">
-                {post.author_avatar ? (
+                {displayAvatar ? (
                   <img
-                    src={post.author_avatar}
+                    src={displayAvatar}
                     alt={post.author_name}
                     className="h-full w-full object-cover"
                   />
@@ -1107,8 +1186,14 @@ export default function MotionFeed({
       100,
       Math.round((inv.spots_taken / Math.max(1, inv.spots_total)) * 100)
     );
-    const hasJoined = Boolean(user?.id && inv.joined_user_ids.includes(user.id));
-    const isHost = Boolean(user?.id && inv.host_id === user.id);
+    const hasJoined = Boolean(
+      activeUser?.id && inv.joined_user_ids.includes(activeUser.id)
+    );
+    const isHost = Boolean(activeUser?.id && inv.host_id === activeUser.id);
+    const displayHostAvatar =
+      inv.host_id && inv.host_id === activeUser?.id && currentAuthorAvatar
+        ? currentAuthorAvatar
+        : inv.host_avatar;
     const matchedVenue = venues.find(
       (v) =>
         String(v.name || '').trim().toLowerCase() ===
@@ -1136,9 +1221,9 @@ export default function MotionFeed({
         <div className="p-5">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-[#d8ff3e] bg-[#9E9E9E]">
-              {inv.host_avatar ? (
+              {displayHostAvatar ? (
                 <img
-                  src={inv.host_avatar}
+                  src={displayHostAvatar}
                   alt={inv.host_name}
                   className="h-full w-full object-cover"
                 />
@@ -1644,7 +1729,7 @@ export default function MotionFeed({
         </div>
       )}
 
-      {/* MOBILE FLOATING CIRCULAR "+" BUTTON (EASY ONE-THUMB REACH) */}
+      {/* MOBILE FLOATING CIRCULAR "+" BUTTON */}
       <button
         type="button"
         onClick={() => setCreateStep('choose')}
@@ -1685,7 +1770,6 @@ export default function MotionFeed({
             {/* Mobile Bottom-Sheet Drag Handle Pill */}
             <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-black/15 dark:bg-white/20 sm:hidden" />
 
-            {/* Modal / Sheet Header */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 {createStep !== 'choose' && (
@@ -1717,7 +1801,6 @@ export default function MotionFeed({
               </button>
             </div>
 
-            {/* STEP 1: CHOOSE ACTION (HIGHLIGHT POST VS. HOST LFG SQUAD) */}
             {createStep === 'choose' && (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <button
@@ -1754,7 +1837,6 @@ export default function MotionFeed({
               </div>
             )}
 
-            {/* STEP 2A: CREATE HIGHLIGHT POST FORM */}
             {createStep === 'post' && (
               <form onSubmit={handleCreatePost} className="mt-4 space-y-3">
                 <div className="flex items-center gap-2.5">
@@ -1848,7 +1930,6 @@ export default function MotionFeed({
               </form>
             )}
 
-            {/* STEP 2B: HOST AN LFG SQUAD FORM */}
             {createStep === 'lfg' && (
               <form onSubmit={handleCreateLfg} className="mt-4 space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-2.5">

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { partnerService } from '@/lib/services/partnerService';
+import DefaultAvatar from '@/components/DefaultAvatar';
 import type { UserProfile } from '@/lib/services/profileService';
 
 const SUPER_ADMINS = [
@@ -42,6 +43,9 @@ export default function AccountDropdown({
   const [open, setOpen] = useState(false);
   const [hasActiveVenue, setHasActiveVenue] = useState(false);
   const [hasActiveCoach, setHasActiveCoach] = useState(Boolean(hasActiveCoachProp));
+  const [dbAvatarUrl, setDbAvatarUrl] = useState<string>('');
+  const [dbDisplayName, setDbDisplayName] = useState<string>('');
+  const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     setHasActiveCoach(Boolean(hasActiveCoachProp));
@@ -55,13 +59,27 @@ export default function AccountDropdown({
     if (!user?.id) return;
     let active = true;
 
-    const checkRoles = async () => {
-      const [{ venueStatus, coachStatus }, venues] = await Promise.all([
-        partnerService.getUserApplicationStatuses(user.id),
-        partnerService.getAllVenues(),
-      ]);
+    const syncProfileAndRoles = async () => {
+      const [{ venueStatus, coachStatus }, venues, profileRes] =
+        await Promise.all([
+          partnerService.getUserApplicationStatuses(user.id),
+          partnerService.getAllVenues(),
+          supabase
+            .from('profiles')
+            .select('avatar_url, display_name, full_name')
+            .eq('id', user.id)
+            .maybeSingle(),
+        ]);
 
       if (!active) return;
+
+      if (profileRes.data) {
+        setDbAvatarUrl(profileRes.data.avatar_url || '');
+        setDbDisplayName(
+          profileRes.data.display_name || profileRes.data.full_name || ''
+        );
+      }
+
       const ownsVenue =
         venueStatus === 'approved' ||
         venues.some((v: any) => v.user_id === user.id || v.owner_id === user.id);
@@ -72,19 +90,28 @@ export default function AccountDropdown({
       }
     };
 
-    checkRoles();
+    syncProfileAndRoles();
     return () => {
       active = false;
     };
   }, [user?.id]);
 
+  const resolvedAvatarUrl =
+    profile?.avatar_url ||
+    dbAvatarUrl ||
+    user?.user_metadata?.avatar_url ||
+    '';
+
+  useEffect(() => {
+    setImgError(false);
+  }, [resolvedAvatarUrl]);
+
   const displayName =
     profile?.display_name ||
+    dbDisplayName ||
     user?.user_metadata?.full_name ||
     user?.email?.split('@')[0] ||
     'Player';
-
-  const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
     <div className="relative">
@@ -95,17 +122,18 @@ export default function AccountDropdown({
         aria-label="Account menu"
         className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-0.5 transition hover:ring-2 hover:ring-[#81971d]/40 dark:hover:ring-[#d8ff3e]/40"
       >
-        {profile?.avatar_url ? (
-          <img
-            src={profile.avatar_url}
-            alt={displayName}
-            className="h-full w-full rounded-full object-cover"
-          />
-        ) : (
-          <span className="grid h-full w-full place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-xs font-black text-[#d8ff3e] dark:text-[#101310]">
-            {initials}
-          </span>
-        )}
+        <div className="h-full w-full overflow-hidden rounded-full bg-[#9E9E9E]">
+          {resolvedAvatarUrl && !imgError ? (
+            <img
+              src={resolvedAvatarUrl}
+              alt={displayName}
+              onError={() => setImgError(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <DefaultAvatar />
+          )}
+        </div>
       </button>
 
       {open && (
