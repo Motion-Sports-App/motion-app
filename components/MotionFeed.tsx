@@ -24,6 +24,7 @@ import {
   Radio,
   ArrowUpRight,
   Lock,
+  ChevronLeft,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import DefaultAvatar from '@/components/DefaultAvatar';
@@ -89,6 +90,7 @@ export interface FeedUserResult {
 }
 
 type FeedTabKey = 'all' | 'posts' | 'lfg' | 'users';
+type CreateModalStep = 'closed' | 'choose' | 'post' | 'lfg';
 
 const FEED_TABS: { key: FeedTabKey; label: string; icon: React.ReactNode }[] = [
   { key: 'all', label: 'Explore', icon: <Compass size={14} /> },
@@ -267,8 +269,8 @@ export default function MotionFeed({
   const [selectedModalPost, setSelectedModalPost] = useState<FeedPostItem | null>(null);
   const [doubleTapHeartId, setDoubleTapHeartId] = useState<string | null>(null);
 
-  // Composer states
-  const [composerMode, setComposerMode] = useState<'none' | 'post' | 'lfg'>('none');
+  // Create Modal / Mobile Bottom-Sheet state
+  const [createStep, setCreateStep] = useState<CreateModalStep>('closed');
   const [postContent, setPostContent] = useState('');
   const [postSport, setPostSport] = useState('Badminton');
   const [postVenueTag, setPostVenueTag] = useState('');
@@ -290,9 +292,11 @@ export default function MotionFeed({
   const [openCommentsPostIds, setOpenCommentsPostIds] = useState<Record<string, boolean>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
 
-  // Touch swipe tracking for horizontal tab switching
+  // Touch swipe tracking for horizontal tab switching & mobile sheet swipe-down dismiss
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
+  const sheetStartY = useRef<number | null>(null);
+  const [sheetDragY, setSheetDragY] = useState(0);
 
   const isAuthenticated = Boolean(user?.id);
   const isSearching = searchQuery.trim().length > 0;
@@ -328,6 +332,19 @@ export default function MotionFeed({
       setActiveTab('all');
     }
   }, [isSearching, activeTab]);
+
+  // Lock body scroll when the Create modal/sheet is open
+  useEffect(() => {
+    if (createStep === 'closed') {
+      setSheetDragY(0);
+      return;
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [createStep]);
 
   const fetchFeedData = useCallback(async () => {
     if (!user?.id) {
@@ -438,7 +455,7 @@ export default function MotionFeed({
     if (!prefillLobby || !user?.id) return;
     setActiveTab('lfg');
     setSearchQuery('');
-    setComposerMode('lfg');
+    setCreateStep('lfg');
     if (prefillLobby.sport) setLfgSport(prefillLobby.sport);
     if (prefillLobby.venueName) setLfgVenueName(prefillLobby.venueName);
     if (prefillLobby.date) setLfgDate(prefillLobby.date);
@@ -585,7 +602,7 @@ export default function MotionFeed({
     setPostContent('');
     setPostImageUrl('');
     setPostVenueTag('');
-    setComposerMode('none');
+    setCreateStep('closed');
   };
 
   const handleCreateLfg = async (e: React.FormEvent) => {
@@ -641,7 +658,7 @@ export default function MotionFeed({
     }
 
     setLfgNotes('');
-    setComposerMode('none');
+    setCreateStep('closed');
   };
 
   const handleToggleLike = async (post: FeedPostItem, forceLike = false) => {
@@ -923,7 +940,6 @@ export default function MotionFeed({
         key={`post-${post.id}`}
         className="overflow-hidden rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] shadow-sm transition"
       >
-        {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="rounded-full bg-gradient-to-tr from-[#d8ff3e] to-[#7c9a12] p-[2px]">
@@ -961,7 +977,6 @@ export default function MotionFeed({
           )}
         </div>
 
-        {/* Visual Body */}
         {post.image_url ? (
           <div
             onDoubleClick={() => handleToggleLike(post, true)}
@@ -1000,7 +1015,6 @@ export default function MotionFeed({
           </div>
         )}
 
-        {/* Caption & Action Bar */}
         <div className="px-5 py-3.5">
           <div className="flex items-center gap-5 text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
             <button
@@ -1235,7 +1249,7 @@ export default function MotionFeed({
       onTouchEnd={handleTouchEnd}
       className="mx-auto min-h-[85vh] max-w-6xl px-4 py-6 sm:px-6 lg:px-8"
     >
-      {/* STICKY TOP SEARCH + STORIES / TABS */}
+      {/* STICKY TOP SEARCH + CIRCULAR PLUS BUTTON + TABS */}
       <div className="sticky top-16 z-20 -mx-4 bg-[#f7f8f4]/95 dark:bg-[#0B0B0C]/95 px-4 pb-3 pt-1 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="mx-auto flex max-w-3xl items-center gap-2.5">
           <div className="relative flex flex-1 items-center">
@@ -1263,15 +1277,15 @@ export default function MotionFeed({
             )}
           </div>
 
+          {/* CIRCULAR "+" CREATE BUTTON */}
           <button
             type="button"
-            onClick={() =>
-              setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'))
-            }
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2.5 text-xs font-black text-[#d8ff3e] dark:text-[#101310] shadow-xs transition hover:opacity-90"
+            onClick={() => setCreateStep('choose')}
+            aria-label="Create post or host LFG squad"
+            title="Create"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-sm transition hover:scale-105 active:scale-95"
           >
-            <Plus size={15} />
-            <span className="hidden sm:inline">Post</span>
+            <Plus size={22} strokeWidth={2.75} />
           </button>
         </div>
 
@@ -1334,7 +1348,7 @@ export default function MotionFeed({
         <div className="mt-4 flex items-center gap-4 overflow-x-auto pb-2 no-scrollbar">
           <button
             type="button"
-            onClick={() => setComposerMode('post')}
+            onClick={() => setCreateStep('choose')}
             className="group flex shrink-0 flex-col items-center gap-1.5"
           >
             <div className="relative rounded-full bg-gradient-to-tr from-[#d8ff3e] to-[#7c9a12] p-[2.5px]">
@@ -1354,7 +1368,7 @@ export default function MotionFeed({
               </span>
             </div>
             <span className="max-w-[68px] truncate text-[11px] font-bold text-[#101310] dark:text-[#F7F8F4]">
-              Your Post
+              Create
             </span>
           </button>
 
@@ -1426,230 +1440,6 @@ export default function MotionFeed({
         </div>
       )}
 
-      {/* FACEBOOK-STYLE QUICK COMPOSER */}
-      {!isSearching && (
-        <div className="mx-auto mt-3 max-w-3xl rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
-              {currentAuthorAvatar ? (
-                <img
-                  src={currentAuthorAvatar}
-                  alt={currentAuthorName}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <DefaultAvatar />
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'))
-              }
-              className="flex-1 rounded-full bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-2.5 text-left text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/55 hover:bg-black/5 dark:hover:bg-white/5"
-            >
-              Drop a court highlight, match recap, or rally photo...
-            </button>
-          </div>
-
-          <div className="mt-3 flex items-center gap-2 border-t border-black/10 dark:border-white/10 pt-3">
-            <button
-              type="button"
-              onClick={() =>
-                setComposerMode((prev) => (prev === 'post' ? 'none' : 'post'))
-              }
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition ${
-                composerMode === 'post'
-                  ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
-                  : 'bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] hover:bg-[#eef7cf] dark:hover:bg-white/10'
-              }`}
-            >
-              <Sparkles size={14} /> Photo / Highlight Post
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setComposerMode((prev) => (prev === 'lfg' ? 'none' : 'lfg'))
-              }
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black transition ${
-                composerMode === 'lfg'
-                  ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
-                  : 'bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] hover:bg-[#eef7cf] dark:hover:bg-white/10'
-              }`}
-            >
-              <Users size={14} /> Host LFG Squad
-            </button>
-          </div>
-
-          {/* CREATE POST FORM */}
-          {composerMode === 'post' && (
-            <form
-              onSubmit={handleCreatePost}
-              className="mt-3 space-y-3 border-t border-black/10 dark:border-white/10 pt-3"
-            >
-              <textarea
-                rows={3}
-                required
-                value={postContent}
-                onChange={(e) => setPostContent(e.target.value)}
-                placeholder="Share what went down on court..."
-                className="w-full rounded-2xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none"
-              />
-
-              {postImageUrl && (
-                <div className="relative overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
-                  <img
-                    src={postImageUrl}
-                    alt="Upload preview"
-                    className="max-h-56 w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setPostImageUrl('')}
-                    className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={postSport}
-                  onChange={(e) => setPostSport(e.target.value)}
-                  className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                >
-                  {SPORTS_OPTIONS.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-
-                <input
-                  type="text"
-                  value={postVenueTag}
-                  onChange={(e) => setPostVenueTag(e.target.value)}
-                  placeholder="Tag venue (optional)"
-                  className="w-40 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
-                />
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleLocalImagePick}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5"
-                >
-                  <ImageIcon size={14} /> Add Photo
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={isPublishingPost || !postContent.trim()}
-                  className="ml-auto rounded-xl bg-[#d8ff3e] px-5 py-2 text-xs font-black text-[#101310] hover:bg-[#cbf528] disabled:opacity-40"
-                >
-                  {isPublishingPost ? 'Posting...' : 'Share Post'}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* CREATE LFG GAME INVITE FORM */}
-          {composerMode === 'lfg' && (
-            <form
-              onSubmit={handleCreateLfg}
-              className="mt-3 space-y-3 border-t border-black/10 dark:border-white/10 pt-3 text-xs"
-            >
-              <div className="grid grid-cols-2 gap-2.5">
-                <select
-                  value={lfgSport}
-                  onChange={(e) => setLfgSport(e.target.value)}
-                  className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                >
-                  {SPORTS_OPTIONS.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  value={lfgSkill}
-                  onChange={(e) => setLfgSkill(e.target.value)}
-                  className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                >
-                  <option value="All Levels">All Levels</option>
-                  <option value="Beginner">Beginner</option>
-                  <option value="Intermediate">Intermediate</option>
-                  <option value="Competitive">Competitive</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <input
-                  type="text"
-                  required
-                  value={lfgVenueName}
-                  onChange={(e) => setLfgVenueName(e.target.value)}
-                  placeholder="Venue / Court name"
-                  className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                />
-                <input
-                  type="date"
-                  value={lfgDate}
-                  onChange={(e) => setLfgDate(e.target.value)}
-                  className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                />
-                <input
-                  type="text"
-                  value={lfgTime}
-                  onChange={(e) => setLfgTime(e.target.value)}
-                  placeholder="Time (e.g. 19:00 - 21:00)"
-                  className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label className="flex items-center gap-1.5 font-bold text-[#101310] dark:text-[#F7F8F4]">
-                  <span>Total Spots:</span>
-                  <input
-                    type="number"
-                    min={2}
-                    max={20}
-                    value={lfgSpotsTotal}
-                    onChange={(e) => setLfgSpotsTotal(Number(e.target.value))}
-                    className="w-16 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-2.5 py-1.5 text-center font-black outline-none"
-                  />
-                </label>
-
-                <input
-                  type="text"
-                  value={lfgNotes}
-                  onChange={(e) => setLfgNotes(e.target.value)}
-                  placeholder="Notes (e.g. Need 2 more for doubles, shuttlecocks included)"
-                  className="flex-1 min-w-[200px] rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 font-medium text-[#101310] dark:text-[#F7F8F4] outline-none"
-                />
-
-                <button
-                  type="submit"
-                  disabled={isPublishingLfg}
-                  className="rounded-xl bg-[#d8ff3e] px-5 py-2 font-black text-[#101310] hover:bg-[#cbf528] disabled:opacity-40"
-                >
-                  {isPublishingLfg ? 'Publishing...' : 'Post Invite'}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
-
       {/* MAIN CONTENT AREA */}
       {loading ? (
         <div className="mt-12 flex flex-col items-center justify-center gap-2 text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
@@ -1657,7 +1447,7 @@ export default function MotionFeed({
           <span>Loading Motion Feed...</span>
         </div>
       ) : (
-        <div className="mt-6">
+        <div className="mt-5">
           {/* MATCHING USERS ROW WHEN SEARCHING ON EXPLORE */}
           {isSearching && activeTab === 'all' && filteredUsers.length > 0 && (
             <div className="mb-5 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
@@ -1797,7 +1587,7 @@ export default function MotionFeed({
                 filteredLfg.map((inv) => renderLfgCard(inv))
               ) : (
                 <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                  No open LFG squads yet. Click &ldquo;Host LFG Squad&rdquo; above to start one!
+                  No open LFG squads yet. Tap the + button to host one!
                 </div>
               )}
             </div>
@@ -1851,6 +1641,298 @@ export default function MotionFeed({
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* MOBILE FLOATING CIRCULAR "+" BUTTON (EASY ONE-THUMB REACH) */}
+      <button
+        type="button"
+        onClick={() => setCreateStep('choose')}
+        aria-label="Create post or host LFG squad"
+        className="fixed bottom-6 right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-xl ring-4 ring-white/80 dark:ring-[#0B0B0C]/80 transition active:scale-95 sm:hidden"
+      >
+        <Plus size={26} strokeWidth={2.75} />
+      </button>
+
+      {/* RESPONSIVE CREATE POPUP: BOTTOM SHEET ON MOBILE, CENTERED MODAL ON DESKTOP */}
+      {createStep !== 'closed' && (
+        <div
+          onClick={() => setCreateStep('closed')}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-xs transition-opacity sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={(e) => {
+              sheetStartY.current = e.touches[0].clientY;
+            }}
+            onTouchMove={(e) => {
+              if (sheetStartY.current === null) return;
+              const delta = e.touches[0].clientY - sheetStartY.current;
+              if (delta > 0) setSheetDragY(delta);
+            }}
+            onTouchEnd={() => {
+              if (sheetDragY > 110) {
+                setCreateStep('closed');
+              }
+              sheetStartY.current = null;
+              setSheetDragY(0);
+            }}
+            style={{
+              transform: sheetDragY > 0 ? `translateY(${sheetDragY}px)` : undefined,
+            }}
+            className="w-full max-w-lg rounded-t-3xl border-t border-black/10 dark:border-white/15 bg-white dark:bg-[#16171A] p-5 pb-8 shadow-2xl transition-transform duration-200 sm:rounded-3xl sm:border sm:p-6"
+          >
+            {/* Mobile Bottom-Sheet Drag Handle Pill */}
+            <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-black/15 dark:bg-white/20 sm:hidden" />
+
+            {/* Modal / Sheet Header */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                {createStep !== 'choose' && (
+                  <button
+                    type="button"
+                    onClick={() => setCreateStep('choose')}
+                    aria-label="Back to options"
+                    className="rounded-full p-1.5 text-black/60 hover:bg-black/5 dark:text-[#F7F8F4]/70 dark:hover:bg-white/10"
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                )}
+                <h2 className="text-lg font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
+                  {createStep === 'choose'
+                    ? 'Create on Motion'
+                    : createStep === 'post'
+                    ? 'New Highlight Post'
+                    : 'Host an LFG Squad'}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCreateStep('closed')}
+                aria-label="Close"
+                className="rounded-full bg-black/5 dark:bg-white/10 p-2 text-black/60 hover:text-black dark:text-[#F7F8F4]/70 dark:hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* STEP 1: CHOOSE ACTION (HIGHLIGHT POST VS. HOST LFG SQUAD) */}
+            {createStep === 'choose' && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setCreateStep('post')}
+                  className="group flex flex-col items-start rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4 text-left transition hover:border-[#81971d] dark:hover:border-[#d8ff3e]"
+                >
+                  <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] transition group-hover:scale-105">
+                    <Sparkles size={20} />
+                  </div>
+                  <p className="mt-3.5 text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
+                    Create Highlight Post
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-black/55 dark:text-[#F7F8F4]/60">
+                    Share a rally photo, match score recap, or court update to Explore.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCreateStep('lfg')}
+                  className="group flex flex-col items-start rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4 text-left transition hover:border-[#81971d] dark:hover:border-[#d8ff3e]"
+                >
+                  <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#d8ff3e] text-[#101310] transition group-hover:scale-105">
+                    <Users size={20} />
+                  </div>
+                  <p className="mt-3.5 text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
+                    Host an LFG Squad
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-black/55 dark:text-[#F7F8F4]/60">
+                    Recruit players for an upcoming session, set skill level, and fill spots.
+                  </p>
+                </button>
+              </div>
+            )}
+
+            {/* STEP 2A: CREATE HIGHLIGHT POST FORM */}
+            {createStep === 'post' && (
+              <form onSubmit={handleCreatePost} className="mt-4 space-y-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
+                    {currentAuthorAvatar ? (
+                      <img
+                        src={currentAuthorAvatar}
+                        alt={currentAuthorName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <DefaultAvatar />
+                    )}
+                  </div>
+                  <span className="text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                    {currentAuthorName}
+                  </span>
+                </div>
+
+                <textarea
+                  rows={3}
+                  required
+                  autoFocus
+                  value={postContent}
+                  onChange={(e) => setPostContent(e.target.value)}
+                  placeholder="Share what went down on court..."
+                  className="w-full rounded-2xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3.5 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
+                />
+
+                {postImageUrl && (
+                  <div className="relative overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
+                    <img
+                      src={postImageUrl}
+                      alt="Upload preview"
+                      className="max-h-52 w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPostImageUrl('')}
+                      className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={postSport}
+                    onChange={(e) => setPostSport(e.target.value)}
+                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                  >
+                    {SPORTS_OPTIONS.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="text"
+                    value={postVenueTag}
+                    onChange={(e) => setPostVenueTag(e.target.value)}
+                    placeholder="Tag venue (optional)"
+                    className="min-w-[140px] flex-1 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
+                  />
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLocalImagePick}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5"
+                  >
+                    <ImageIcon size={14} /> Photo
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isPublishingPost || !postContent.trim()}
+                  className="w-full rounded-full bg-[#d8ff3e] py-3 text-xs font-black text-[#101310] transition hover:bg-[#cbf528] disabled:opacity-40"
+                >
+                  {isPublishingPost ? 'Publishing...' : 'Share Highlight Post'}
+                </button>
+              </form>
+            )}
+
+            {/* STEP 2B: HOST AN LFG SQUAD FORM */}
+            {createStep === 'lfg' && (
+              <form onSubmit={handleCreateLfg} className="mt-4 space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <select
+                    value={lfgSport}
+                    onChange={(e) => setLfgSport(e.target.value)}
+                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                  >
+                    {SPORTS_OPTIONS.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={lfgSkill}
+                    onChange={(e) => setLfgSkill(e.target.value)}
+                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                  >
+                    <option value="All Levels">All Levels</option>
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Competitive">Competitive</option>
+                  </select>
+                </div>
+
+                <input
+                  type="text"
+                  required
+                  value={lfgVenueName}
+                  onChange={(e) => setLfgVenueName(e.target.value)}
+                  placeholder="Venue / Court name"
+                  className="w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                />
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    type="date"
+                    value={lfgDate}
+                    onChange={(e) => setLfgDate(e.target.value)}
+                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={lfgTime}
+                    onChange={(e) => setLfgTime(e.target.value)}
+                    placeholder="Time (e.g. 19:00 - 21:00)"
+                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <label className="flex shrink-0 items-center gap-1.5 font-bold text-[#101310] dark:text-[#F7F8F4]">
+                    <span>Spots:</span>
+                    <input
+                      type="number"
+                      min={2}
+                      max={20}
+                      value={lfgSpotsTotal}
+                      onChange={(e) => setLfgSpotsTotal(Number(e.target.value))}
+                      className="w-16 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-2.5 py-2 text-center font-black outline-none"
+                    />
+                  </label>
+
+                  <input
+                    type="text"
+                    value={lfgNotes}
+                    onChange={(e) => setLfgNotes(e.target.value)}
+                    placeholder="Notes (e.g. Need 2 more for doubles)"
+                    className="min-w-0 flex-1 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 font-medium text-[#101310] dark:text-[#F7F8F4] outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isPublishingLfg}
+                  className="w-full rounded-full bg-[#d8ff3e] py-3 font-black text-[#101310] transition hover:bg-[#cbf528] disabled:opacity-40"
+                >
+                  {isPublishingLfg ? 'Publishing...' : 'Publish LFG Squad'}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       )}
 
