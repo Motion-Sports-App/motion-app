@@ -50,3 +50,131 @@ html.dark select option {
   background: #d8ff3e;
   color: #101310;
 }
+
+@layer base {
+  /* 1. Default tactile lift & press physics for filled / outlined buttons */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    transition:
+      transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 170ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease;
+    will-change: transform;
+  }
+
+  button:not(:disabled):hover,
+  [role='button']:not([aria-disabled='true']):hover {
+    transform: translateY(-1.5px);
+  }
+
+  button:not(:disabled):active,
+  [role='button']:not([aria-disabled='true']):active {
+    transform: translateY(1px) scale(0.975);
+  }
+
+  /* 2. Word-only buttons (no background & no border, or underlined text actions):
+        make the words themselves bounce up on hover and press down on click */
+  button:not(:disabled).underline,
+  button:not(:disabled).btn-text-bounce,
+  a.btn-text-bounce,
+  button:not(:disabled):not([class*='bg-']):not([class*='border-']),
+  button:not(:disabled)[class*='bg-transparent']:not([class*='border-']),
+  button:not(:disabled)[class*='border-transparent']:not([class*='bg-']) {
+    transform-origin: center;
+    transition:
+      transform 230ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      color 150ms ease,
+      opacity 150ms ease;
+  }
+
+  button:not(:disabled).underline:hover,
+  button:not(:disabled).btn-text-bounce:hover,
+  a.btn-text-bounce:hover,
+  button:not(:disabled):not([class*='bg-']):not([class*='border-']):hover,
+  button:not(:disabled)[class*='bg-transparent']:not([class*='border-']):hover,
+  button:not(:disabled)[class*='border-transparent']:not([class*='bg-']):hover {
+    transform: translateY(-2.5px);
+  }
+
+  button:not(:disabled).underline:active,
+  button:not(:disabled).btn-text-bounce:active,
+  a.btn-text-bounce:active,
+  button:not(:disabled):not([class*='bg-']):not([class*='border-']):active,
+  button:not(:disabled)[class*='bg-transparent']:not([class*='border-']):active,
+  button:not(:disabled)[class*='border-transparent']:not([class*='bg-']):active {
+    transform: translateY(1.5px) scale(0.96);
+  }
+
+  /* Keep dense matrix grid cells locked inside their grid borders */
+  td > button,
+  td > button:hover,
+  td > button:active {
+    transform: none !important;
+  }
+}
+
+/* 3. Reusable Modal Pop-Up Animations */
+@keyframes motionBackdropFadeIn {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(4px);
+  }
+}
+
+@keyframes motionBackdropFadeOut {
+  from {
+    opacity: 1;
+    backdrop-filter: blur(4px);
+  }
+  to {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+}
+
+@keyframes motionModalSpringIn {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes motionModalSpringOut {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+@layer utilities {
+  .animate-modal-backdrop {
+    animation: motionBackdropFadeIn 200ms ease-out forwards;
+  }
+
+  .animate-modal-backdrop-out {
+    animation: motionBackdropFadeOut 180ms ease-in forwards;
+  }
+
+  .animate-modal-panel {
+    animation: motionModalSpringIn 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .animate-modal-panel-out {
+    animation: motionModalSpringOut 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}

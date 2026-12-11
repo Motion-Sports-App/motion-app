@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { X } from 'lucide-react';
 
@@ -17,6 +17,27 @@ export default function AuthModal({
   const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setIsVisible(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const triggerClose = useCallback(() => {
+    setIsVisible(false);
+    setTimeout(() => {
+      onClose();
+    }, 190);
+  }, [onClose]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') triggerClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [triggerClose]);
 
   // Google OAuth Handler
   async function handleGoogleSignIn() {
@@ -24,7 +45,10 @@ export default function AuthModal({
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: typeof window !== 'undefined' ? `${window.location.origin}` : 'https://motion-starter.vercel.app',
+        redirectTo:
+          typeof window !== 'undefined'
+            ? `${window.location.origin}`
+            : 'https://motion-starter.vercel.app',
       },
     });
     if (error) setErrorMsg(error.message);
@@ -52,14 +76,33 @@ export default function AuthModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4" role="dialog" aria-modal="true">
-      <div className="relative w-full max-w-md rounded-3xl border border-transparent dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:p-8">
+    <div
+      onClick={triggerClose}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-200 ease-out ${
+        isVisible
+          ? 'bg-black/55 backdrop-blur-xs opacity-100'
+          : 'bg-black/0 backdrop-blur-none opacity-0'
+      }`}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`relative w-full max-w-md rounded-3xl border border-transparent dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:p-8 shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isVisible
+            ? 'translate-y-0 scale-100 opacity-100'
+            : 'translate-y-4 scale-95 opacity-0'
+        }`}
+      >
         <button
-          onClick={onClose}
-          className="absolute right-4 top-4 text-black/50 dark:text-[#F7F8F4]/50 hover:text-black dark:hover:text-[#F7F8F4]"
+          type="button"
+          onClick={triggerClose}
+          aria-label="Close modal"
+          className="btn-text-bounce absolute right-4 top-4 text-black/50 dark:text-[#F7F8F4]/50 hover:text-black dark:hover:text-[#F7F8F4]"
         >
           <X size={20} />
         </button>
+
         <h2 className="text-2xl font-black text-[#101310] dark:text-[#F7F8F4]">
           {isSignUp ? 'Create an account' : 'Welcome back'}
         </h2>
@@ -140,7 +183,9 @@ export default function AuthModal({
             />
           </label>
 
-          {errorMsg && <p className="text-xs font-bold text-red-600 dark:text-red-400">{errorMsg}</p>}
+          {errorMsg && (
+            <p className="text-xs font-bold text-red-600 dark:text-red-400">{errorMsg}</p>
+          )}
 
           <button
             type="submit"
@@ -151,12 +196,17 @@ export default function AuthModal({
           </button>
         </form>
 
-        <button
-          onClick={() => setIsSignUp(!isSignUp)}
-          className="mt-4 w-full text-center text-xs font-semibold text-black/60 dark:text-[#F7F8F4]/60 underline"
-        >
-          {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
-        </button>
+        <div className="mt-4 text-center">
+          <button
+            type="button"
+            onClick={() => setIsSignUp(!isSignUp)}
+            className="btn-text-bounce text-xs font-semibold text-black/60 dark:text-[#F7F8F4]/60 underline hover:text-black dark:hover:text-[#F7F8F4]"
+          >
+            {isSignUp
+              ? 'Already have an account? Sign In'
+              : "Don't have an account? Sign Up"}
+          </button>
+        </div>
       </div>
     </div>
   );

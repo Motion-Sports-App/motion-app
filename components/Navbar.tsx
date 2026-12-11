@@ -131,7 +131,11 @@ export default function Navbar({
   const activeUser = resolvedUser;
   const activeProfile =
     profile && liveProfile
-      ? ({ ...liveProfile, ...profile, avatar_url: profile.avatar_url || liveProfile.avatar_url } as UserProfile)
+      ? ({
+          ...liveProfile,
+          ...profile,
+          avatar_url: profile.avatar_url || liveProfile.avatar_url,
+        } as UserProfile)
       : profile || liveProfile;
   const isHydratingAuth = Boolean(authLoading || checkingAuth);
 
@@ -143,7 +147,7 @@ export default function Navbar({
     <header className="relative z-30 border-b border-black/5 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] transition-colors">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
         <button
-          className="flex items-center gap-2"
+          className="btn-text-bounce flex items-center gap-2"
           onClick={() => {
             onNavigate();
             setMobileMenu(false);
@@ -163,7 +167,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => onNavigate('explore')}
-            className="hover:opacity-60 transition"
+            className="btn-text-bounce hover:opacity-75 transition"
           >
             Explore courts
           </button>
@@ -171,10 +175,10 @@ export default function Navbar({
           <button
             type="button"
             onClick={onCoachesOpen}
-            className={`transition ${
+            className={`btn-text-bounce transition ${
               activeView === 'coaches'
                 ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
-                : 'hover:opacity-60'
+                : 'hover:opacity-75'
             }`}
           >
             Get a Coach
@@ -183,10 +187,10 @@ export default function Navbar({
           <button
             type="button"
             onClick={onFindPlayersOpen}
-            className={`transition ${
+            className={`btn-text-bounce transition ${
               activeView === 'find-players'
                 ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
-                : 'hover:opacity-60'
+                : 'hover:opacity-75'
             }`}
           >
             Motion Feed
@@ -198,10 +202,10 @@ export default function Navbar({
               type="button"
               onClick={() => setWorkMenuOpen((prev) => !prev)}
               aria-expanded={workMenuOpen}
-              className={`flex items-center gap-1.5 transition ${
+              className={`btn-text-bounce flex items-center gap-1.5 transition ${
                 isWorkWithMotionActive
                   ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
-                  : 'hover:opacity-60'
+                  : 'hover:opacity-75'
               }`}
             >
               <span>Work with Motion</span>
@@ -214,7 +218,7 @@ export default function Navbar({
             </button>
 
             {workMenuOpen && (
-              <div className="absolute left-0 top-full mt-3 w-64 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2 shadow-xl animate-in fade-in slide-in-from-top-1 duration-150">
+              <div className="absolute left-0 top-full mt-3 w-64 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2 shadow-xl animate-modal-panel">
                 <button
                   type="button"
                   onClick={() => {
@@ -319,7 +323,7 @@ export default function Navbar({
           </button>
 
           <button
-            className="md:hidden ml-1 p-1 text-[#101310] dark:text-[#F7F8F4]"
+            className="btn-text-bounce md:hidden ml-1 p-1 text-[#101310] dark:text-[#F7F8F4]"
             onClick={() => setMobileMenu(!mobileMenu)}
             aria-label="Toggle menu"
           >
@@ -336,9 +340,9 @@ export default function Navbar({
             onClick={() => setMobileMenu(false)}
           />
 
-          <div className="absolute top-full left-0 right-0 z-50 border-b border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] px-6 py-5 md:hidden shadow-xl animate-in fade-in slide-in-from-top-1 duration-150 space-y-3">
+          <div className="absolute top-full left-0 right-0 z-50 border-b border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] px-6 py-5 md:hidden shadow-xl animate-modal-panel space-y-3">
             <button
-              className="block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
+              className="btn-text-bounce block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-75 transition"
               onClick={() => {
                 onNavigate('explore');
                 setMobileMenu(false);
@@ -347,10 +351,10 @@ export default function Navbar({
               Explore courts
             </button>
             <button
-              className={`block w-full text-left py-2 text-sm font-bold transition ${
+              className={`btn-text-bounce block w-full text-left py-2 text-sm font-bold transition ${
                 activeView === 'coaches'
                   ? 'text-[#7b941c] dark:text-[#d8ff3e]'
-                  : 'text-[#101310] dark:text-[#F7F8F4] hover:opacity-60'
+                  : 'text-[#101310] dark:text-[#F7F8F4] hover:opacity-75'
               }`}
               onClick={() => {
                 onCoachesOpen();
@@ -360,10 +364,10 @@ export default function Navbar({
               Get a Coach
             </button>
             <button
-              className={`block w-full text-left py-2 text-sm font-bold transition ${
+              className={`btn-text-bounce block w-full text-left py-2 text-sm font-bold transition ${
                 activeView === 'find-players'
                   ? 'text-[#7b941c] dark:text-[#d8ff3e]'
-                  : 'text-[#101310] dark:text-[#F7F8F4] hover:opacity-60'
+                  : 'text-[#101310] dark:text-[#F7F8F4] hover:opacity-75'
               }`}
               onClick={() => {
                 onFindPlayersOpen();
@@ -378,7 +382,7 @@ export default function Navbar({
                 Work with Motion
               </p>
               <button
-                className="flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
+                className="btn-text-bounce flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-75 transition"
                 onClick={() => {
                   onForVenuesOpen();
                   setMobileMenu(false);
@@ -388,7 +392,7 @@ export default function Navbar({
                 For Venues ↗
               </button>
               <button
-                className="flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-60 transition"
+                className="btn-text-bounce flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-75 transition"
                 onClick={() => {
                   onForCoachesOpen();
                   setMobileMenu(false);
