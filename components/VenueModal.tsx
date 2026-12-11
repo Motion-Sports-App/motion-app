@@ -1,18 +1,11 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { MapPin, Star, X } from 'lucide-react';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import { ALL_BOOKING_SLOTS, DEFAULT_VENUE_IMAGE, money } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
 import { supabase } from '@/lib/supabase';
-import dynamic from 'next/dynamic';
-
-const CourtInteractiveMap = dynamic(() => import('./CourtInteractiveMap'), {
-  ssr: false,
-});
-
-
 
 const today = new Date();
 const dateLabel = (d: Date) => {
@@ -21,15 +14,164 @@ const dateLabel = (d: Date) => {
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
-function extractCoordsFromMapsUrl(url?: string): [number, number] | null {
+
+type LatLng = { lat: number; lng: number };
+
+function isValidLatLng(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
+}
+
+/**
+ * Extracts exact coordinates from any Google Maps URL format:
+ * - .../@13.7945,100.3215,17z
+ * - ...!3d13.7945!4d100.3215
+ * - ...?q=13.7945,100.3215 or ?query=13.7945,100.3215 or ?ll=13.7945,100.3215
+ */
+function extractCoordsFromGoogleMapsUrl(url?: string | null): LatLng | null {
   if (!url) return null;
+
+  // 1. Prefer exact place pin (!3dLAT!4dLNG) over viewport center (@LAT,LNG)
+  const bangMatch = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+  if (bangMatch) {
+    const lat = parseFloat(bangMatch[1]);
+    const lng = parseFloat(bangMatch[2]);
+    if (isValidLatLng(lat, lng)) return { lat, lng };
+  }
+
+  // 2. Viewport / path @LAT,LNG
   const atMatch = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (atMatch) return [parseFloat(atMatch[1]), parseFloat(atMatch[2])];
-  const qMatch = url.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
-  if (qMatch) return [parseFloat(qMatch[1]), parseFloat(qMatch[2])];
+  if (atMatch) {
+    const lat = parseFloat(atMatch[1]);
+    const lng = parseFloat(atMatch[2]);
+    if (isValidLatLng(lat, lng)) return { lat, lng };
+  }
+
+  // 3. Query params (?q=lat,lng, ?query=lat,lng, ?ll=lat,lng, ?center=lat,lng)
+  const paramMatch = url.match(
+    /[?&](?:q|query|ll|center)=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/i
+  );
+  if (paramMatch) {
+    const lat = parseFloat(paramMatch[1]);
+    const lng = parseFloat(paramMatch[2]);
+    if (isValidLatLng(lat, lng)) return { lat, lng };
+  }
+
   return null;
 }
 
+function InteractiveVenueLeafletMap({
+  coords,
+  venueName,
+  address,
+}: {
+  coords: LatLng | null;
+  venueName: string;
+  address?: string;
+}) {
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (!coords || !mapContainerRef.current) return;
+    let cancelled = false;
+
+    const initLeaflet = async () => {
+      // Load Leaflet CSS once
+      if (!document.getElementById('leaflet-css')) {
+        const link = document.createElement('link');
+        link.id = 'leaflet-css';
+        link.rel = 'stylesheet';
+        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        document.head.appendChild(link);
+      }
+
+      // Load Leaflet JS once
+      if (!(window as any).L) {
+        await new Promise<void>((resolve, reject) => {
+          const existing = document.getElementById('leaflet-js');
+          if (existing) {
+            existing.addEventListener('load', () => resolve());
+            return;
+          }
+          const script = document.createElement('script');
+          script.id = 'leaflet-js';
+          script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+          script.async = true;
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('Failed to load Leaflet'));
+          document.body.appendChild(script);
+        });
+      }
+
+      if (cancelled || !mapContainerRef.current) return;
+      const L = (window as any).L;
+
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+
+      const map = L.map(mapContainerRef.current, {
+        center: [coords.lat, coords.lng],
+        zoom: 16,
+        scrollWheelZoom: false,
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19,
+      }).addTo(map);
+
+      const pinIcon = L.divIcon({
+        className: 'motion-leaflet-pin',
+        html: `<div style="width:28px;height:28px;border-radius:9999px;background:#101310;border:3px solid #d8ff3e;box-shadow:0 4px 12px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;">
+          <div style="width:8px;height:8px;border-radius:9999px;background:#d8ff3e;"></div>
+        </div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+
+      const marker = L.marker([coords.lat, coords.lng], { icon: pinIcon }).addTo(
+        map
+      );
+      marker.bindPopup(
+        `<div style="font-family:sans-serif;font-size:12px;">
+          <strong>${venueName}</strong>
+          ${address ? `<div style="margin-top:2px;color:#555;">${address}</div>` : ''}
+        </div>`
+      );
+
+      mapInstanceRef.current = map;
+      setTimeout(() => map.invalidateSize(), 120);
+    };
+
+    initLeaflet().catch((err) => console.error('Leaflet error:', err));
+
+    return () => {
+      cancelled = true;
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+    };
+  }, [coords?.lat, coords?.lng, venueName, address]);
+
+  if (!coords) {
+    return (
+      <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-black/45 dark:text-[#F7F8F4]/50">
+        Loading map pin...
+      </div>
+    );
+  }
+
+  return <div ref={mapContainerRef} className="h-full w-full z-0" />;
+}
 
 export default function VenueModal({
   venue,
@@ -50,49 +192,15 @@ export default function VenueModal({
   const [customerEmail, setCustomerEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [coords, setCoords] = useState<[number, number]>([13.7945, 100.3235]);
-
-useEffect(() => {
-  const anyVenue = venue as Venue & { google_maps_url?: string };
-  const fromLink = extractCoordsFromMapsUrl(anyVenue.google_maps_url);
-  if (fromLink) {
-    setCoords(fromLink);
-    return;
-  }
-
-  const searchText = venue.address || venue.name;
-  if (!searchText) return;
-
-  let active = true;
-  fetch(
-    `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(searchText)}`
-  )
-    .then((res) => res.json())
-    .then((data) => {
-      if (!active || !Array.isArray(data) || data.length === 0) return;
-      const lat = parseFloat(data[0].lat);
-      const lng = parseFloat(data[0].lon);
-      if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
-        setCoords([lat, lng]);
-      }
-    })
-    .catch(() => {});
-
-  return () => {
-    active = false;
-  };
-}, [venue]);
-
 
   const [slotBookings, setSlotBookings] = useState<Record<string, number>>({});
   const [loadingAvailability, setLoadingAvailability] = useState(true);
-  const [liveVenueConfig, setLiveVenueConfig] = useState<{
-    operating_hours?: any;
-    total_courts?: number;
-  }>({
-    operating_hours: (venue as any).operating_hours,
-    total_courts: venue.total_courts,
-  });
+  const [liveVenueData, setLiveVenueData] = useState<any>(venue);
+  const [resolvedCoords, setResolvedCoords] = useState<LatLng | null>(null);
+
+  useEffect(() => {
+    setLiveVenueData(venue);
+  }, [venue]);
 
   useEffect(() => {
     let active = true;
@@ -105,26 +213,106 @@ useEffect(() => {
         .single();
 
       if (!error && data && active) {
-        setLiveVenueConfig({
-          operating_hours: data.operating_hours,
-          total_courts: data.total_courts ?? venue.total_courts,
-        });
+        setLiveVenueData((prev: any) => ({ ...prev, ...data }));
       }
     }
     fetchLatestVenueConfig();
     return () => {
       active = false;
     };
-  }, [venue.id, venue.total_courts]);
+  }, [venue.id]);
+
+  // Resolve exact coordinates for Leaflet from DB columns -> Google Maps URL -> Geocoding
+  useEffect(() => {
+    let active = true;
+
+    async function resolveVenueLocation() {
+      const v = liveVenueData || venue;
+
+      // 1. Check explicit lat/lng columns in DB
+      const dbLat = Number(v.latitude ?? v.lat);
+      const dbLng = Number(v.longitude ?? v.lng);
+      if (isValidLatLng(dbLat, dbLng)) {
+        if (active) setResolvedCoords({ lat: dbLat, lng: dbLng });
+        return;
+      }
+
+      // 2. Parse coordinates directly from google_maps_url
+      const mapsUrl: string = v.google_maps_url || '';
+      const parsedFromUrl = extractCoordsFromGoogleMapsUrl(mapsUrl);
+      if (parsedFromUrl) {
+        if (active) setResolvedCoords(parsedFromUrl);
+        return;
+      }
+
+      // 3. If it's a shortened Google Maps link (maps.app.goo.gl / goo.gl), expand via API if available
+      if (mapsUrl && /maps\.app\.goo\.gl|goo\.gl\/maps/i.test(mapsUrl)) {
+        try {
+          const res = await fetch(
+            `/api/resolve-map?url=${encodeURIComponent(mapsUrl)}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (isValidLatLng(Number(data.lat), Number(data.lng))) {
+              if (active) {
+                setResolvedCoords({
+                  lat: Number(data.lat),
+                  lng: Number(data.lng),
+                });
+              }
+              return;
+            }
+          }
+        } catch {
+          // fall through to smart geocoding
+        }
+      }
+
+      // 4. Smart Nominatim geocoding fallback (try venue name + area first, then cleaned address)
+      const candidates = [
+        `${v.name}, ${v.area || 'Bangkok'}, Thailand`,
+        v.address
+          ? `${v.name}, ${v.address.replace(/หมู่\s*\d+/g, '').trim()}`
+          : null,
+        v.address || null,
+      ].filter(Boolean) as string[];
+
+      for (const candidate of candidates) {
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=th&q=${encodeURIComponent(
+              candidate
+            )}`
+          );
+          const results = await res.json();
+          if (Array.isArray(results) && results.length > 0) {
+            const lat = parseFloat(results[0].lat);
+            const lng = parseFloat(results[0].lon);
+            if (isValidLatLng(lat, lng)) {
+              if (active) setResolvedCoords({ lat, lng });
+              return;
+            }
+          }
+        } catch {
+          // try next candidate
+        }
+      }
+    }
+
+    resolveVenueLocation();
+    return () => {
+      active = false;
+    };
+  }, [liveVenueData, venue]);
 
   const [selectedSlots, setSelectedSlots] = useState<string[]>(['14:00 - 15:00']);
   const [courtCount, setCourtCount] = useState<number>(1);
 
-  const totalCourts = liveVenueConfig.total_courts || venue.total_courts || 4;
+  const totalCourts = liveVenueData?.total_courts || venue.total_courts || 4;
 
   const availableSlots = useMemo(() => {
     const rawHours =
-      liveVenueConfig.operating_hours ?? (venue as any).operating_hours;
+      liveVenueData?.operating_hours ?? (venue as any).operating_hours;
 
     let openStr = (venue as any).open_time || '08:00';
     let closeStr = (venue as any).close_time || '22:00';
@@ -142,7 +330,6 @@ useEffect(() => {
           // ignore malformed JSON
         }
       } else {
-        // Handle string format like "08:00 - 22:00"
         const times = trimmed.match(/\d{1,2}:\d{2}/g);
         if (times && times.length >= 2) {
           openStr = times[0];
@@ -166,14 +353,15 @@ useEffect(() => {
       const slotStartHour = parseInt(slot.split(':')[0], 10);
       return slotStartHour >= safeOpen && slotStartHour < safeClose;
     });
-  }, [liveVenueConfig.operating_hours, venue]);
+  }, [liveVenueData?.operating_hours, venue]);
 
   const mapSearchQuery = encodeURIComponent(
-    venue.address || `${venue.name}, ${venue.area || 'Bangkok'}`
+    `${venue.name} ${venue.address || venue.area || 'Bangkok'}`
   );
   const googleMapsUrl =
-    venue.google_maps_url || `https://www.google.com/maps/search/?api=1&query=${mapSearchQuery}`;
-  const embedMapUrl = `https://maps.google.com/maps?q=${mapSearchQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
+    liveVenueData?.google_maps_url ||
+    venue.google_maps_url ||
+    `https://www.google.com/maps/search/?api=1&query=${mapSearchQuery}`;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -370,18 +558,23 @@ useEffect(() => {
             <div className="mt-5 hidden sm:block">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4] uppercase">Address</h3>
-                
-               
+                <a
+                  href={googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-extrabold text-[#758e1b] dark:text-[#d8ff3e] hover:underline"
+                >
+                  Open in Google Maps ↗
+                </a>
               </div>
               {venue.address && <p className="mb-2 text-xs text-black/60 dark:text-[#F7F8F4]/70">{venue.address}</p>}
-             <CourtInteractiveMap
-                key={`${coords[0]}-${coords[1]}`}
-                lat={coords[0]}
-                lng={coords[1]}
-                label={venue.name || "Sports Court"}
-              />
-
-
+              <div className="h-44 w-full overflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-gray-100 dark:bg-[#0B0B0C]">
+                <InteractiveVenueLeafletMap
+                  coords={resolvedCoords}
+                  venueName={venue.name}
+                  address={venue.address}
+                />
+              </div>
             </div>
 
             <h3 className="mt-5 text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4] uppercase">Facilities</h3>

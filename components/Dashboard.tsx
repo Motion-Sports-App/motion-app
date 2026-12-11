@@ -26,6 +26,8 @@ import {
   List,
   Trophy,
   Plus,
+  Copy,
+  Sparkles,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
@@ -63,6 +65,17 @@ type ClusterCellVisual = {
   label: string;
   offsetXPercent: number;
   offsetYPercent: number;
+};
+
+type CoachModalProfile = {
+  fullName: string;
+  nickname: string;
+  userId: string;
+  avatarUrl?: string | null;
+  coverPhotos: string[];
+  bio?: string | null;
+  experience?: string | null;
+  hourlyRate?: number | null;
 };
 
 const DEFAULT_HOURS = [
@@ -104,6 +117,12 @@ const formatSportLabel = (raw: string) => {
     .split(/\s+/)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
+};
+
+const getMatrixColumnSportLabel = (rawSport: string) => {
+  const trimmed = rawSport.trim();
+  if (/^badminton$/i.test(trimmed)) return 'BAD';
+  return trimmed;
 };
 
 const extractVenueSports = (venue: Venue | null): string[] => {
@@ -287,6 +306,15 @@ export default function Dashboard({
   const coachSearchContainerRef = useRef<HTMLDivElement | null>(null);
   const [respondingAffiliationId, setRespondingAffiliationId] = useState<string | null>(null);
 
+  // Tactile Coach Detail Modal States
+  const [activeCoachModal, setActiveCoachModal] =
+    useState<CoachVenueAffiliation | null>(null);
+  const [isCoachModalVisible, setIsCoachModalVisible] = useState(false);
+  const [coachModalProfile, setCoachModalProfile] =
+    useState<CoachModalProfile | null>(null);
+  const [isLoadingCoachProfile, setIsLoadingCoachProfile] = useState(false);
+  const [copiedCoachId, setCopiedCoachId] = useState(false);
+
   // Coach Portal Venue Affiliation States
   const [coachVenueLinks, setCoachVenueLinks] = useState<CoachVenueAffiliation[]>([]);
   const [applyTargetVenueId, setApplyTargetVenueId] = useState('');
@@ -381,6 +409,166 @@ export default function Dashboard({
       clearTimeout(timer);
     };
   }, [coachSearchQuery, coachDropdownOpen]);
+
+  const openCoachDetailsModal = useCallback(
+    async (coach: CoachVenueAffiliation) => {
+      const fallbackNickname =
+        (coach as any).coach_nickname ||
+        (coach as any).display_name ||
+        coach.coach_name ||
+        'Coach';
+
+      const initialPhotos = Array.isArray((coach as any).photos)
+        ? (coach as any).photos.filter(Boolean)
+        : (coach as any).cover_photo_url
+        ? [(coach as any).cover_photo_url]
+        : [];
+
+      setActiveCoachModal(coach);
+      setCopiedCoachId(false);
+      setCoachModalProfile({
+        fullName: coach.coach_name || 'Coach',
+        nickname: fallbackNickname,
+        userId: coach.coach_user_id || '',
+        avatarUrl: (coach as any).avatar_url || null,
+        coverPhotos: initialPhotos,
+        bio: coach.bio || null,
+        experience: null,
+        hourlyRate: null,
+      });
+
+      requestAnimationFrame(() => {
+        setIsCoachModalVisible(true);
+      });
+
+      if (!coach.coach_user_id) return;
+
+      setIsLoadingCoachProfile(true);
+      try {
+        const [{ data: profileData }, { data: appData }] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select(
+              'full_name, display_name, username, nickname, avatar_url, bio, photos, cover_url'
+            )
+            .eq('id', coach.coach_user_id)
+            .maybeSingle(),
+          supabase
+            .from('partner_applications')
+            .select(
+              'full_name, applicant_name, business_name, nickname, bio, description, experience, hourly_rate, photos, image_url'
+            )
+            .eq('user_id', coach.coach_user_id)
+            .eq('application_type', 'coach')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+        ]);
+
+        const resolvedFullName =
+          profileData?.full_name ||
+          appData?.full_name ||
+          appData?.applicant_name ||
+          coach.coach_name ||
+          'Coach';
+
+        const resolvedNickname =
+          profileData?.nickname ||
+          profileData?.display_name ||
+          profileData?.username ||
+          appData?.nickname ||
+          appData?.business_name ||
+          fallbackNickname;
+
+        const gatheredPhotos: string[] = [];
+        const pushUnique = (val: unknown) => {
+          if (typeof val === 'string' && val.trim() && !gatheredPhotos.includes(val.trim())) {
+            gatheredPhotos.push(val.trim());
+          }
+        };
+
+        if (Array.isArray(profileData?.photos)) profileData.photos.forEach(pushUnique);
+        if (Array.isArray(appData?.photos)) appData.photos.forEach(pushUnique);
+        pushUnique(profileData?.cover_url);
+        pushUnique(appData?.image_url);
+        initialPhotos.forEach(pushUnique);
+
+        setCoachModalProfile({
+          fullName: resolvedFullName,
+          nickname: resolvedNickname,
+          userId: coach.coach_user_id,
+          avatarUrl: profileData?.avatar_url || (coach as any).avatar_url || null,
+          coverPhotos: gatheredPhotos,
+          bio:
+            coach.bio ||
+            appData?.bio ||
+            appData?.description ||
+            profileData?.bio ||
+            null,
+          experience: appData?.experience || null,
+          hourlyRate:
+            appData?.hourly_rate != null ? Number(appData.hourly_rate) : null,
+        });
+      } catch (err) {
+        console.error('Error loading coach profile details:', err);
+      } finally {
+        setIsLoadingCoachProfile(false);
+      }
+    },
+    []
+  );
+
+  const closeCoachDetailsModal = useCallback(() => {
+    setIsCoachModalVisible(false);
+    setTimeout(() => {
+      setActiveCoachModal(null);
+      setCoachModalProfile(null);
+      setCopiedCoachId(false);
+    }, 220);
+  }, []);
+
+  useEffect(() => {
+    if (!activeCoachModal) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeCoachDetailsModal();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [activeCoachModal, closeCoachDetailsModal]);
+
+  const selectedCoachVenueBookings = useMemo(() => {
+    if (!activeCoachModal) return [];
+    const targetUserId = String(activeCoachModal.coach_user_id || '').trim();
+    const targetName = String(
+      coachModalProfile?.fullName || activeCoachModal.coach_name || ''
+    )
+      .trim()
+      .toLowerCase();
+    const targetNickname = String(coachModalProfile?.nickname || '')
+      .trim()
+      .toLowerCase();
+
+    return venueBookings.filter((b) => {
+      if (b.status !== 'Confirmed') return false;
+      if (isBookingInPast(b, currentTime)) return false;
+
+      if (targetUserId && b.userId && String(b.userId) === targetUserId) {
+        return true;
+      }
+
+      const bookerName = String(b.customerName || '').trim().toLowerCase();
+      if (!bookerName) return false;
+
+      return (
+        (targetName && bookerName === targetName) ||
+        (targetNickname &&
+          targetNickname !== 'not set' &&
+          bookerName === targetNickname)
+      );
+    });
+  }, [activeCoachModal, coachModalProfile, venueBookings, currentTime]);
 
   const fetchVenueBookings = useCallback(async () => {
     if (!selectedVenue?.id && !selectedVenue?.name) return;
@@ -1541,6 +1729,8 @@ export default function Dashboard({
     [selectedApplyVenue]
   );
 
+  const matrixColumnSportLabel = getMatrixColumnSportLabel(selectedMatrixSport);
+
   return (
     <section className="mx-auto min-h-[85vh] max-w-6xl px-5 py-6 lg:px-8 lg:py-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-black/10 dark:border-white/10 pb-4">
@@ -2126,9 +2316,9 @@ export default function Dashboard({
                       {Array.from({ length: totalCourts }).map((_, i) => (
                         <th
                           key={i}
-                          className="px-2 py-2 text-center border-r border-white/10 last:border-r-0"
+                          className="px-2 py-2 text-center border-r border-white/10 last:border-r-0 whitespace-nowrap"
                         >
-                          {selectedMatrixSport} {i + 1}
+                          {matrixColumnSportLabel} {i + 1}
                         </th>
                       ))}
                     </tr>
@@ -2636,17 +2826,26 @@ export default function Dashboard({
                 </button>
               </form>
 
-              {/* List of affiliated, invited & applying coaches */}
+              {/* List of affiliated, invited & applying coaches (Tactile Clickable Cards) */}
               {venueCoaches.length > 0 ? (
-                <div className="mt-4 divide-y divide-black/10 dark:divide-white/10 rounded-2xl border border-black/10 dark:border-white/10">
+                <div className="mt-4 flex flex-col gap-2.5">
                   {venueCoaches.map((c) => (
                     <div
                       key={c.id}
-                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => openCoachDetailsModal(c)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openCoachDetailsModal(c);
+                        }
+                      }}
+                      className="group flex flex-col gap-3 rounded-2xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-4 shadow-[0_2px_0_0_rgba(16,19,16,0.08)] dark:shadow-[0_2px_0_0_rgba(0,0,0,0.5)] cursor-pointer select-none transition-all duration-150 ease-out hover:-translate-y-0.5 hover:border-[#81971d]/60 dark:hover:border-[#d8ff3e]/50 hover:bg-[#fafcf3] dark:hover:bg-[#1b1d21] hover:shadow-[0_6px_16px_-4px_rgba(16,19,16,0.12)] active:translate-y-[1px] active:scale-[0.985] active:shadow-inner focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#81971d] dark:focus-visible:ring-[#d8ff3e] sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="max-w-xl">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
+                          <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4] transition-colors group-hover:text-[#5d7112] dark:group-hover:text-[#d8ff3e]">
                             {c.coach_name}
                           </p>
                           {c.coach_user_id && (
@@ -2654,6 +2853,9 @@ export default function Dashboard({
                               ID: {c.coach_user_id.slice(0, 8)}…
                             </span>
                           )}
+                          <span className="text-[10px] font-bold text-black/35 dark:text-white/35 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                            Click for details
+                          </span>
                         </div>
                         <p className="text-xs text-black/55 dark:text-[#F7F8F4]/60 mt-0.5">
                           Coaching <strong className="text-[#101310] dark:text-[#F7F8F4]">{c.sport}</strong> at {selectedVenue.name}
@@ -2661,7 +2863,10 @@ export default function Dashboard({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div
+                        className="flex flex-wrap items-center gap-2 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {c.status === 'pending_venue_approval' ? (
                           <>
                             <span className="rounded-full bg-blue-100 dark:bg-blue-500/20 px-2.5 py-1 text-[10px] font-black text-blue-700 dark:text-blue-300">
@@ -2673,7 +2878,7 @@ export default function Dashboard({
                                 await partnerService.respondToCoachAffiliation(c.id, 'approved');
                                 await loadVenueCoaches();
                               }}
-                              className="rounded-xl bg-[#d8ff3e] px-3 py-1.5 text-xs font-black text-[#101310]"
+                              className="rounded-xl bg-[#d8ff3e] px-3 py-1.5 text-xs font-black text-[#101310] transition active:scale-95"
                             >
                               Approve
                             </button>
@@ -2683,7 +2888,7 @@ export default function Dashboard({
                                 await partnerService.respondToCoachAffiliation(c.id, 'rejected');
                                 await loadVenueCoaches();
                               }}
-                              className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white"
+                              className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white transition active:scale-95"
                             >
                               Decline
                             </button>
@@ -3217,6 +3422,229 @@ export default function Dashboard({
             </div>
           </div>
         </>
+      )}
+
+      {/* ANIMATED COACH DETAILS MODAL */}
+      {activeCoachModal && (
+        <div
+          onClick={closeCoachDetailsModal}
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-200 ease-out ${
+            isCoachModalVisible
+              ? 'bg-black/55 backdrop-blur-xs opacity-100'
+              : 'bg-black/0 backdrop-blur-none opacity-0'
+          }`}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`relative w-full max-w-lg overflow-hidden rounded-3xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isCoachModalVisible
+                ? 'translate-y-0 scale-100 opacity-100'
+                : 'translate-y-4 scale-95 opacity-0'
+            }`}
+          >
+            {/* TOP HALF COVER BANNER (COACH PROFILE PHOTOS + FALLBACK) */}
+            <div className="relative h-36 w-full overflow-hidden bg-gradient-to-br from-[#1b2214] via-[#2b3819] to-[#101310]">
+              {coachModalProfile?.coverPhotos &&
+              coachModalProfile.coverPhotos.length > 0 ? (
+                coachModalProfile.coverPhotos.length === 1 ? (
+                  <img
+                    src={coachModalProfile.coverPhotos[0]}
+                    alt={`${coachModalProfile.nickname} cover`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="grid h-full w-full grid-cols-3 gap-0.5">
+                    {coachModalProfile.coverPhotos.slice(0, 3).map((photoUrl, idx) => (
+                      <img
+                        key={`${photoUrl}-${idx}`}
+                        src={photoUrl}
+                        alt={`${coachModalProfile.nickname} photo ${idx + 1}`}
+                        className={`h-full w-full object-cover ${
+                          coachModalProfile.coverPhotos.length === 2 && idx === 0
+                            ? 'col-span-2'
+                            : ''
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )
+              ) : (
+                <div
+                  className="h-full w-full opacity-35"
+                  style={{
+                    backgroundImage:
+                      'radial-gradient(circle at 20% 25%, #d8ff3e 0%, transparent 45%), radial-gradient(circle at 85% 75%, #81971d 0%, transparent 50%)',
+                  }}
+                />
+              )}
+
+              {/* Subtle bottom gradient for clean contrast */}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
+
+              {/* Floating Close Button */}
+              <button
+                type="button"
+                onClick={closeCoachDetailsModal}
+                aria-label="Close coach modal"
+                className="absolute right-3.5 top-3.5 grid h-8 w-8 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:scale-105 hover:bg-black/70 active:scale-95"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* MODAL BODY */}
+            <div className="px-6 pb-6">
+              {/* Overlapping Avatar + Sport Pill */}
+              <div className="-mt-10 flex items-end justify-between gap-3">
+                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-4 border-white dark:border-[#16171A] bg-[#9E9E9E] shadow-md">
+                  {coachModalProfile?.avatarUrl ? (
+                    <img
+                      src={coachModalProfile.avatarUrl}
+                      alt={coachModalProfile.nickname}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <DefaultAvatar />
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                  <span className="rounded-full bg-[#edf5d2] dark:bg-[#d8ff3e]/20 px-3 py-1 text-[11px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
+                    {activeCoachModal.sport} Coach
+                  </span>
+                  {coachModalProfile?.hourlyRate != null &&
+                    coachModalProfile.hourlyRate > 0 && (
+                      <span className="rounded-full border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-2.5 py-1 text-[11px] font-extrabold text-[#101310] dark:text-[#F7F8F4]">
+                        {money(coachModalProfile.hourlyRate)}/hr
+                      </span>
+                    )}
+                </div>
+              </div>
+
+              {/* Unified Nickname + Full Name + User ID */}
+              <div className="mt-3">
+                <h3 className="text-xl font-black leading-tight tracking-tight text-[#101310] dark:text-[#F7F8F4]">
+                  {isLoadingCoachProfile ? (
+                    <span className="inline-flex items-center gap-2 text-base">
+                      <Loader2 size={14} className="animate-spin" />
+                      {coachModalProfile?.nickname || activeCoachModal.coach_name}
+                    </span>
+                  ) : (
+                    coachModalProfile?.nickname || activeCoachModal.coach_name
+                  )}
+                </h3>
+
+                {coachModalProfile?.fullName &&
+                  coachModalProfile.fullName.trim().toLowerCase() !==
+                    (coachModalProfile.nickname || '').trim().toLowerCase() && (
+                    <p className="mt-0.5 text-xs font-semibold text-black/55 dark:text-[#F7F8F4]/60">
+                      {coachModalProfile.fullName}
+                    </p>
+                  )}
+
+                {/* Compact Copyable User ID Pill */}
+                {coachModalProfile?.userId && (
+                  <div className="mt-2 inline-flex max-w-full items-center gap-2 rounded-lg border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-2.5 py-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-black/40 dark:text-[#F7F8F4]/45">
+                      ID
+                    </span>
+                    <span className="truncate font-mono text-[11px] font-bold text-black/70 dark:text-[#F7F8F4]/75">
+                      {coachModalProfile.userId}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(coachModalProfile.userId);
+                        setCopiedCoachId(true);
+                        setTimeout(() => setCopiedCoachId(false), 1800);
+                      }}
+                      title="Copy User ID"
+                      className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e] transition hover:bg-black/5 dark:hover:bg-white/10 active:scale-95"
+                    >
+                      {copiedCoachId ? (
+                        <>
+                          <Check size={11} /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={11} /> Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Coach Bio / Get Coach Caption */}
+              <div className="mt-4 rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4]/80 dark:bg-[#0B0B0C]/80 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
+                    Coach Bio
+                  </p>
+                  {coachModalProfile?.experience && (
+                    <span className="text-[11px] font-bold text-[#5d7112] dark:text-[#d8ff3e]">
+                      {coachModalProfile.experience}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-black/75 dark:text-[#F7F8F4]/80">
+                  {coachModalProfile?.bio?.trim()
+                    ? coachModalProfile.bio
+                    : `Certified ${activeCoachModal.sport} coach affiliated with ${
+                        selectedVenue?.name || 'this venue'
+                      }.`}
+                </p>
+              </div>
+
+              {/* Current Bookings with this Venue */}
+              <div className="mt-5">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-[11px] font-black uppercase tracking-wider text-black/55 dark:text-[#F7F8F4]/65">
+                    Current Bookings with {selectedVenue?.name || 'Venue'}
+                  </h4>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+                      selectedCoachVenueBookings.length > 0
+                        ? 'bg-[#edf5d2] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
+                        : 'bg-[#f2f3ee] dark:bg-white/10 text-black/55 dark:text-[#F7F8F4]/65'
+                    }`}
+                  >
+                    {selectedCoachVenueBookings.length} Active
+                  </span>
+                </div>
+
+                {selectedCoachVenueBookings.length > 0 ? (
+                  <div className="mt-2.5 max-h-48 space-y-2 overflow-y-auto pr-1">
+                    {selectedCoachVenueBookings.map((b) => (
+                      <div
+                        key={b.dbId || b.id}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4]/80 dark:bg-[#0B0B0C]/80 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-black text-[#101310] dark:text-[#F7F8F4]">
+                            {b.sport} ·{' '}
+                            <span className="font-mono text-[11px]">{b.id}</span>
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-black/60 dark:text-[#F7F8F4]/65">
+                            {b.date} · {b.time}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-black text-[#101310] dark:text-[#d8ff3e]">
+                          {money(b.price)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-2.5 rounded-2xl border border-dashed border-black/15 dark:border-white/15 bg-[#f7f8f4]/50 dark:bg-[#0B0B0C]/50 px-4 py-4 text-center text-xs font-semibold text-black/45 dark:text-[#F7F8F4]/50">
+                    No active or upcoming court bookings with{' '}
+                    {selectedVenue?.name || 'this venue'}.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );
