@@ -104,6 +104,7 @@ export default function Home() {
   const [selectedDate, setSelectedDate] = useState(dateLabel(today));
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [confirmed, setConfirmed] = useState<Booking | null>(null);
+  const [isConfirmedVisible, setIsConfirmedVisible] = useState(false);
   const [lobbyPrefill, setLobbyPrefill] = useState<LobbyDraftPrefill | null>(null);
 
   // Unified View State synced with browser history + URL/localStorage so refresh never flashes home
@@ -116,6 +117,30 @@ export default function Home() {
 
   const venuesRef = useRef<Venue[]>([]);
   venuesRef.current = venues;
+
+  useEffect(() => {
+    if (confirmed) {
+      const frame = requestAnimationFrame(() => setIsConfirmedVisible(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    setIsConfirmedVisible(false);
+  }, [confirmed]);
+
+  const closeConfirmedModal = useCallback(() => {
+    setIsConfirmedVisible(false);
+    setTimeout(() => {
+      setConfirmed(null);
+    }, 190);
+  }, []);
+
+  useEffect(() => {
+    if (!confirmed) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeConfirmedModal();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [confirmed, closeConfirmedModal]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -645,7 +670,7 @@ export default function Home() {
 
       <footer className="border-t border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] transition-colors">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 sm:flex-row sm:items-center sm:justify-between lg:px-8">
-          <button className="flex items-center gap-2 self-start" onClick={() => handleNavigate()}>
+          <button className="btn-text-bounce flex items-center gap-2 self-start" onClick={() => handleNavigate()}>
             <span className="grid h-8 w-8 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]">
               <Zap size={17} fill="currentColor" />
             </span>
@@ -676,11 +701,19 @@ export default function Home() {
 
       {confirmed && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-          onClick={() => setConfirmed(null)}
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-200 ease-out ${
+            isConfirmedVisible
+              ? 'bg-black/55 backdrop-blur-xs opacity-100'
+              : 'bg-black/0 backdrop-blur-none opacity-0'
+          }`}
+          onClick={closeConfirmedModal}
         >
           <div
-            className="w-full max-w-md rounded-3xl border border-transparent dark:border-white/10 bg-white dark:bg-[#16171A] p-7 sm:p-9"
+            className={`w-full max-w-md rounded-3xl border border-transparent dark:border-white/10 bg-white dark:bg-[#16171A] p-7 sm:p-9 shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isConfirmedVisible
+                ? 'translate-y-0 scale-100 opacity-100'
+                : 'translate-y-4 scale-95 opacity-0'
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#d8ff3e] text-[#101310]">
@@ -741,7 +774,7 @@ export default function Home() {
               </button>
 
               <button
-                onClick={() => setConfirmed(null)}
+                onClick={closeConfirmedModal}
                 className="w-full rounded-full border border-black/10 dark:border-white/10 bg-transparent py-2.5 text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 transition hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-[#F7F8F4]"
               >
                 Done
