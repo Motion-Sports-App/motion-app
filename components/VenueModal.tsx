@@ -1,17 +1,21 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { MapPin, Star, X } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  Calendar,
+  Check,
+  ExternalLink,
+  MapPin,
+  Minus,
+  Plus,
+  Sparkles,
+  Star,
+  X,
+} from 'lucide-react';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import { ALL_BOOKING_SLOTS, DEFAULT_VENUE_IMAGE, money } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
 import { supabase } from '@/lib/supabase';
-import {
-  ensureLeaflet,
-  getCachedVenueCoords,
-  resolveVenueCoords,
-  type LatLng,
-} from '@/lib/venueCoords';
 
 const today = new Date();
 const dateLabel = (d: Date) => {
@@ -21,94 +25,12 @@ const dateLabel = (d: Date) => {
   return `${year}-${month}-${day}`;
 };
 
-function InteractiveVenueLeafletMap({
-  coords,
-  venueName,
-  address,
-}: {
-  coords: LatLng | null;
-  venueName: string;
-  address?: string;
-}) {
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<any>(null);
-
-  useEffect(() => {
-    if (!coords || !mapContainerRef.current) return;
-    let cancelled = false;
-
-    ensureLeaflet()
-      .then((L) => {
-        if (cancelled || !L || !mapContainerRef.current) return;
-
-        if (mapInstanceRef.current) {
-          mapInstanceRef.current.remove();
-          mapInstanceRef.current = null;
-        }
-
-        const map = L.map(mapContainerRef.current, {
-          center: [coords.lat, coords.lng],
-          zoom: 16,
-          scrollWheelZoom: false,
-        });
-
-        L.tileLayer(
-          'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-          {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 19,
-          }
-        ).addTo(map);
-
-        const pinIcon = L.divIcon({
-          className: 'motion-leaflet-pin',
-          html: `<div style="width:28px;height:28px;border-radius:9999px;background:#0B0B0C;border:3px solid #FF5A36;box-shadow:0 4px 12px rgba(255,90,54,0.45);display:flex;align-items:center;justify-content:center;">
-            <div style="width:8px;height:8px;border-radius:9999px;background:#FF5A36;"></div>
-          </div>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 14],
-        });
-
-        const marker = L.marker([coords.lat, coords.lng], { icon: pinIcon }).addTo(map);
-        marker.bindPopup(
-          `<div style="font-family:sans-serif;font-size:12px;">
-            <strong>${venueName}</strong>
-            ${address ? `<div style="margin-top:2px;color:#555;">${address}</div>` : ''}
-          </div>`
-        );
-
-        mapInstanceRef.current = map;
-        setTimeout(() => map.invalidateSize(), 220);
-      })
-      .catch((err) => console.error('Leaflet error:', err));
-
-    return () => {
-      cancelled = true;
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-      }
-    };
-  }, [coords?.lat, coords?.lng, venueName, address]);
-
-  if (!coords) {
-    return (
-      <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-black/45 dark:text-white/50">
-        Loading map pin...
-      </div>
-    );
-  }
-
-  return <div ref={mapContainerRef} className="h-full w-full z-0" />;
-}
-
 export default function VenueModal({
   venue,
   date,
   setDate,
   user,
-  initialCoords,
+  initialCoords: _initialCoords,
   onClose,
   onBookSuccess,
 }: {
@@ -116,7 +38,7 @@ export default function VenueModal({
   date: string;
   setDate: (v: string) => void;
   user?: any;
-  initialCoords?: LatLng | null;
+  initialCoords?: any;
   onClose: () => void;
   onBookSuccess: (booking: Booking) => void;
 }) {
@@ -129,9 +51,6 @@ export default function VenueModal({
   const [slotBookings, setSlotBookings] = useState<Record<string, number>>({});
   const [loadingAvailability, setLoadingAvailability] = useState(true);
   const [liveVenueData, setLiveVenueData] = useState<any>(venue);
-  const [resolvedCoords, setResolvedCoords] = useState<LatLng | null>(
-    () => initialCoords ?? getCachedVenueCoords(venue.id)
-  );
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setIsVisible(true));
@@ -147,13 +66,7 @@ export default function VenueModal({
 
   useEffect(() => {
     setLiveVenueData(venue);
-    if (initialCoords) {
-      setResolvedCoords(initialCoords);
-    } else {
-      const cached = getCachedVenueCoords(venue.id);
-      if (cached) setResolvedCoords(cached);
-    }
-  }, [venue, initialCoords]);
+  }, [venue]);
 
   useEffect(() => {
     let active = true;
@@ -175,19 +88,6 @@ export default function VenueModal({
     };
   }, [venue.id]);
 
-  // Resolve exact coordinates via shared helper
-  useEffect(() => {
-    let active = true;
-    resolveVenueCoords(liveVenueData || venue).then((coords) => {
-      if (active && coords) {
-        setResolvedCoords(coords);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [liveVenueData, venue]);
-
   const [selectedSlots, setSelectedSlots] = useState<string[]>(['14:00 - 15:00']);
   const [courtCount, setCourtCount] = useState<number>(1);
 
@@ -206,9 +106,17 @@ export default function VenueModal({
         try {
           const parsed = JSON.parse(trimmed);
           openStr =
-            parsed.open_time || parsed.open || parsed.start || parsed.openTime || openStr;
+            parsed.open_time ||
+            parsed.open ||
+            parsed.start ||
+            parsed.openTime ||
+            openStr;
           closeStr =
-            parsed.close_time || parsed.close || parsed.end || parsed.closeTime || closeStr;
+            parsed.close_time ||
+            parsed.close ||
+            parsed.end ||
+            parsed.closeTime ||
+            closeStr;
         } catch {
           // ignore malformed JSON
         }
@@ -221,9 +129,17 @@ export default function VenueModal({
       }
     } else if (rawHours && typeof rawHours === 'object') {
       openStr =
-        rawHours.open_time || rawHours.open || rawHours.start || rawHours.openTime || openStr;
+        rawHours.open_time ||
+        rawHours.open ||
+        rawHours.start ||
+        rawHours.openTime ||
+        openStr;
       closeStr =
-        rawHours.close_time || rawHours.close || rawHours.end || rawHours.closeTime || closeStr;
+        rawHours.close_time ||
+        rawHours.close ||
+        rawHours.end ||
+        rawHours.closeTime ||
+        closeStr;
     }
 
     const openHour = parseInt(String(openStr).split(':')[0], 10);
@@ -286,12 +202,14 @@ export default function VenueModal({
     if (selectedSlots.length === 0) return;
     const firstSelectedBooked = slotBookings[selectedSlots[0]] || 0;
     if (firstSelectedBooked >= totalCourts) {
-      const firstOpen = ALL_BOOKING_SLOTS.find((s) => (slotBookings[s] || 0) < totalCourts);
+      const firstOpen = availableSlots.find(
+        (s) => (slotBookings[s] || 0) < totalCourts
+      );
       if (firstOpen) {
         setSelectedSlots([firstOpen]);
       }
     }
-  }, [slotBookings, totalCourts]);
+  }, [slotBookings, totalCourts, availableSlots, selectedSlots]);
 
   useEffect(() => {
     if (courtCount > maxAvailableCourts && maxAvailableCourts > 0) {
@@ -323,7 +241,8 @@ export default function VenueModal({
     selectedSlots.length > 0 &&
     maxAvailableCourts > 0 &&
     courtCount <= maxAvailableCourts &&
-    (user || (customerName.trim().length > 0 && customerEmail.trim().length > 0));
+    (user ||
+      (customerName.trim().length > 0 && customerEmail.trim().length > 0));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -344,7 +263,9 @@ export default function VenueModal({
     const timeSummary = selectedSlots.join(', ');
 
     const finalCustomerName = user
-      ? user.user_metadata?.full_name || user.email?.split('@')[0] || 'Logged In User'
+      ? user.user_metadata?.full_name ||
+        user.email?.split('@')[0] ||
+        'Logged In User'
       : customerName;
 
     const finalCustomerEmail = user ? user.email || '' : customerEmail;
@@ -384,14 +305,19 @@ export default function VenueModal({
     };
 
     setSubmitting(false);
-    const refreshedCounts = await bookingService.getOccupiedSlots(venue.id, date);
+    const refreshedCounts = await bookingService.getOccupiedSlots(
+      venue.id,
+      date
+    );
     setSlotBookings(refreshedCounts);
     onBookSuccess(newBooking);
   }
 
+  const facilities = Array.isArray(venue.facilities) ? venue.facilities : [];
+
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 transition-all duration-200 ease-out ${
+      className={`fixed inset-0 z-[1200] flex items-end justify-center sm:items-center sm:p-4 lg:p-6 transition-all duration-200 ease-out ${
         isVisible
           ? 'bg-black/65 backdrop-blur-xs opacity-100'
           : 'bg-black/0 backdrop-blur-none opacity-0'
@@ -399,150 +325,164 @@ export default function VenueModal({
       onClick={handleAnimatedClose}
     >
       <div
-        className={`relative z-10 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] sm:rounded-3xl shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative z-10 max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-t-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] sm:rounded-3xl shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isVisible
             ? 'translate-y-0 scale-100 opacity-100'
             : 'translate-y-5 scale-95 opacity-0'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative h-48 sm:h-56">
+        {/* TOP HERO BANNER */}
+        <div className="relative h-44 sm:h-56 w-full">
           <img
             src={venue.image || DEFAULT_VENUE_IMAGE}
             alt={venue.name}
             className="h-full w-full object-cover"
           />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
+
           <button
             type="button"
             onClick={handleAnimatedClose}
+            aria-label="Close venue modal"
             className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/95 dark:bg-[#141416]/95 text-[#0B0B0C] dark:text-white hover:bg-white dark:hover:bg-[#141416] shadow-md transition"
           >
             <X size={19} />
           </button>
-          <span className="absolute bottom-4 left-4 rounded-full bg-[#FF5A36] px-3 py-1.5 text-[10px] font-black tracking-widest text-white shadow-md">
-            {venue.sport.toUpperCase()}
-          </span>
-        </div>
 
-        <div className="grid gap-7 p-5 sm:grid-cols-[1fr_1.1fr] sm:p-8">
-          <div>
-            <p className="flex items-center gap-1 text-xs font-bold text-black/50 dark:text-white/60">
-              <MapPin size={14} className="text-[#FF5A36]" />
-              {venue.area}
-            </p>
-            <h2 className="mt-2 text-3xl font-black tracking-tight text-[#0B0B0C] dark:text-white">
-              {venue.name}
-            </h2>
-            <div className="mt-2 flex items-center gap-1 text-sm text-[#0B0B0C] dark:text-white">
-              <Star size={15} fill="#FF5A36" stroke="#FF5A36" />
-              <b>{venue.rating || 'New'}</b>
-              <span className="text-black/45 dark:text-white/50">
-                ({venue.reviews || 0} reviews)
+          <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <span className="inline-block rounded-full bg-[#FF5A36] px-3 py-1 text-[10px] font-black tracking-widest text-white shadow-md">
+                {venue.sport.toUpperCase()}
               </span>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-white drop-shadow-xs">
+                {venue.name}
+              </h2>
             </div>
 
-            <p className="mt-4 text-xs leading-5 text-black/60 dark:text-white/70">
-              {venue.description || 'No description provided.'}
-            </p>
+            <div className="flex items-center gap-2 rounded-full bg-black/65 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
+              <Star size={14} fill="#FF5A36" stroke="#FF5A36" />
+              <span>{venue.rating || 'New'}</span>
+              <span className="text-white/65">
+                ({venue.reviews || 0} reviews) · {venue.area}
+              </span>
+            </div>
+          </div>
+        </div>
 
-            <div className="mt-3 block sm:hidden">
+        {/* MAIN MODAL BODY */}
+        <div className="p-4 sm:p-7 lg:p-8 space-y-6">
+          {/* 1. ADDRESS FIRST (WITH EXTERNAL GOOGLE MAPS LINK, NO INTERACTIVE MAP) */}
+          <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#0B0B0C] p-4 sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-white/50">
+                  <MapPin size={13} className="text-[#FF5A36]" />
+                  Address · {venue.area || 'Bangkok'}
+                </span>
+                <p className="mt-1 text-xs sm:text-sm font-bold text-[#0B0B0C] dark:text-white leading-relaxed">
+                  {venue.address || `${venue.name}, ${venue.area || 'Bangkok'}, Thailand`}
+                </p>
+                {venue.description && (
+                  <p className="mt-1.5 text-xs text-black/55 dark:text-white/60">
+                    {venue.description}
+                  </p>
+                )}
+              </div>
+
               <a
                 href={googleMapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] transition"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start sm:self-center rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-4 py-2.5 text-xs font-extrabold text-[#FF5A36] shadow-2xs transition hover:border-[#FF5A36] hover:bg-[#FFF2EF] dark:hover:bg-[#FF5A36]/10"
               >
-                Open in Google Maps ↗
+                Open in Google Maps
+                <ExternalLink size={13} />
               </a>
-            </div>
-
-            <div className="mt-5 hidden sm:block">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-extrabold text-[#0B0B0C] dark:text-white uppercase">
-                  Address
-                </h3>
-                <a
-                  href={googleMapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] font-extrabold text-[#FF5A36] hover:underline"
-                >
-                  Open in Google Maps ↗
-                </a>
-              </div>
-              {venue.address && (
-                <p className="mb-2 text-xs text-black/60 dark:text-white/70">
-                  {venue.address}
-                </p>
-              )}
-              <div className="h-44 w-full overflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-[#F4F4F5] dark:bg-[#0B0B0C]">
-                <InteractiveVenueLeafletMap
-                  coords={resolvedCoords}
-                  venueName={venue.name}
-                  address={venue.address}
-                />
-              </div>
-            </div>
-
-            <h3 className="mt-5 text-xs font-extrabold text-[#0B0B0C] dark:text-white uppercase">
-              Facilities
-            </h3>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {(venue.facilities || []).map((f) => (
-                <span
-                  key={f}
-                  className="rounded-full bg-black/[0.05] dark:bg-[#0B0B0C] dark:border dark:border-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#0B0B0C] dark:text-white"
-                >
-                  {f}
-                </span>
-              ))}
             </div>
           </div>
 
+          {/* 2. FACILITIES */}
+          <div>
+            <h3 className="text-[11px] font-black uppercase tracking-wider text-black/50 dark:text-white/55">
+              Facilities
+            </h3>
+            {facilities.length > 0 ? (
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {facilities.map((f) => (
+                  <span
+                    key={f}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#0B0B0C] px-3 py-1.5 text-xs font-semibold text-[#0B0B0C] dark:text-white"
+                  >
+                    <Check size={12} className="text-[#FF5A36]" />
+                    {f}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1.5 text-xs text-black/45 dark:text-white/50">
+                Standard court amenities included.
+              </p>
+            )}
+          </div>
+
+          {/* 3. WIDE BOOKING FORM: HORIZONTAL TIMESLOTS -> COURTS -> ACCOUNT/GUEST -> CONFIRM */}
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl bg-[#FAFAFA] dark:bg-[#0B0B0C] p-5 border border-black/10 dark:border-white/10"
+            className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#0B0B0C] p-4 sm:p-6 space-y-6"
           >
-            <div className="flex items-end justify-between border-b border-black/10 dark:border-white/10 pb-3">
-              <h3 className="text-base font-black text-[#0B0B0C] dark:text-white">
-                Select Slots
-              </h3>
-              <p className="text-[#0B0B0C] dark:text-white">
-                <b className="text-lg">{money(venue.price)}</b>
-                <span className="text-xs text-black/45 dark:text-white/50">
-                  /hr/court
-                </span>
-              </p>
+            {/* Header + Date Picker + Hourly Price */}
+            <div className="flex flex-col gap-3 border-b border-black/10 dark:border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-lg font-black tracking-tight text-[#0B0B0C] dark:text-white">
+                  Select Slots
+                </h3>
+                <p className="text-xs text-black/50 dark:text-white/55">
+                  Tap one or multiple hourly slots below
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white focus-within:border-[#FF5A36]">
+                  <Calendar size={14} className="text-[#FF5A36]" />
+                  <input
+                    type="date"
+                    value={date}
+                    min={dateLabel(today)}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="bg-transparent text-xs font-extrabold text-[#0B0B0C] dark:text-white outline-none"
+                  />
+                </label>
+
+                <div className="rounded-xl bg-white dark:bg-[#141416] border border-black/10 dark:border-white/10 px-3.5 py-2 text-right">
+                  <b className="text-base sm:text-lg font-black text-[#0B0B0C] dark:text-white">
+                    {money(venue.price)}
+                  </b>
+                  <span className="text-[11px] font-medium text-black/45 dark:text-white/50">
+                    /hr/court
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <label className="mt-3 block text-xs font-bold text-black/55 dark:text-white/60 uppercase">
-              Date
-              <input
-                type="date"
-                value={date}
-                min={dateLabel(today)}
-                onChange={(e) => setDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] px-3 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
-              />
-            </label>
-
-            <div className="mt-3">
-              <div className="flex justify-between items-center mb-1.5">
-                <span className="text-xs font-bold text-black/55 dark:text-white/60 uppercase">
+            {/* HORIZONTAL TIMESLOTS (Swipeable horizontal strip on mobile, wide multi-column horizontal grid on desktop) */}
+            <div>
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-black/55 dark:text-white/60">
                   Time Slot(s)
                 </span>
                 {loadingAvailability ? (
-                  <span className="text-[10px] text-black/40 dark:text-white/50 font-semibold">
-                    Checking...
+                  <span className="text-[11px] font-semibold text-black/45 dark:text-white/50">
+                    Checking availability...
                   </span>
                 ) : (
-                  <span className="text-[10px] font-extrabold text-[#FF5A36] bg-[#FFF2EF] dark:bg-[#FF5A36]/15 px-2 py-0.5 rounded-full">
+                  <span className="rounded-full bg-[#FFF2EF] dark:bg-[#FF5A36]/15 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FF5A36]">
                     Multi-select active
                   </span>
                 )}
               </div>
 
-              <div className="max-h-40 overflow-y-auto grid grid-cols-2 gap-1.5 p-1 border border-black/10 dark:border-white/10 rounded-xl bg-white dark:bg-[#141416]">
+              <div className="flex gap-2.5 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:overflow-visible sm:pb-0">
                 {availableSlots.map((slot) => {
                   const isSelected = selectedSlots.includes(slot);
                   const booked = slotBookings[slot] || 0;
@@ -555,128 +495,162 @@ export default function VenueModal({
                       key={slot}
                       disabled={isFull}
                       onClick={() => toggleSlot(slot)}
-                      className={`relative rounded-lg py-2 px-2 text-xs font-bold transition text-center flex flex-col items-center justify-center ${
+                      className={`min-w-[132px] sm:min-w-0 shrink-0 snap-start rounded-xl border px-3 py-3 text-center transition flex flex-col items-center justify-center ${
                         isFull
-                          ? 'bg-black/[0.04] dark:bg-white/5 text-black/30 dark:text-white/30 opacity-50 cursor-not-allowed line-through'
+                          ? 'border-black/5 dark:border-white/5 bg-black/[0.03] dark:bg-white/5 text-black/30 dark:text-white/30 opacity-50 cursor-not-allowed line-through'
                           : isSelected
-                          ? 'bg-[#0B0B0C] dark:bg-[#FF5A36] text-white shadow-sm'
-                          : 'bg-[#FAFAFA] dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white hover:bg-black/5 dark:hover:bg-white/10'
+                          ? 'border-[#0B0B0C] dark:border-[#FF5A36] bg-[#0B0B0C] dark:bg-[#FF5A36] text-white shadow-sm'
+                          : 'border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36]'
                       }`}
                     >
-                      <span>
+                      <span className="text-xs font-extrabold whitespace-nowrap">
                         {slot} {isSelected && '✓'}
                       </span>
-                      <span className="text-[9px] font-normal opacity-80 mt-0.5">
-                        {isFull ? 'Full' : `${remaining} courts available`}
+                      <span
+                        className={`mt-1 text-[10px] font-medium ${
+                          isSelected
+                            ? 'text-white/85'
+                            : 'text-black/50 dark:text-white/50'
+                        }`}
+                      >
+                        {isFull
+                          ? 'Full'
+                          : `${remaining} court${remaining === 1 ? '' : 's'} left`}
                       </span>
                     </button>
                   );
                 })}
               </div>
+              <p className="mt-1.5 text-[10px] font-medium text-black/40 dark:text-white/45 sm:hidden">
+                Swipe horizontally to view all time slots →
+              </p>
             </div>
 
-            <div className="mt-3 border-t border-black/10 dark:border-white/10 pt-3">
-              <div className="flex items-center justify-between">
+            {/* RIGHT BELOW TIMESLOTS: 1) COURTS COUNT  2) ACCOUNT OR GUEST INFO */}
+            <div className="grid gap-4 border-t border-black/10 dark:border-white/10 pt-5 md:grid-cols-[260px_1fr]">
+              {/* Number of Courts */}
+              <div className="flex items-center justify-between rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-4">
                 <div>
-                  <label className="text-xs font-bold text-black/70 dark:text-white/80 uppercase block">
-                    Courts
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-black/70 dark:text-white/80">
+                    Number of Courts
                   </label>
-                  <span className="text-[10px] text-black/40 dark:text-white/50">
-                    Max {maxAvailableCourts} for selected time
+                  <span className="mt-0.5 block text-[11px] text-black/45 dark:text-white/50">
+                    Max {maxAvailableCourts} available
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
+
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
                     disabled={courtCount <= 1}
                     onClick={() => setCourtCount((prev) => Math.max(1, prev - 1))}
-                    className="h-7 w-7 rounded-lg border border-black/15 dark:border-white/10 bg-white dark:bg-[#141416] font-extrabold text-xs text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] disabled:opacity-40"
+                    aria-label="Decrease courts"
+                    className="grid h-9 w-9 place-items-center rounded-xl border border-black/15 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] disabled:opacity-40 transition"
                   >
-                    -
+                    <Minus size={14} />
                   </button>
-                  <span className="w-5 text-center text-xs font-extrabold text-[#0B0B0C] dark:text-white">
+                  <span className="w-6 text-center text-sm font-black text-[#0B0B0C] dark:text-white">
                     {courtCount}
                   </span>
                   <button
                     type="button"
-                    disabled={courtCount >= maxAvailableCourts || maxAvailableCourts === 0}
-                    onClick={() =>
-                      setCourtCount((prev) => Math.min(maxAvailableCourts, prev + 1))
+                    disabled={
+                      courtCount >= maxAvailableCourts || maxAvailableCourts === 0
                     }
-                    className="h-7 w-7 rounded-lg border border-black/15 dark:border-white/10 bg-white dark:bg-[#141416] font-extrabold text-xs text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] disabled:opacity-40"
+                    onClick={() =>
+                      setCourtCount((prev) =>
+                        Math.min(maxAvailableCourts, prev + 1)
+                      )
+                    }
+                    aria-label="Increase courts"
+                    className="grid h-9 w-9 place-items-center rounded-xl border border-black/15 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] disabled:opacity-40 transition"
                   >
-                    +
+                    <Plus size={14} />
                   </button>
                 </div>
               </div>
-            </div>
 
-            <div className="mt-3 border-t border-black/10 dark:border-white/10 pt-3">
-              {user ? (
-                <div className="flex items-center justify-between rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] px-3 py-2 text-xs">
-                  <div className="min-w-0 pr-2">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-black/40 dark:text-white/50">
-                      Booking as
-                    </p>
-                    <p className="truncate font-bold text-[#0B0B0C] dark:text-white">
-                      {user.user_metadata?.full_name || user.email}
-                    </p>
+              {/* Fast Booking with Account Credentials OR Guest Information */}
+              <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-4">
+                {user ? (
+                  <div className="flex h-full items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#FF5A36]">
+                        <Sparkles size={11} /> Fast Booking · Account Linked
+                      </p>
+                      <p className="mt-1 truncate text-sm font-extrabold text-[#0B0B0C] dark:text-white">
+                        {user.user_metadata?.full_name ||
+                          user.email?.split('@')[0]}
+                      </p>
+                      <p className="truncate text-xs text-black/50 dark:text-white/55">
+                        {user.email}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[#FF5A36] px-3 py-1 text-[11px] font-black text-white">
+                      ✓ Ready
+                    </span>
                   </div>
-                  <span className="shrink-0 rounded-full bg-[#FF5A36] px-2.5 py-0.5 text-[10px] font-black text-white">
-                    ✓ Logged In
-                  </span>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-black/50 dark:text-white/60">
-                    Guest Information
-                  </p>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Name *"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] px-3 py-2 text-xs text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Email *"
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] px-3 py-2 text-xs text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
-                  />
-                </div>
-              )}
+                ) : (
+                  <div>
+                    <p className="text-[11px] font-black uppercase tracking-wider text-black/55 dark:text-white/60">
+                      Guest Information
+                    </p>
+                    <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Full name *"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        className="w-full rounded-xl border border-black/15 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs font-medium text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
+                      />
+                      <input
+                        type="email"
+                        required
+                        placeholder="Email address *"
+                        value={customerEmail}
+                        onChange={(e) => setCustomerEmail(e.target.value)}
+                        className="w-full rounded-xl border border-black/15 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs font-medium text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {errorMsg && (
-              <p className="mt-2 text-xs font-bold text-red-600 dark:text-red-400">
+              <p className="text-xs font-bold text-red-600 dark:text-red-400">
                 {errorMsg}
               </p>
             )}
 
-            <div className="mt-3 rounded-xl bg-[#FFF2EF] dark:bg-[#FF5A36]/12 border border-[#FF5A36]/20 p-2.5 text-xs text-[#0B0B0C] dark:text-white space-y-0.5">
-              <div className="flex justify-between font-medium text-[11px] text-black/65 dark:text-white/70">
-                <span>
-                  {totalHours} hr(s) × {courtCount} court(s)
-                </span>
-                <span>{money(venue.price)}/hr</span>
+            {/* TOTAL FEE + CONFIRM BOOKING CTA */}
+            <div className="flex flex-col gap-3 rounded-2xl border border-[#FF5A36]/25 bg-[#FFF2EF] dark:bg-[#FF5A36]/12 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold text-black/65 dark:text-white/70">
+                  {totalHours} hr{totalHours > 1 ? 's' : ''} × {courtCount} court
+                  {courtCount > 1 ? 's' : ''} · {money(venue.price)}/hr
+                </p>
+                <div className="mt-0.5 flex items-baseline gap-2">
+                  <span className="text-sm font-black text-[#0B0B0C] dark:text-white">
+                    Total Fee:
+                  </span>
+                  <span className="text-xl font-black text-[#FF5A36]">
+                    {money(totalPrice)}
+                  </span>
+                </div>
               </div>
-              <div className="flex justify-between items-center font-black text-sm pt-0.5 border-t border-black/10 dark:border-white/10">
-                <span>Total Fee</span>
-                <span className="text-base text-[#FF5A36]">{money(totalPrice)}</span>
-              </div>
-            </div>
 
-            <button
-              type="submit"
-              disabled={!isFormValid || submitting}
-              className="mt-3 w-full rounded-full bg-[#FF5A36] py-3 text-xs font-black text-white shadow-md shadow-[#FF5A36]/25 transition hover:bg-[#E54724] disabled:opacity-50"
-            >
-              {submitting ? 'Processing...' : `Confirm Booking (${money(totalPrice)})`}
-            </button>
+              <button
+                type="submit"
+                disabled={!isFormValid || submitting}
+                className="w-full sm:w-auto rounded-xl bg-[#FF5A36] px-7 py-3.5 text-xs sm:text-sm font-black text-white shadow-lg shadow-[#FF5A36]/25 transition hover:bg-[#E54724] disabled:opacity-50"
+              >
+                {submitting
+                  ? 'Processing...'
+                  : `Confirm Booking (${money(totalPrice)})`}
+              </button>
+            </div>
           </form>
         </div>
       </div>
