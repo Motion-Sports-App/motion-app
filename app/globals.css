@@ -4,6 +4,9 @@
 
 :root {
   color-scheme: light;
+  --motion-accent: #ff5a36;
+  --motion-accent-hover: #e54724;
+  --motion-accent-soft: #fff2ef;
 }
 
 html.dark {
@@ -20,14 +23,14 @@ html {
 
 body {
   margin: 0;
-  background: #f7f8f4;
-  color: #101310;
+  background: #ffffff;
+  color: #0b0b0c;
   font-family: Arial, Helvetica, sans-serif;
 }
 
 html.dark body {
-  background: #0B0B0C;
-  color: #F7F8F4;
+  background: #0b0b0c;
+  color: #ffffff;
 }
 
 button,
@@ -41,14 +44,9 @@ button {
   cursor: pointer;
 }
 
-html.dark select option {
-  background: #16171A;
-  color: #F7F8F4;
-}
-
 ::selection {
-  background: #d8ff3e;
-  color: #101310;
+  background: #ff5a36;
+  color: #ffffff;
 }
 
 @layer base {
@@ -75,8 +73,7 @@ html.dark select option {
     transform: translateY(1px) scale(0.975);
   }
 
-  /* 2. Word-only buttons (no background & no border, or underlined text actions):
-        make the words themselves bounce up on hover and press down on click */
+  /* 2. Word-only buttons: bounce up on hover and dip down on click */
   button:not(:disabled).underline,
   button:not(:disabled).btn-text-bounce,
   a.btn-text-bounce,
@@ -177,4 +174,224 @@ html.dark select option {
   .animate-modal-panel-out {
     animation: motionModalSpringOut 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
+}
+
+/* 4. Map Stacking Isolation (keeps Leaflet pins & "Search this area" below modals/nav) */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0 !important;
+}
+
+/* 5. Unified Black / White / Reddish-Orange Brand Accents */
+.bg-\[\#d8ff3e\],
+.dark .dark\:bg-\[\#d8ff3e\] {
+  background-color: #ff5a36 !important;
+  color: #ffffff !important;
+}
+
+.hover\:bg-\[\#c9f02e\]:hover,
+.hover\:bg-\[\#d8ff3e\]:hover {
+  background-color: #e54724 !important;
+  color: #ffffff !important;
+}
+
+.text-\[\#d8ff3e\],
+.dark .dark\:text-\[\#d8ff3e\] {
+  color: #ff5a36 !important;
+}
+
+.border-\[\#d8ff3e\],
+.dark .dark\:border-\[\#d8ff3e\] {
+  border-color: #ff5a36 !important;
+}
+
+.bg-\[\#101310\] {
+  background-color: #0b0b0c !important;
+}
+
+.text-\[\#5d7112\],
+.text-\[\#81971d\],
+.text-\[\#7b941c\],
+.text-\[\#758e1b\] {
+  color: #e54724 !important;
+}
+
+/* 6. Light Mode (html:not(.dark)) Contrast Guardrails
+   Preserves white text inside dark sections (Hero, Why Motion, Footer, [data-surface="dark"]) */
+html:not(.dark) .bg-\[\#f7f8f4\] {
+  background-color: #ffffff !important;
+}
+
+html:not(.dark) .bg-\[\#edf5d2\],
+html:not(.dark) .bg-\[\#eef7cf\] {
+  background-color: #fff2ef !important;
+}
+
+html:not(.dark) .text-\[\#101310\] {
+  color: #0b0b0c !important;
+}
+
+html:not(.dark) body input:not([type='checkbox']):not([type='radio']),
+html:not(.dark) body select,
+html:not(.dark) body textarea {
+  color: #0b0b0c !important;
+}
+
+html:not(.dark) body select option {
+  background-color: #ffffff !important;
+  color: #0b0b0c !important;
+}
+
+html:not(.dark) body input::placeholder,
+html:not(.dark) body textarea::placeholder {
+  color: rgba(11, 11, 12, 0.48) !important;
+  opacity: 1 !important;
+}
+
+/* Only flip white text when placed directly on a light background element */
+html:not(.dark) .bg-white.text-white,
+html:not(.dark) .bg-\[\#FAFAFA\].text-white,
+html:not(.dark) .bg-\[\#fafafa\].text-white,
+html:not(.dark) .bg-\[\#f7f8f4\].text-white,
+html:not(.dark) .bg-gray-50.text-white,
+html:not(.dark) .bg-gray-100.text-white,
+html:not(.dark) .bg-zinc-50.text-white,
+html:not(.dark) .bg-zinc-100.text-white,
+html:not(.dark) [data-surface='light'] .text-white:not(.bg-\[\#FF5A36\]):not(.bg-\[\#0B0B0C\]):not(.bg-\[\#141416\]):not(.bg-black) {
+  color: #0b0b0c !important;
+}
+
+/* 7. Dark Mode (html.dark) Contrast Guardrails */
+html.dark .bg-white:not([class*='dark:bg-']),
+html.dark .bg-white\/95:not([class*='dark:bg-']),
+html.dark .bg-white\/90:not([class*='dark:bg-']),
+html.dark .bg-white\/80:not([class*='dark:bg-']),
+html.dark .bg-\[\#f7f8f4\]:not([class*='dark:bg-']),
+html.dark .bg-\[\#FAFAFA\]:not([class*='dark:bg-']),
+html.dark .bg-\[\#fafafa\]:not([class*='dark:bg-']),
+html.dark .bg-gray-50:not([class*='dark:bg-']),
+html.dark .bg-gray-100:not([class*='dark:bg-']),
+html.dark .bg-zinc-50:not([class*='dark:bg-']),
+html.dark .bg-zinc-100:not([class*='dark:bg-']),
+html.dark .bg-neutral-50:not([class*='dark:bg-']),
+html.dark .bg-neutral-100:not([class*='dark:bg-']),
+html.dark .bg-slate-50:not([class*='dark:bg-']),
+html.dark .bg-slate-100:not([class*='dark:bg-']) {
+  background-color: #1c1c20 !important;
+  color: #f7f8f4 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+html.dark .bg-\[\#f2f4ed\]:not([class*='dark:bg-']),
+html.dark .bg-gray-200:not([class*='dark:bg-']),
+html.dark .bg-zinc-200:not([class*='dark:bg-']),
+html.dark .bg-neutral-200:not([class*='dark:bg-']) {
+  background-color: #25252b !important;
+  color: #f7f8f4 !important;
+}
+
+html.dark .bg-\[\#edf5d2\]:not([class*='dark:bg-']),
+html.dark .bg-\[\#eef7cf\]:not([class*='dark:bg-']),
+html.dark .bg-\[\#FFF2EF\]:not([class*='dark:bg-']),
+html.dark .bg-\[\#fff2ef\]:not([class*='dark:bg-']) {
+  background-color: rgba(255, 90, 54, 0.16) !important;
+  color: #f7f8f4 !important;
+}
+
+/* Dark headings & primary body text become crisp off-white in Dark Mode */
+html.dark .text-black:not([class*='dark:text-']),
+html.dark .text-\[\#0B0B0C\]:not([class*='dark:text-']),
+html.dark .text-\[\#0b0b0c\]:not([class*='dark:text-']),
+html.dark .text-\[\#101310\]:not([class*='dark:text-']),
+html.dark .text-gray-950:not([class*='dark:text-']),
+html.dark .text-gray-900:not([class*='dark:text-']),
+html.dark .text-gray-800:not([class*='dark:text-']),
+html.dark .text-zinc-950:not([class*='dark:text-']),
+html.dark .text-zinc-900:not([class*='dark:text-']),
+html.dark .text-zinc-800:not([class*='dark:text-']),
+html.dark .text-neutral-950:not([class*='dark:text-']),
+html.dark .text-neutral-900:not([class*='dark:text-']),
+html.dark .text-neutral-800:not([class*='dark:text-']),
+html.dark .text-slate-950:not([class*='dark:text-']),
+html.dark .text-slate-900:not([class*='dark:text-']),
+html.dark .text-slate-800:not([class*='dark:text-']) {
+  color: #f7f8f4 !important;
+}
+
+/* Muted dark text becomes legible secondary light text in Dark Mode */
+html.dark .text-gray-700:not([class*='dark:text-']),
+html.dark .text-gray-600:not([class*='dark:text-']),
+html.dark .text-gray-500:not([class*='dark:text-']),
+html.dark .text-zinc-700:not([class*='dark:text-']),
+html.dark .text-zinc-600:not([class*='dark:text-']),
+html.dark .text-zinc-500:not([class*='dark:text-']),
+html.dark .text-neutral-700:not([class*='dark:text-']),
+html.dark .text-neutral-600:not([class*='dark:text-']),
+html.dark .text-neutral-500:not([class*='dark:text-']),
+html.dark .text-slate-700:not([class*='dark:text-']),
+html.dark .text-slate-600:not([class*='dark:text-']),
+html.dark .text-slate-500:not([class*='dark:text-']),
+html.dark .text-black\/75:not([class*='dark:text-']),
+html.dark .text-black\/70:not([class*='dark:text-']),
+html.dark .text-black\/65:not([class*='dark:text-']),
+html.dark .text-black\/60:not([class*='dark:text-']),
+html.dark .text-black\/55:not([class*='dark:text-']),
+html.dark .text-black\/50:not([class*='dark:text-']),
+html.dark .text-black\/45:not([class*='dark:text-']),
+html.dark .text-black\/40:not([class*='dark:text-']) {
+  color: rgba(247, 248, 244, 0.72) !important;
+}
+
+/* Unpaired dark borders become visible light borders in Dark Mode */
+html.dark .border-black\/10:not([class*='dark:border-']),
+html.dark .border-black\/12:not([class*='dark:border-']),
+html.dark .border-black\/15:not([class*='dark:border-']),
+html.dark .border-black\/20:not([class*='dark:border-']),
+html.dark .border-gray-200:not([class*='dark:border-']),
+html.dark .border-gray-300:not([class*='dark:border-']),
+html.dark .border-zinc-200:not([class*='dark:border-']),
+html.dark .border-zinc-300:not([class*='dark:border-']),
+html.dark .border-neutral-200:not([class*='dark:border-']),
+html.dark .border-neutral-300:not([class*='dark:border-']) {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* High-specificity Dark Mode form controls (fixes Operating Hours <select> & inputs) */
+html.dark body input:not([type='checkbox']):not([type='radio']):not([class*='dark:bg-white']):not([class*='dark:bg-\[\#F7F8F4\]']):not([class*='dark:bg-\[\#f7f8f4\]']),
+html.dark body select:not([class*='dark:bg-white']):not([class*='dark:bg-\[\#F7F8F4\]']):not([class*='dark:bg-\[\#f7f8f4\]']),
+html.dark body textarea:not([class*='dark:bg-white']):not([class*='dark:bg-\[\#F7F8F4\]']):not([class*='dark:bg-\[\#f7f8f4\]']) {
+  background-color: #25252b !important;
+  color: #f7f8f4 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+html.dark body select option {
+  background-color: #1c1c20 !important;
+  color: #f7f8f4 !important;
+}
+
+html.dark body input::placeholder,
+html.dark body textarea::placeholder {
+  color: rgba(247, 248, 244, 0.48) !important;
+  opacity: 1 !important;
+}
+
+/* Any element explicitly kept white/light in Dark Mode MUST have dark text */
+html.dark [class*='dark:bg-white'],
+html.dark [class*='dark:bg-\[\#F7F8F4\]'],
+html.dark [class*='dark:bg-\[\#f7f8f4\]'],
+html.dark [class*='dark:bg-gray-100'],
+html.dark [class*='dark:bg-zinc-100'],
+html.dark [class*='dark:bg-white'] *,
+html.dark [class*='dark:bg-\[\#F7F8F4\]'] *,
+html.dark [class*='dark:bg-\[\#f7f8f4\]'] * {
+  color: #0b0b0c !important;
+}
+
+html.dark input[class*='dark:bg-white']::placeholder,
+html.dark textarea[class*='dark:bg-white']::placeholder,
+html.dark [class*='dark:bg-white'] input::placeholder,
+html.dark [class*='dark:bg-white'] textarea::placeholder {
+  color: rgba(11, 11, 12, 0.5) !important;
+  opacity: 1 !important;
 }

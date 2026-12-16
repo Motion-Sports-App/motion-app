@@ -2,16 +2,34 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDownRight,
+  Activity,
   ArrowRight,
+  ArrowUpRight,
+  Award,
+  Building2,
+  Calendar,
+  Car,
+  Check,
   ChevronDown,
+  Clock,
+  Crosshair,
+  Heart,
   MapPin,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Star,
+  Tag,
+  Trophy,
+  UserCheck,
   Users,
+  Wind,
   Zap,
-  Check,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { venueService } from '@/lib/services/venueService';
@@ -20,10 +38,16 @@ import { profileService, type UserProfile } from '@/lib/services/profileService'
 import { SPORTS_LIST, DEFAULT_VENUE_IMAGE } from '@/lib/constants';
 import { useBrowserHistorySync } from '@/hooks/useBrowserHistoryState';
 import type { Sport, Venue } from '@/lib/data';
+import {
+  BANGKOK_DEFAULT,
+  ensureLeaflet,
+  getImmediateVenueCoords,
+  resolveVenueCoords,
+  type LatLng,
+} from '@/lib/venueCoords';
 
 import Navbar from '@/components/Navbar';
 import AuthModal from '@/components/AuthModal';
-import VenueCard from '@/components/VenueCard';
 import VenueModal from '@/components/VenueModal';
 import UserBookingsView from '@/components/UserBookingsView';
 import Dashboard from '@/components/Dashboard';
@@ -96,10 +120,38 @@ export default function Home() {
   const [authLoading, setAuthLoading] = useState(true);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Filters & Sort
   const [activeSport, setActiveSport] = useState<Sport>('All sports');
   const [query, setQuery] = useState('');
   const [area, setArea] = useState('Anywhere in Bangkok');
   const [maxPrice, setMaxPrice] = useState('Any price');
+  const [heroTimeWindow, setHeroTimeWindow] = useState('18:00 - 20:00');
+  const [quickTag, setQuickTag] = useState<string | null>(null);
+  const [favoriteVenueIds, setFavoriteVenueIds] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<'recommended' | 'price-asc' | 'price-desc'>(
+    'price-asc'
+  );
+
+  // Split-screen Map & Exact Coordinates State
+  const [focusedVenueId, setFocusedVenueId] = useState<string | null>(null);
+  const [resolvedCoordsMap, setResolvedCoordsMap] = useState<Record<string, LatLng>>({});
+  const [deviceCoords, setDeviceCoords] = useState<LatLng | null>(null);
+  const [mapBoundsFilter, setMapBoundsFilter] = useState<{
+    north: number;
+    south: number;
+    east: number;
+    west: number;
+  } | null>(null);
+  const [mapMoved, setMapMoved] = useState(false);
+  const [mapExpanded, setMapExpanded] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<any>(null);
+  const markersLayerRef = useRef<any>(null);
+  const userMarkerRef = useRef<any>(null);
+
   const [selected, setSelected] = useState<Venue | null>(null);
   const [selectedDate, setSelectedDate] = useState(dateLabel(today));
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -107,7 +159,6 @@ export default function Home() {
   const [isConfirmedVisible, setIsConfirmedVisible] = useState(false);
   const [lobbyPrefill, setLobbyPrefill] = useState<LobbyDraftPrefill | null>(null);
 
-  // Unified View State synced with browser history + URL/localStorage so refresh never flashes home
   const [activeView, setActiveView] = useState<ActiveView>(getInitialView);
   const [partnerMode, setPartnerMode] = useState<
     'venue_form' | 'coach_form' | 'apply_venue'
@@ -117,6 +168,34 @@ export default function Home() {
 
   const venuesRef = useRef<Venue[]>([]);
   venuesRef.current = venues;
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const savedFavs = JSON.parse(
+          window.localStorage.getItem('motion_favorite_venues') || '[]'
+        );
+        if (Array.isArray(savedFavs)) setFavoriteVenueIds(savedFavs);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, []);
+
+  const handleToggleFavorite = useCallback((venueId: string) => {
+    setFavoriteVenueIds((prev) => {
+      const next = prev.includes(venueId)
+        ? prev.filter((id) => id !== venueId)
+        : [...prev, venueId];
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(
+          'motion_favorite_venues',
+          JSON.stringify(next)
+        );
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (confirmed) {
@@ -207,7 +286,6 @@ export default function Home() {
     }
   };
 
-  // Resolve session + profile atomically so neither Navbar nor MotionFeed flashes stale UI
   useEffect(() => {
     let isMounted = true;
 
@@ -288,6 +366,34 @@ export default function Home() {
     loadVenues();
   }, []);
 
+  // Resolve exact coordinates for venues in the background using the shared VenueModal pipeline
+  useEffect(() => {
+    if (!venues.length) return;
+    let cancelled = false;
+
+    const hydrateExactCoords = async () => {
+      for (const v of venues) {
+        if (cancelled) return;
+        const id = String(v.id);
+        const exact = await resolveVenueCoords(v as any);
+        if (!cancelled && exact) {
+          setResolvedCoordsMap((prev) => {
+            const existing = prev[id];
+            if (existing && existing.lat === exact.lat && existing.lng === exact.lng) {
+              return prev;
+            }
+            return { ...prev, [id]: exact };
+          });
+        }
+      }
+    };
+
+    hydrateExactCoords();
+    return () => {
+      cancelled = true;
+    };
+  }, [venues]);
+
   const handleCancelBooking = async (id: string) => {
     setBookings((old) =>
       old.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b))
@@ -300,43 +406,333 @@ export default function Home() {
     setQuery('');
     setArea('Anywhere in Bangkok');
     setMaxPrice('Any price');
+    setQuickTag(null);
+    setMapBoundsFilter(null);
   };
 
   const hasActiveFilters =
     activeSport !== 'All sports' ||
     query.trim() !== '' ||
     area !== 'Anywhere in Bangkok' ||
-    maxPrice !== 'Any price';
+    maxPrice !== 'Any price' ||
+    quickTag !== null ||
+    mapBoundsFilter !== null;
 
   const filtered = useMemo(() => {
-    return venues.filter((v) => {
+    const matches = venues.filter((v) => {
       const sportMatch = activeSport === 'All sports' || v.sport === activeSport;
       const q = query.trim().toLowerCase();
 
       const facilitiesList = Array.isArray(v.facilities) ? v.facilities.join(' ') : '';
-      const queryMatch =
-        !q ||
-        `${v.name || ''} ${v.sport || ''} ${v.area || ''} ${facilitiesList}`
-          .toLowerCase()
-          .includes(q);
+      const haystack =
+        `${v.name || ''} ${v.sport || ''} ${v.area || ''} ${facilitiesList}`.toLowerCase();
+
+      const queryMatch = !q || haystack.includes(q);
       const areaMatch =
         area === 'Anywhere in Bangkok' ||
         (v.area && v.area.toLowerCase().includes(area.toLowerCase()));
       const priceMatch =
         maxPrice === 'Any price' || (v.price && v.price <= Number(maxPrice));
 
-      return sportMatch && queryMatch && areaMatch && priceMatch;
+      let quickTagMatch = true;
+      if (quickTag === 'Air conditioning') {
+        quickTagMatch =
+          haystack.includes('air') ||
+          haystack.includes('ac') ||
+          haystack.includes('indoor');
+      } else if (quickTag === 'Parking') {
+        quickTagMatch = haystack.includes('parking');
+      } else if (quickTag === 'Under ฿300/hr') {
+        quickTagMatch = Boolean(v.price && v.price <= 300);
+      } else if (quickTag === 'Coaching') {
+        quickTagMatch =
+          haystack.includes('coach') || haystack.includes('training');
+      } else if (quickTag === 'Favourites') {
+        quickTagMatch = favoriteVenueIds.includes(String(v.id));
+      }
+
+      return sportMatch && queryMatch && areaMatch && priceMatch && quickTagMatch;
     });
-  }, [venues, activeSport, query, area, maxPrice]);
+
+    if (sortBy === 'price-asc') {
+      return [...matches].sort((a, b) => (a.price || 0) - (b.price || 0));
+    }
+    if (sortBy === 'price-desc') {
+      return [...matches].sort((a, b) => (b.price || 0) - (a.price || 0));
+    }
+    return matches;
+  }, [venues, activeSport, query, area, maxPrice, quickTag, favoriteVenueIds, sortBy]);
+
+  // Attach exact resolved coordinates (falling back immediately to DB/URL/area coords)
+  const mappedVenues = useMemo(() => {
+    const withCoords = filtered.map((v, idx) => {
+      const exact = resolvedCoordsMap[String(v.id)];
+      const coords = exact ?? getImmediateVenueCoords(v, idx);
+      return { venue: v, coords };
+    });
+
+    if (!mapBoundsFilter) return withCoords;
+    return withCoords.filter(
+      ({ coords }) =>
+        coords.lat <= mapBoundsFilter.north &&
+        coords.lat >= mapBoundsFilter.south &&
+        coords.lng <= mapBoundsFilter.east &&
+        coords.lng >= mapBoundsFilter.west
+    );
+  }, [filtered, resolvedCoordsMap, mapBoundsFilter]);
+
+  const focusedItem = useMemo(() => {
+    if (!mappedVenues.length) return null;
+    return (
+      mappedVenues.find((m) => String(m.venue.id) === String(focusedVenueId)) ||
+      mappedVenues[0]
+    );
+  }, [mappedVenues, focusedVenueId]);
+
+  useEffect(() => {
+    if (!mappedVenues.length) {
+      setFocusedVenueId(null);
+      return;
+    }
+    const stillVisible = mappedVenues.some(
+      (m) => String(m.venue.id) === String(focusedVenueId)
+    );
+    if (!stillVisible) {
+      setFocusedVenueId(String(mappedVenues[0].venue.id));
+    }
+  }, [mappedVenues, focusedVenueId]);
+
+  // Initialize Leaflet interactive map centered on the current device's location
+  useEffect(() => {
+    if (activeView !== 'home' || loading) return;
+    let cancelled = false;
+
+    ensureLeaflet()
+      .then((L) => {
+        if (cancelled || !L || !mapContainerRef.current || mapInstanceRef.current) {
+          return;
+        }
+
+        const map = L.map(mapContainerRef.current, {
+          center: [BANGKOK_DEFAULT.lat, BANGKOK_DEFAULT.lng],
+          zoom: 12,
+          zoomControl: false,
+          attributionControl: true,
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19,
+        }).addTo(map);
+
+        const layer = L.layerGroup().addTo(map);
+
+        map.on('dragend zoomend', () => {
+          setMapMoved(true);
+        });
+
+        mapInstanceRef.current = map;
+        markersLayerRef.current = layer;
+        setMapReady(true);
+
+        if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              if (cancelled || !mapInstanceRef.current) return;
+              const coords: LatLng = {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+              };
+              setDeviceCoords(coords);
+              mapInstanceRef.current.setView([coords.lat, coords.lng], 13, {
+                animate: true,
+              });
+            },
+            () => {
+              // Keep Bangkok center if geolocation is denied/unavailable
+            },
+            { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 }
+          );
+        }
+      })
+      .catch((err) => console.error('Map load error:', err));
+
+    return () => {
+      cancelled = true;
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+        markersLayerRef.current = null;
+        userMarkerRef.current = null;
+        setMapReady(false);
+      }
+    };
+  }, [activeView, loading]);
+
+  // Render current device location dot
+  useEffect(() => {
+    const L = (window as any).L;
+    const map = mapInstanceRef.current;
+    if (!mapReady || !L || !map || !deviceCoords) return;
+
+    if (userMarkerRef.current) userMarkerRef.current.remove();
+
+    const deviceIcon = L.divIcon({
+      className: 'motion-device-location',
+      html: `
+        <div style="position:relative;width:22px;height:22px;display:flex;align-items:center;justify-content:center;">
+          <span style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(255,90,54,0.24);"></span>
+          <span style="width:13px;height:13px;border-radius:9999px;background:#FF5A36;border:2.5px solid #FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,0.35);"></span>
+        </div>
+      `,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    });
+
+    userMarkerRef.current = L.marker([deviceCoords.lat, deviceCoords.lng], {
+      icon: deviceIcon,
+      zIndexOffset: 900,
+    })
+      .addTo(map)
+      .bindTooltip('You are here', { direction: 'top', offset: [0, -8] });
+  }, [mapReady, deviceCoords]);
+
+  // Render venue price pins and pinpoint the selected venue
+  useEffect(() => {
+    const L = (window as any).L;
+    const map = mapInstanceRef.current;
+    const layer = markersLayerRef.current;
+    if (!mapReady || !L || !map || !layer) return;
+
+    layer.clearLayers();
+
+    mappedVenues.forEach(({ venue, coords }) => {
+      const isFocused = String(venue.id) === String(focusedItem?.venue.id);
+      const priceText = money(venue.price);
+
+      const pillHtml = isFocused
+        ? `<div style="
+            position:relative;display:inline-flex;align-items:center;gap:4px;
+            background:#FF5A36;color:#FFFFFF;
+            border:2px solid #0B0B0C;
+            border-radius:9999px;padding:5px 12px;
+            font-size:11px;font-weight:900;letter-spacing:-0.02em;
+            box-shadow:0 8px 20px rgba(255,90,54,0.45);
+            white-space:nowrap;cursor:pointer;transform:scale(1.08);
+          ">⚡ ${priceText}</div>`
+        : `<div style="
+            display:inline-flex;align-items:center;
+            background:#FFFFFF;color:#0B0B0C;
+            border:1px solid rgba(11,11,12,0.18);
+            border-radius:9999px;padding:4px 10px;
+            font-size:11px;font-weight:800;letter-spacing:-0.02em;
+            box-shadow:0 3px 10px rgba(0,0,0,0.12);
+            white-space:nowrap;cursor:pointer;
+          ">${priceText}</div>`;
+
+      const icon = L.divIcon({
+        className: 'motion-venue-pin',
+        html: pillHtml,
+        iconSize: [76, 30],
+        iconAnchor: [38, 15],
+      });
+
+      const marker = L.marker([coords.lat, coords.lng], {
+        icon,
+        zIndexOffset: isFocused ? 850 : 100,
+      });
+
+      marker.on('click', () => {
+        setFocusedVenueId(String(venue.id));
+        map.flyTo([coords.lat, coords.lng], Math.max(map.getZoom(), 14), {
+          animate: true,
+          duration: 0.65,
+        });
+      });
+
+      marker.addTo(layer);
+    });
+  }, [mapReady, mappedVenues, focusedItem?.venue.id]);
+
+  useEffect(() => {
+    if (mapInstanceRef.current) {
+      setTimeout(() => mapInstanceRef.current?.invalidateSize(), 150);
+    }
+  }, [mapExpanded]);
+
+  // Clicking a venue on the left pinpoints it and smoothly pans/zooms the map directly to it
+  const handlePinpointVenueOnMap = async (venue: Venue, coords: LatLng) => {
+    setFocusedVenueId(String(venue.id));
+
+    let target = coords;
+    const exact = await resolveVenueCoords(venue as any);
+    if (exact) {
+      target = exact;
+      setResolvedCoordsMap((prev) => ({ ...prev, [String(venue.id)]: exact }));
+    }
+
+    if (mapInstanceRef.current) {
+      const targetZoom = Math.max(mapInstanceRef.current.getZoom(), 15);
+      mapInstanceRef.current.flyTo([target.lat, target.lng], targetZoom, {
+        animate: true,
+        duration: 0.65,
+      });
+    }
+  };
+
+  const handleSearchThisArea = () => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const b = map.getBounds();
+    setMapBoundsFilter({
+      north: b.getNorth(),
+      south: b.getSouth(),
+      east: b.getEast(),
+      west: b.getWest(),
+    });
+    setMapMoved(false);
+  };
+
+  const handleRecenterDevice = () => {
+    if (deviceCoords && mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([deviceCoords.lat, deviceCoords.lng], 13, {
+        animate: true,
+        duration: 0.65,
+      });
+      return;
+    }
+    if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const coords: LatLng = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        setDeviceCoords(coords);
+        mapInstanceRef.current?.flyTo([coords.lat, coords.lng], 13, {
+          animate: true,
+          duration: 0.65,
+        });
+      });
+    }
+  };
+
+  const featuredVenue = useMemo(() => {
+    if (!venues.length) return null;
+    return (
+      venues.find((v) => v.name?.toLowerCase().includes('winner')) || venues[0]
+    );
+  }, [venues]);
 
   const handleForVenuesOpen = () => {
     setPartnerMode('venue_form');
     navigateTo('partner-onboarding', null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleForCoachesOpen = () => {
     setPartnerMode('coach_form');
     navigateTo('partner-onboarding', null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleVenueAdminAccess = async () => {
@@ -401,11 +797,21 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-[#f7f8f4] text-[#101310] dark:bg-[#0B0B0C] dark:text-[#F7F8F4] transition-colors">
+    <main className="min-h-screen bg-white text-[#0B0B0C] dark:bg-[#0B0B0C] dark:text-white transition-colors">
       {/* STICKY HEADER WRAPPER */}
-      <div className="sticky top-0 z-40 bg-[#f7f8f4] dark:bg-[#16171A] transition-colors">
-        <div className="bg-[#d8ff3e] text-[#101310] px-4 py-2 text-center text-[11px] font-extrabold uppercase tracking-[.18em] sm:text-xs">
-          Your next game starts here <span className="mx-2">✳</span> Meet you on the court
+      <div className="sticky top-0 z-40 transition-colors">
+        {/* DARK TOP ANNOUNCEMENT BAR */}
+        <div className="bg-[#0B0B0C] text-white px-4 py-2 text-center text-[10px] sm:text-[11px] font-bold uppercase tracking-[.16em] border-b border-white/10">
+          <span>FIND YOUR COURT. BOOK YOUR COACH.</span>
+          <span className="mx-2 text-[#FF5A36]">✳</span>
+          <span>120+ VENUES ACROSS BANGKOK</span>
+          <button
+            type="button"
+            onClick={() => handleNavigate('explore')}
+            className="btn-text-bounce ml-2.5 inline-flex items-center gap-0.5 font-extrabold text-[#FF5A36] hover:text-[#ff7b5e]"
+          >
+            Explore the city <ArrowUpRight size={12} />
+          </button>
         </div>
 
         <Navbar
@@ -451,7 +857,7 @@ export default function Home() {
         />
       ) : activeView === 'profile' ? (
         authLoading ? (
-          <div className="mx-auto min-h-[70vh] max-w-4xl px-5 py-16 text-center text-sm font-bold text-black/50 dark:text-[#F7F8F4]/60">
+          <div className="mx-auto min-h-[70vh] max-w-4xl px-5 py-16 text-center text-sm font-bold text-black/50 dark:text-white/60">
             Loading profile...
           </div>
         ) : user ? (
@@ -533,150 +939,1044 @@ export default function Home() {
         />
       ) : (
         <>
-          <section className="mx-auto grid max-w-7xl gap-9 px-5 pb-14 pt-10 sm:pt-14 lg:grid-cols-[1.02fr_.98fr] lg:items-center lg:px-8 lg:pb-20 lg:pt-16">
-            <div className="relative z-10">
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4]">
-                <Sparkles size={14} className="text-[#829e12] dark:text-[#d8ff3e]" /> ONE HOME FOR EVERY GAME
-              </div>
-              <h1 className="max-w-2xl text-[clamp(3.7rem,8vw,7.5rem)] font-black leading-[.86] tracking-[-.085em]">
-                What&apos;s the<br />
-                <span className="relative inline-block">
-                  move<span className="absolute -bottom-1 left-1 h-2 w-[95%] -rotate-2 bg-[#d8ff3e] sm:h-3" />
-                </span>
-                <span className="relative z-10">?</span><br />
-                <span className="text-[#849c24]">It&apos;s Motion.</span>
-              </h1>
+          {/* 1. FULL-BLEED DARK CINEMATIC HERO */}
+          <section className="relative overflow-hidden bg-[#0B0B0C] text-white">
+            <img
+              src={DEFAULT_VENUE_IMAGE}
+              alt="Badminton player on court"
+              className="absolute inset-0 h-full w-full object-cover object-right opacity-55"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(90deg, rgba(11,11,12,0.96) 0%, rgba(11,11,12,0.82) 48%, rgba(11,11,12,0.36) 100%)',
+              }}
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0B0C] via-transparent to-[#0B0B0C]/40" />
 
-              <p className="mt-7 max-w-lg text-base leading-7 text-black/60 dark:text-[#F7F8F4]/70 sm:text-lg">
-                From quick rallies to full-court battles. Discover and book the space where your next favourite game happens.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center gap-4">
-                <button
-                  onClick={() => handleNavigate('explore')}
-                  className="rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-6 py-4 text-sm font-bold text-white dark:text-[#101310] transition hover:-translate-y-0.5"
-                >
-                  Explore courts <ArrowDownRight className="ml-3 inline" size={17} />
-                </button>
+            <div className="relative z-10 mx-auto max-w-7xl px-5 pb-12 pt-12 sm:pt-16 lg:px-8 lg:pb-16 lg:pt-20">
+              <div className="max-w-2xl">
+                <p className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-[.22em] text-[#FF5A36]">
+                  <Sparkles size={13} /> ONE HOME FOR EVERY RALLY
+                </p>
+
+                <h1 className="mt-4 text-[clamp(2.8rem,6.5vw,5.1rem)] font-black uppercase leading-[.93] tracking-[-.04em] text-white">
+                  FIND YOUR COURT.
+                  <br />
+                  LOCK YOUR SESSION.
+                </h1>
+
+                <p className="mt-5 max-w-lg text-sm leading-6 text-white/75 sm:text-base">
+                  Real-time court availability, verified coaches, and instant PromptPay
+                  booking across Bangkok.
+                </p>
+
+                <div className="mt-7 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('explore')}
+                    className="rounded-xl bg-[#FF5A36] px-6 py-3.5 text-xs font-extrabold text-white shadow-lg shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
+                  >
+                    Book a court
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('explore')}
+                    className="rounded-xl border border-white/25 bg-black/35 px-6 py-3.5 text-xs font-extrabold text-white backdrop-blur-sm transition hover:border-white hover:bg-white/10"
+                  >
+                    Explore courts
+                  </button>
+                </div>
               </div>
-            </div>
-            <div className="relative min-h-[390px] sm:min-h-[510px]">
-              <div className="absolute right-0 top-0 h-[88%] w-[94%] overflow-hidden rounded-[2rem] bg-[#d8ff3e]">
-                <img src={DEFAULT_VENUE_IMAGE} alt="Indoor badminton court" className="h-full w-full object-cover" />
+
+              {/* BOTTOM HERO ROW: EMBEDDED WHITE SEARCH PILL + LIVE COURT SPOTLIGHT */}
+              <div className="mt-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+                <div className="w-full max-w-2xl">
+                  <div className="grid grid-cols-1 items-center gap-2 rounded-2xl bg-white p-2 text-[#0B0B0C] shadow-2xl sm:grid-cols-[1fr_1fr_1.2fr_auto]">
+                    <label className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-black/[0.03] transition cursor-pointer">
+                      <Activity size={16} className="shrink-0 text-[#FF5A36]" />
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[9px] font-black uppercase tracking-wider text-black/45">
+                          SPORT
+                        </span>
+                        <select
+                          value={activeSport}
+                          onChange={(e) => setActiveSport(e.target.value as Sport)}
+                          className="w-full bg-transparent text-xs font-extrabold text-[#0B0B0C] outline-none"
+                        >
+                          {SPORTS_LIST.map((s) => (
+                            <option key={s.name} value={s.name}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </label>
+
+                    <label className="flex items-center gap-2.5 border-t border-black/10 px-3 py-2 sm:border-l sm:border-t-0 hover:bg-black/[0.03] transition cursor-pointer">
+                      <MapPin size={16} className="shrink-0 text-black/45" />
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[9px] font-black uppercase tracking-wider text-black/45">
+                          AREA
+                        </span>
+                        <select
+                          value={area}
+                          onChange={(e) => setArea(e.target.value)}
+                          className="w-full bg-transparent text-xs font-extrabold text-[#0B0B0C] outline-none"
+                        >
+                          <option value="Anywhere in Bangkok">All Bangkok</option>
+                          <option>Phaya Thai</option>
+                          <option>Sukhumvit</option>
+                          <option>Chatuchak</option>
+                          <option>Rama 9</option>
+                          <option>Bang Na</option>
+                          <option>Thong Lo</option>
+                          <option>Salaya</option>
+                        </select>
+                      </div>
+                    </label>
+
+                    <label className="flex items-center gap-2.5 border-t border-black/10 px-3 py-2 sm:border-l sm:border-t-0 hover:bg-black/[0.03] transition cursor-pointer">
+                      <Calendar size={16} className="shrink-0 text-black/45" />
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[9px] font-black uppercase tracking-wider text-black/45">
+                          DATE &amp; TIME
+                        </span>
+                        <select
+                          value={heroTimeWindow}
+                          onChange={(e) => setHeroTimeWindow(e.target.value)}
+                          className="w-full bg-transparent text-xs font-extrabold text-[#0B0B0C] outline-none"
+                        >
+                          <option value="18:00 - 20:00">Today · 18:00 - 20:00</option>
+                          <option value="20:00 - 22:00">Today · 20:00 - 22:00</option>
+                          <option value="09:00 - 12:00">Tomorrow · Morning</option>
+                          <option value="17:00 - 21:00">Tomorrow · Evening</option>
+                        </select>
+                      </div>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('explore')}
+                      aria-label="Search courts"
+                      className="grid h-11 w-full sm:w-11 place-items-center rounded-xl bg-[#FF5A36] text-white shadow-md shadow-[#FF5A36]/30 transition hover:bg-[#E54724]"
+                    >
+                      <Search size={18} strokeWidth={2.5} />
+                    </button>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-5 text-[11px] font-semibold text-white/70">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck size={14} className="text-[#FF5A36]" />
+                      Secure PromptPay
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Zap size={14} className="text-[#FF5A36]" />
+                      Instant confirmation. Zero hassle.
+                    </span>
+                  </div>
+                </div>
+
+                {featuredVenue && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenVenueModal(featuredVenue)}
+                    className="group flex items-center justify-between gap-4 rounded-2xl border border-white/15 bg-black/65 px-4 py-3 text-left backdrop-blur-md transition hover:border-[#FF5A36]/70 hover:bg-black/80 lg:min-w-[290px]"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#FF5A36] shadow-[0_0_8px_#FF5A36]" />
+                      <div>
+                        <p className="text-xs font-extrabold text-white">
+                          Available Now at {featuredVenue.name} •{' '}
+                          {money(featuredVenue.price)}/hr
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-white/60">
+                          Your next rally is one booking away.
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowUpRight
+                      size={16}
+                      className="shrink-0 text-white/70 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#FF5A36]"
+                    />
+                  </button>
+                )}
               </div>
             </div>
           </section>
 
-          <section id="explore" className="bg-white dark:bg-[#0B0B0C] dark:border-t dark:border-white/10 py-16 sm:py-20 transition-colors">
+          {/* 2. EXPLORE SECTION: "YOUR CITY. YOUR COURT." + SPLIT LIST & INTERACTIVE MAP */}
+          <section
+            id="explore"
+            className="bg-white dark:bg-[#0B0B0C] dark:border-t dark:border-white/10 py-14 sm:py-16 transition-colors"
+          >
             <div className="mx-auto max-w-7xl px-5 lg:px-8">
-              <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">YOUR NEXT SESSION</p>
-                  <h2 className="mt-3 text-4xl font-black tracking-[-.06em] text-[#101310] dark:text-[#F7F8F4] sm:text-5xl">Find your playing field.</h2>
+                  <h2 className="text-3xl font-black tracking-[-.04em] text-[#0B0B0C] dark:text-white sm:text-4xl">
+                    Your city. Your court.
+                  </h2>
+                  <p className="mt-1 text-xs font-medium text-black/50 dark:text-white/60">
+                    {mappedVenues.length} courts available today in Bangkok · Find your
+                    next favourite.
+                  </p>
                 </div>
-                <div className="text-sm font-semibold text-black/50 dark:text-[#F7F8F4]/60">
-                  {filtered.length} courts to explore <ArrowRight className="ml-1 inline" size={16} />
+
+                <div className="inline-flex items-center gap-2 self-start sm:self-auto text-xs font-semibold text-black/60 dark:text-white/65">
+                  <span className="h-2 w-2 rounded-full bg-[#FF5A36]" />
+                  Availability updated live
                 </div>
               </div>
 
-              <div className="mt-8 grid gap-3 rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] p-3 md:grid-cols-[1.2fr_1fr_1fr_auto_auto] md:p-4">
-                <label className="flex items-center gap-3 rounded-xl border border-transparent dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-4 py-3">
-                  <Search size={18} className="shrink-0 text-black/40 dark:text-[#F7F8F4]/40" />
+              {/* Search + Dropdown Filters Row */}
+              <div className="mt-6 grid gap-2.5 md:grid-cols-[1.5fr_auto_auto_auto_auto]">
+                <label className="flex items-center gap-2.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-4 py-2.5 focus-within:border-[#FF5A36]">
+                  <Search
+                    size={16}
+                    className="shrink-0 text-black/40 dark:text-white/40"
+                  />
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Sport, venue or facility..."
-                    className="min-w-0 flex-1 bg-transparent text-sm text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/40 dark:placeholder:text-[#F7F8F4]/40 outline-none"
+                    placeholder="Search venues or neighborhoods"
+                    className="min-w-0 flex-1 bg-transparent text-xs font-medium text-[#0B0B0C] dark:text-white placeholder:text-black/40 dark:placeholder:text-white/40 outline-none"
                   />
                 </label>
-                <label className="flex items-center gap-3 rounded-xl border border-transparent dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-4 py-3">
-                  <MapPin size={18} className="shrink-0 text-black/40 dark:text-[#F7F8F4]/40" />
-                  <select value={area} onChange={(e) => setArea(e.target.value)} className="w-full bg-transparent text-sm text-[#101310] dark:text-[#F7F8F4] outline-none">
-                    <option>Anywhere in Bangkok</option>
-                    <option>Phaya Thai</option>
-                    <option>Sukhumvit</option>
-                    <option>Chatuchak</option>
-                    <option>Rama 9</option>
-                    <option>Bang Na</option>
-                    <option>Thong Lo</option>
-                    <option>Salaya</option>
-                  </select>
-                </label>
-                <label className="flex items-center gap-3 rounded-xl border border-transparent dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-4 py-3">
-                  <select value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="w-full bg-transparent text-sm text-[#101310] dark:text-[#F7F8F4] outline-none">
-                    <option>Any price</option>
-                    <option value="250">Up to ฿250 / hr</option>
-                    <option value="500">Up to ฿500 / hr</option>
-                    <option value="1000">Up to ฿1,000 / hr</option>
-                  </select>
-                </label>
-                <button
-                  onClick={() => setShowFilters(!showFilters)}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-[#d8ff3e] px-5 py-3 text-sm font-extrabold text-[#101310] transition hover:bg-[#c9f02e]"
-                >
-                  <SlidersHorizontal size={17} /> Filters <ChevronDown size={15} />
-                </button>
-                {hasActiveFilters && (
-                  <button
-                    onClick={handleResetFilters}
-                    className="flex items-center justify-center rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-4 py-3 text-sm font-bold text-black/70 dark:text-[#F7F8F4]/80 transition hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-[#F7F8F4]"
+
+                <label className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3.5 py-2.5 text-xs font-bold text-[#0B0B0C] dark:text-white cursor-pointer">
+                  <Activity size={14} className="text-[#FF5A36]" />
+                  <select
+                    value={activeSport}
+                    onChange={(e) => setActiveSport(e.target.value as Sport)}
+                    className="bg-transparent outline-none"
                   >
-                    Reset
-                  </button>
-                )}
+                    {SPORTS_LIST.map((s) => (
+                      <option key={s.name} value={s.name}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3.5 py-2.5 text-xs font-bold text-[#0B0B0C] dark:text-white cursor-pointer">
+                  <Calendar size={14} className="text-black/50 dark:text-white/50" />
+                  <select
+                    value={heroTimeWindow}
+                    onChange={(e) => setHeroTimeWindow(e.target.value)}
+                    className="bg-transparent outline-none"
+                  >
+                    <option value="18:00 - 20:00">Today · 18:00–20:00</option>
+                    <option value="20:00 - 22:00">Today · 20:00–22:00</option>
+                    <option value="09:00 - 12:00">Tomorrow · 09:00–12:00</option>
+                    <option value="17:00 - 21:00">Tomorrow · 17:00–21:00</option>
+                  </select>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => setShowFilters(!showFilters)}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-bold transition ${
+                    showFilters
+                      ? 'border-[#FF5A36] bg-[#FFF2EF] dark:bg-[#FF5A36]/15 text-[#FF5A36]'
+                      : 'border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] text-[#0B0B0C] dark:text-white hover:border-black/40'
+                  }`}
+                >
+                  <SlidersHorizontal size={14} />
+                  All filters
+                  <ChevronDown
+                    size={13}
+                    className={`transition-transform ${showFilters ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('explore')}
+                  className="rounded-xl bg-[#0B0B0C] dark:bg-[#FF5A36] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-black/85 dark:hover:bg-[#E54724]"
+                >
+                  Search
+                </button>
               </div>
 
-              {showFilters && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] p-3">
-                  {SPORTS_LIST.map((s) => (
+              {/* Quick Filter Chips + Sort Dropdown Row */}
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { label: 'Air conditioning', icon: Wind },
+                    { label: 'Parking', icon: Car },
+                    { label: 'Under ฿300/hr', icon: Tag },
+                    { label: 'Coaching', icon: UserCheck },
+                    { label: 'Favourites', icon: Heart },
+                  ].map(({ label, icon: Icon }) => {
+                    const active = quickTag === label;
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => setQuickTag(active ? null : label)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${
+                          active
+                            ? 'border-[#FF5A36] bg-[#FF5A36] text-white'
+                            : 'border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] text-black/75 dark:text-white/75 hover:border-black/40 dark:hover:border-white/35'
+                        }`}
+                      >
+                        <Icon size={12} />
+                        {label}
+                      </button>
+                    );
+                  })}
+
+                  {hasActiveFilters && (
                     <button
-                      key={s.name}
-                      onClick={() => setActiveSport(s.name)}
-                      className={`rounded-full px-4 py-2 text-xs font-bold transition ${
-                        activeSport === s.name
-                          ? 'bg-[#101310] dark:bg-[#d8ff3e] text-white dark:text-[#101310]'
-                          : 'bg-white dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] border border-transparent dark:border-white/10'
-                      }`}
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="btn-text-bounce ml-1 text-[11px] font-bold text-[#FF5A36] underline"
                     >
-                      {s.icon} {s.name}
+                      Clear all
                     </button>
-                  ))}
+                  )}
+                </div>
+
+                <label className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3 py-1.5 text-[11px] font-bold text-[#0B0B0C] dark:text-white cursor-pointer">
+                  <select
+                    value={sortBy}
+                    onChange={(e) =>
+                      setSortBy(
+                        e.target.value as 'recommended' | 'price-asc' | 'price-desc'
+                      )
+                    }
+                    className="bg-transparent outline-none"
+                  >
+                    <option value="price-asc">Price: low to high</option>
+                    <option value="price-desc">Price: high to low</option>
+                    <option value="recommended">Recommended</option>
+                  </select>
+                </label>
+              </div>
+
+              {/* Expandable Extra Filters Drawer */}
+              {showFilters && (
+                <div className="mt-3.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-4 space-y-3 shadow-sm animate-modal-panel">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="flex items-center gap-2.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs">
+                      <MapPin size={15} className="text-[#FF5A36]" />
+                      <select
+                        value={area}
+                        onChange={(e) => setArea(e.target.value)}
+                        className="w-full bg-transparent font-bold text-[#0B0B0C] dark:text-white outline-none"
+                      >
+                        <option>Anywhere in Bangkok</option>
+                        <option>Phaya Thai</option>
+                        <option>Sukhumvit</option>
+                        <option>Chatuchak</option>
+                        <option>Rama 9</option>
+                        <option>Bang Na</option>
+                        <option>Thong Lo</option>
+                        <option>Salaya</option>
+                      </select>
+                    </label>
+
+                    <label className="flex items-center gap-2.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs">
+                      <Tag size={15} className="text-[#FF5A36]" />
+                      <select
+                        value={maxPrice}
+                        onChange={(e) => setMaxPrice(e.target.value)}
+                        className="w-full bg-transparent font-bold text-[#0B0B0C] dark:text-white outline-none"
+                      >
+                        <option>Any price</option>
+                        <option value="250">Up to ฿250 / hr</option>
+                        <option value="500">Up to ฿500 / hr</option>
+                        <option value="1000">Up to ฿1,000 / hr</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {SPORTS_LIST.map((s) => (
+                      <button
+                        key={s.name}
+                        onClick={() => setActiveSport(s.name)}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                          activeSport === s.name
+                            ? 'bg-[#0B0B0C] dark:bg-[#FF5A36] text-white'
+                            : 'bg-white dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white border border-black/15 dark:border-white/15 hover:border-[#FF5A36]'
+                        }`}
+                      >
+                        {s.icon} {s.name}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
+              {/* SPLIT-SCREEN FIGMA LAYOUT: VENUES LIST (LEFT) + INTERACTIVE MAP (RIGHT) */}
               {loading ? (
-                <div className="mt-12 text-center text-sm font-bold text-black/50 dark:text-[#F7F8F4]/60">Loading courts from database...</div>
-              ) : filtered.length ? (
-                <div className="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-                  {filtered.map((v) => (
-                    <VenueCard key={v.id} venue={v} onSelect={() => handleOpenVenueModal(v)} />
-                  ))}
+                <div className="mt-12 text-center text-sm font-bold text-black/50 dark:text-white/60">
+                  Loading courts from database...
                 </div>
               ) : (
-                <div className="mt-8 rounded-2xl border border-dashed border-black/20 dark:border-white/15 bg-transparent dark:bg-[#16171A] p-12 text-center">
-                  <p className="text-3xl">🔎</p>
-                  <h3 className="mt-3 text-xl font-black text-[#101310] dark:text-[#F7F8F4]">No courts found</h3>
-                  <button
-                    onClick={handleResetFilters}
-                    className="mt-4 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-5 py-2.5 text-xs font-bold text-white dark:text-[#101310] transition hover:bg-black/80 dark:hover:bg-[#c9f02e]"
-                  >
-                    Reset filters
-                  </button>
+                <div
+                  className={`mt-7 grid gap-5 ${
+                    mapExpanded
+                      ? 'grid-cols-1'
+                      : 'grid-cols-1 lg:grid-cols-[440px_1fr] xl:grid-cols-[480px_1fr]'
+                  }`}
+                >
+                  {/* LEFT COLUMN: VENUES IN THIS AREA */}
+                  {!mapExpanded && (
+                    <div className="flex flex-col">
+                      <div className="flex items-baseline justify-between">
+                        <div>
+                          <h3 className="text-base font-black tracking-tight text-[#0B0B0C] dark:text-white">
+                            Venues in this area
+                          </h3>
+                          <p className="mt-0.5 text-[11px] font-medium text-black/50 dark:text-white/55">
+                            {mappedVenues.length} venues shown · Hourly rates in THB
+                          </p>
+                        </div>
+
+                        {mapBoundsFilter && (
+                          <button
+                            type="button"
+                            onClick={() => setMapBoundsFilter(null)}
+                            className="btn-text-bounce text-[11px] font-bold text-[#FF5A36] underline"
+                          >
+                            Show all areas
+                          </button>
+                        )}
+                      </div>
+
+                      {mappedVenues.length === 0 ? (
+                        <div className="mt-4 rounded-2xl border border-dashed border-black/20 dark:border-white/15 bg-white dark:bg-[#141416] p-10 text-center">
+                          <p className="text-2xl">🔎</p>
+                          <h4 className="mt-2 text-base font-black text-[#0B0B0C] dark:text-white">
+                            No courts found
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={handleResetFilters}
+                            className="mt-4 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#E54724]"
+                          >
+                            Reset filters
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="mt-3.5 max-h-[620px] space-y-3 overflow-y-auto pr-1">
+                          {mappedVenues.map(({ venue, coords }) => {
+                            const isFocused =
+                              String(venue.id) === String(focusedItem?.venue.id);
+                            const isFav = favoriteVenueIds.includes(String(venue.id));
+                            const rating = (venue as any).rating || '4.9';
+                            const reviewCount =
+                              (venue as any).reviews || (venue as any).reviewCount || 128;
+                            const facilitiesSnippet =
+                              Array.isArray(venue.facilities) && venue.facilities.length > 0
+                                ? venue.facilities.slice(0, 2).join(' · ')
+                                : 'A/C · Instant Booking';
+
+                            return (
+                              <div
+                                key={venue.id}
+                                onClick={() => handlePinpointVenueOnMap(venue, coords)}
+                                className={`group relative flex cursor-pointer items-center gap-3.5 rounded-2xl border p-3 transition ${
+                                  isFocused
+                                    ? 'border-[#0B0B0C] dark:border-[#FF5A36] bg-white dark:bg-[#141416] shadow-md'
+                                    : 'border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] hover:border-black/30 dark:hover:border-white/30'
+                                }`}
+                              >
+                                {isFocused && (
+                                  <span className="absolute bottom-3 left-0 top-3 w-1 rounded-r-full bg-[#FF5A36]" />
+                                )}
+
+                                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-black/5">
+                                  <img
+                                    src={venue.image || DEFAULT_VENUE_IMAGE}
+                                    alt={venue.name}
+                                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                  />
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <h4 className="truncate text-sm font-black text-[#0B0B0C] dark:text-white">
+                                      {venue.name}
+                                    </h4>
+                                    <button
+                                      type="button"
+                                      aria-label={
+                                        isFav
+                                          ? 'Remove from favourites'
+                                          : 'Save to favourites'
+                                      }
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleToggleFavorite(String(venue.id));
+                                      }}
+                                      className="shrink-0 p-0.5 text-black/45 dark:text-white/45 hover:text-[#FF5A36]"
+                                    >
+                                      <Star
+                                        size={15}
+                                        className={
+                                          isFav
+                                            ? 'fill-[#FF5A36] text-[#FF5A36]'
+                                            : 'text-current'
+                                        }
+                                      />
+                                    </button>
+                                  </div>
+
+                                  <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-black/65 dark:text-white/65">
+                                    <span className="text-[#FF5A36]">★</span>
+                                    <span className="font-extrabold text-[#0B0B0C] dark:text-white">
+                                      {rating}
+                                    </span>
+                                    <span className="text-black/45 dark:text-white/45">
+                                      ({reviewCount} reviews) · {venue.area || 'Bangkok'}
+                                    </span>
+                                  </p>
+
+                                  <p className="mt-0.5 truncate text-[11px] text-black/50 dark:text-white/55">
+                                    {venue.sport} · {facilitiesSnippet}
+                                  </p>
+
+                                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                                    <p className="text-sm font-black text-[#0B0B0C] dark:text-white">
+                                      {money(venue.price)}
+                                      <span className="text-[11px] font-medium text-black/45 dark:text-white/45">
+                                        {' '}
+                                        / hr
+                                      </span>
+                                    </p>
+
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenVenueModal(venue);
+                                      }}
+                                      className={`rounded-lg px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                                        isFocused
+                                          ? 'bg-[#FF5A36] text-white shadow-xs shadow-[#FF5A36]/30 hover:bg-[#E54724]'
+                                          : 'border border-black/15 dark:border-white/20 bg-white dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white hover:border-[#0B0B0C] dark:hover:border-[#FF5A36]'
+                                      }`}
+                                    >
+                                      Book court
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* RIGHT COLUMN: INTERACTIVE MAP STARTING AT DEVICE LOCATION */}
+                  <div className="relative isolate z-0 h-[540px] lg:h-[660px] w-full overflow-hidden rounded-2xl border border-black/12 dark:border-white/15 bg-[#F4F4F5] dark:bg-[#141416] shadow-xs">
+                    <div ref={mapContainerRef} className="h-full w-full z-0" />
+
+                    {/* Top-Center "Search this area" Pill */}
+                    <div className="pointer-events-none absolute inset-x-0 top-4 z-[500] flex justify-center px-4">
+                      <button
+                        type="button"
+                        onClick={handleSearchThisArea}
+                        className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-black/12 bg-white px-4 py-2 text-xs font-extrabold text-[#0B0B0C] shadow-md transition hover:border-[#FF5A36] hover:text-[#FF5A36]"
+                      >
+                        <Search size={13} className="text-[#FF5A36]" />
+                        {mapMoved || !mapBoundsFilter
+                          ? 'Search this area'
+                          : 'Area updated'}
+                      </button>
+                    </div>
+
+                    {/* Top-Right Controls: Expand + Zoom + Device GPS */}
+                    <div className="absolute right-3.5 top-4 z-[500] flex flex-col gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMapExpanded((prev) => !prev)}
+                        title={mapExpanded ? 'Show venue list' : 'Expand map'}
+                        aria-label={mapExpanded ? 'Show venue list' : 'Expand map'}
+                        className="grid h-9 w-9 place-items-center rounded-xl border border-black/12 bg-white text-[#0B0B0C] shadow-md transition hover:bg-black/5"
+                      >
+                        {mapExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                      </button>
+
+                      <div className="flex flex-col overflow-hidden rounded-xl border border-black/12 bg-white shadow-md">
+                        <button
+                          type="button"
+                          onClick={() => mapInstanceRef.current?.zoomIn()}
+                          aria-label="Zoom in"
+                          className="grid h-9 w-9 place-items-center border-b border-black/10 text-[#0B0B0C] hover:bg-black/5"
+                        >
+                          <Plus size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => mapInstanceRef.current?.zoomOut()}
+                          aria-label="Zoom out"
+                          className="grid h-9 w-9 place-items-center border-b border-black/10 text-[#0B0B0C] hover:bg-black/5"
+                        >
+                          <Minus size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleRecenterDevice}
+                          title="Center on my current device location"
+                          aria-label="Center on my current device location"
+                          className="grid h-9 w-9 place-items-center text-[#FF5A36] hover:bg-black/5"
+                        >
+                          <Crosshair size={15} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Bottom-Right Floating Active Venue Preview Card */}
+                    {focusedItem && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenVenueModal(focusedItem.venue)}
+                        className="group absolute bottom-4 right-4 z-[500] flex max-w-[290px] items-start justify-between gap-3 rounded-2xl border border-black/12 bg-white p-3.5 text-left shadow-xl transition hover:border-[#FF5A36]"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-black text-[#0B0B0C]">
+                            {focusedItem.venue.name}
+                          </p>
+                          <p className="mt-0.5 text-[11px] font-medium text-black/55">
+                            <span className="text-[#FF5A36]">★</span>{' '}
+                            {(focusedItem.venue as any).rating || '4.9'} ·{' '}
+                            {focusedItem.venue.area || 'Bangkok'}
+                          </p>
+                          <p className="mt-1 text-[11px] font-extrabold text-[#FF5A36]">
+                            {money(focusedItem.venue.price)}/hr · Available today
+                          </p>
+                        </div>
+                        <ArrowUpRight
+                          size={15}
+                          className="mt-0.5 shrink-0 text-black/50 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#FF5A36]"
+                        />
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
+            </div>
+          </section>
+
+          {/* 3. HOW MOTION WORKS (LIGHT SECTION MATCHING FIGMA) */}
+          <section className="border-t border-black/10 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#111113] py-16 sm:py-20 transition-colors">
+            <div className="mx-auto max-w-7xl px-5 lg:px-8">
+              <div className="max-w-xl">
+                <p className="text-[11px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
+                  HOW MOTION WORKS
+                </p>
+                <h2 className="mt-2 text-3xl font-black tracking-[-.04em] text-[#0B0B0C] dark:text-white sm:text-4xl">
+                  From idea to first serve in 30 seconds.
+                </h2>
+              </div>
+
+              <div className="mt-10 grid gap-5 md:grid-cols-3">
+                {[
+                  {
+                    step: '01',
+                    title: 'Search & Compare',
+                    desc: 'Filter Bangkok venues by sport, area, hourly rate, air conditioning, and live court availability.',
+                  },
+                  {
+                    step: '02',
+                    title: 'Pick Your Slot',
+                    desc: 'Choose your date, multi-hour time window, and number of courts with real-time slot locking.',
+                  },
+                  {
+                    step: '03',
+                    title: 'Play & Earn',
+                    desc: 'Confirm in seconds with PromptPay, invite teammates on Motion Feed, and earn reward points.',
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.step}
+                    className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#161618] p-6 shadow-xs"
+                  >
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF2EF] dark:bg-[#FF5A36]/15 text-xs font-black text-[#FF5A36]">
+                      {item.step}
+                    </span>
+                    <h3 className="mt-4 text-lg font-black tracking-tight text-[#0B0B0C] dark:text-white">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-xs leading-5 text-black/60 dark:text-white/60">
+                      {item.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Venue Growth Banner */}
+              <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-black/10 dark:border-white/10 bg-[#0B0B0C] px-6 py-6 text-white sm:flex-row sm:items-center sm:px-8">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
+                    OWN A COURT IN BANGKOK?
+                  </p>
+                  <h3 className="mt-1 text-xl font-black tracking-tight text-white">
+                    Fill off-peak hours and automate every booking.
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleForVenuesOpen}
+                  className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#FF5A36] px-5 py-3 text-xs font-extrabold text-white shadow-md shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
+                >
+                  Grow your venue <ArrowRight size={14} />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* 4. WHY MOTION (DARK 6-CARD GRID MATCHING FIGMA) */}
+          <section className="bg-[#0B0B0C] py-16 sm:py-20 text-white border-t border-white/10">
+            <div className="mx-auto max-w-7xl px-5 lg:px-8">
+              <div className="max-w-xl">
+                <p className="text-[11px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
+                  WHY MOTION
+                </p>
+                <h2 className="mt-2 text-3xl font-black tracking-[-.04em] text-white sm:text-4xl">
+                  Built for the way Bangkok plays.
+                </h2>
+              </div>
+
+              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  {
+                    icon: Clock,
+                    title: 'Live Availability',
+                    desc: 'See exact open courts by the hour. No more waiting for LINE replies or double bookings.',
+                  },
+                  {
+                    icon: ShieldCheck,
+                    title: 'Instant PromptPay',
+                    desc: 'Fast, transparent THB pricing with instant confirmation and clear cancellation records.',
+                  },
+                  {
+                    icon: MapPin,
+                    title: 'Verified Venues',
+                    desc: 'Curated indoor A/C and outdoor courts across Sukhumvit, Ari, Bang Na, Rama 9, and Salaya.',
+                  },
+                  {
+                    icon: Users,
+                    title: 'Find Players Fast',
+                    desc: 'Short a partner for doubles? Post your booked court to Motion Feed and fill spots in minutes.',
+                  },
+                  {
+                    icon: Award,
+                    title: 'Certified Coaches',
+                    desc: 'Browse verified Bangkok coaches by sport, level, and location to level up your rally.',
+                  },
+                  {
+                    icon: Trophy,
+                    title: 'Motion Points',
+                    desc: 'Earn points automatically on every confirmed court booking and track your game history.',
+                  },
+                ].map(({ icon: Icon, title, desc }) => (
+                  <div
+                    key={title}
+                    className="rounded-2xl border border-white/10 bg-[#141416] p-6 transition hover:border-[#FF5A36]/50"
+                  >
+                    <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#FF5A36]/15 text-[#FF5A36]">
+                      <Icon size={18} />
+                    </div>
+                    <h3 className="mt-4 text-base font-black text-white">{title}</h3>
+                    <p className="mt-2 text-xs leading-5 text-white/60">{desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 5. FOR VENUES & COACHES (MATCHING LATEST FIGMA SCREENSHOT) */}
+          <section className="bg-[#0B0B0C] py-16 sm:py-20 text-white border-t border-white/10">
+            <div className="mx-auto max-w-7xl px-5 lg:px-8">
+              <div className="max-w-2xl">
+                <p className="text-[11px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
+                  FOR VENUES &amp; COACHES
+                </p>
+                <h2 className="mt-2 text-3xl font-black tracking-[-.04em] text-white sm:text-4xl">
+                  Built for the people who run the game.
+                </h2>
+                <p className="mt-3 text-sm leading-6 text-white/65">
+                  Zero upfront fees. Manage courts, fill off-peak slots, and connect with
+                  Bangkok&apos;s most active players — all from one clean dashboard.
+                </p>
+              </div>
+
+              <div className="mt-10 grid gap-6 lg:grid-cols-2">
+                {/* Partner Venues Card */}
+                <div className="flex flex-col justify-between rounded-3xl border border-white/12 bg-[#141416] p-7 sm:p-8">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#FF5A36] text-white">
+                        <Building2 size={18} />
+                      </span>
+                      <span className="text-[11px] font-black uppercase tracking-[.18em] text-[#FF5A36]">
+                        PARTNER VENUES
+                      </span>
+                    </div>
+
+                    <h3 className="mt-5 text-2xl font-black tracking-tight text-white">
+                      List your courts on Motion
+                    </h3>
+                    <p className="mt-2 text-xs leading-5 text-white/65">
+                      Stop losing bookings to missed LINE messages. Fill empty afternoon
+                      hours, accept instant PromptPay, and get paid out automatically.
+                    </p>
+
+                    <ul className="mt-5 space-y-2.5 text-xs font-semibold text-white/80">
+                      {[
+                        'Real-time court calendar & slot locking',
+                        'Automated PromptPay payouts',
+                        'Zero setup or monthly subscription fees',
+                        'Live booking dashboard & revenue analytics',
+                      ].map((item) => (
+                        <li key={item} className="flex items-center gap-2.5">
+                          <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[#FF5A36]/20 text-[#FF5A36]">
+                            <Check size={11} strokeWidth={3} />
+                          </span>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleForVenuesOpen}
+                    className="mt-7 inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#FF5A36] px-6 py-3.5 text-xs font-extrabold text-white shadow-lg shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
+                  >
+                    Register your venue <ArrowRight size={14} />
+                  </button>
+                </div>
+
+                {/* Coaching Partners Card */}
+                <div className="flex flex-col justify-between rounded-3xl border border-white/12 bg-[#141416] p-7 sm:p-8">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-white">
+                        <UserCheck size={18} />
+                      </span>
+                      <span className="text-[11px] font-black uppercase tracking-[.18em] text-white/70">
+                        COACHING PARTNERS
+                      </span>
+                    </div>
+
+                    <h3 className="mt-5 text-2xl font-black tracking-tight text-white">
+                      Grow your coaching business
+                    </h3>
+                    <p className="mt-2 text-xs leading-5 text-white/65">
+                      Get discovered by players actively booking courts across Bangkok.
+                      Publish your profile, set your rates, and manage private or group
+                      sessions.
+                    </p>
+
+                    <ul className="mt-5 space-y-2.5 text-xs font-semibold text-white/80">
+                      {[
+                        'Verified coach profile & sport badges',
+                        'Flexible session pricing & availability',
+                        'Direct court + coach bundle bookings',
+                        'Keep 100% of your coaching rate',
+                      ].map((item) => (
+                        <li key={item} className="flex items-center gap-2.5">
+                          <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/15 text-white">
+                            <Check size={11} strokeWidth={3} />
+                          </span>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleForCoachesOpen}
+                    className="mt-7 inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-white/25 bg-transparent px-6 py-3.5 text-xs font-extrabold text-white transition hover:border-white hover:bg-white/10"
+                  >
+                    Join as a coach <ArrowRight size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 6. READY TO PLAY? FINAL CTA BANNER */}
+          <section className="relative overflow-hidden bg-[#0B0B0C] py-20 text-center text-white border-t border-white/10">
+            <div
+              className="pointer-events-none absolute inset-0 opacity-35"
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 50%, rgba(255,90,54,0.32) 0%, rgba(11,11,12,0) 65%)',
+              }}
+            />
+            <div className="relative z-10 mx-auto max-w-3xl px-5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF5A36]/40 bg-[#FF5A36]/15 px-3.5 py-1 text-[10px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
+                READY TO PLAY?
+              </span>
+              <h2 className="mt-5 text-[clamp(2.4rem,6vw,4.4rem)] font-black uppercase leading-[.95] tracking-[-.04em] text-white">
+                YOUR COURT IS WAITING.
+              </h2>
+              <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-white/65">
+                Pick your sport, choose a Bangkok venue, and lock in your slot in under
+                30 seconds.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('explore')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#FF5A36] px-6 py-3.5 text-xs font-extrabold text-white shadow-lg shadow-[#FF5A36]/30 transition hover:bg-[#E54724]"
+                >
+                  Book a court <ArrowRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleFindPlayersOpen}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/5 px-6 py-3.5 text-xs font-extrabold text-white transition hover:border-white hover:bg-white/10"
+                >
+                  Find players
+                </button>
+              </div>
             </div>
           </section>
         </>
       )}
 
-      <footer className="border-t border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] transition-colors">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 sm:flex-row sm:items-center sm:justify-between lg:px-8">
-          <button className="btn-text-bounce flex items-center gap-2 self-start" onClick={() => handleNavigate()}>
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]">
-              <Zap size={17} fill="currentColor" />
-            </span>
-            <span className="text-xl font-black tracking-[-.08em] text-[#101310] dark:text-[#F7F8F4]">motion.</span>
-          </button>
-          <p className="text-xs text-black/45 dark:text-[#F7F8F4]/50">© 2026 Motion. Built for the love of the game.</p>
+      {/* STRUCTURED MULTI-COLUMN FOOTER MATCHING FIGMA */}
+      <footer className="border-t border-white/10 bg-[#0B0B0C] text-white transition-colors">
+        <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
+          <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+            <div>
+              <button
+                type="button"
+                className="btn-text-bounce flex items-center gap-2.5"
+                onClick={() => handleNavigate()}
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-[#FF5A36] text-white">
+                  <Zap size={16} fill="currentColor" />
+                </span>
+                <span className="text-xl font-black tracking-[-.06em] text-white">
+                  motion<span className="text-[#FF5A36]">.</span>
+                </span>
+              </button>
+              <p className="mt-3 max-w-xs text-xs leading-5 text-white/55">
+                Bangkok&apos;s home for booking courts, finding verified coaches, and
+                locking in your next rally.
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[.18em] text-white/45">
+                PLAY
+              </p>
+              <ul className="mt-3 space-y-2 text-xs font-semibold text-white/75">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('explore')}
+                    className="hover:text-[#FF5A36] transition"
+                  >
+                    Explore courts
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleFindPlayersOpen}
+                    className="hover:text-[#FF5A36] transition"
+                  >
+                    Find players
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleCoachesOpen}
+                    className="hover:text-[#FF5A36] transition"
+                  >
+                    Coaches
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleBookingsOpen}
+                    className="hover:text-[#FF5A36] transition"
+                  >
+                    My bookings
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[.18em] text-white/45">
+                PARTNERS
+              </p>
+              <ul className="mt-3 space-y-2 text-xs font-semibold text-white/75">
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleForVenuesOpen}
+                    className="hover:text-[#FF5A36] transition"
+                  >
+                    List your venue
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleForCoachesOpen}
+                    className="hover:text-[#FF5A36] transition"
+                  >
+                    Become a coach
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleVenueAdminAccess}
+                    className="hover:text-[#FF5A36] transition"
+                  >
+                    Venue dashboard
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[.18em] text-white/45">
+                SPORTS
+              </p>
+              <ul className="mt-3 space-y-2 text-xs font-semibold text-white/75">
+                {SPORTS_LIST.filter((s) => s.name !== 'All sports')
+                  .slice(0, 5)
+                  .map((s) => (
+                    <li key={s.name}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveSport(s.name);
+                          handleNavigate('explore');
+                        }}
+                        className="hover:text-[#FF5A36] transition"
+                      >
+                        {s.name}
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row">
+            <p>© 2026 Motion. Built for the love of the game.</p>
+            <p>Bangkok, Thailand</p>
+          </div>
         </div>
       </footer>
 
@@ -686,6 +1986,7 @@ export default function Home() {
           date={selectedDate}
           setDate={setSelectedDate}
           user={user}
+          initialCoords={resolvedCoordsMap[String(selected.id)] ?? null}
           onClose={handleCloseVenueModal}
           onBookSuccess={(newBooking) => {
             setBookings((old) => [newBooking, ...old]);
@@ -696,45 +1997,56 @@ export default function Home() {
       )}
 
       {showAuthModal && (
-        <AuthModal onClose={() => setShowAuthModal(false)} onSuccess={() => setShowAuthModal(false)} />
+        <AuthModal
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={() => setShowAuthModal(false)}
+        />
       )}
 
       {confirmed && (
         <div
           className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-200 ease-out ${
             isConfirmedVisible
-              ? 'bg-black/55 backdrop-blur-xs opacity-100'
+              ? 'bg-black/60 backdrop-blur-xs opacity-100'
               : 'bg-black/0 backdrop-blur-none opacity-0'
           }`}
           onClick={closeConfirmedModal}
         >
           <div
-            className={`w-full max-w-md rounded-3xl border border-transparent dark:border-white/10 bg-white dark:bg-[#16171A] p-7 sm:p-9 shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`w-full max-w-md rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-7 sm:p-9 shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isConfirmedVisible
                 ? 'translate-y-0 scale-100 opacity-100'
                 : 'translate-y-4 scale-95 opacity-0'
             }`}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#d8ff3e] text-[#101310]">
+            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#FF5A36] text-white">
               <Check size={30} strokeWidth={3} />
             </div>
 
-            <h2 className="mt-4 text-3xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">You&apos;re in. Game on!</h2>
+            <h2 className="mt-4 text-3xl font-black tracking-tight text-[#0B0B0C] dark:text-white">
+              You&apos;re in. Game on!
+            </h2>
 
-            <div className="mt-4 rounded-2xl border border-transparent dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4 text-sm space-y-2">
+            <div className="mt-4 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-4 text-sm space-y-2">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="font-extrabold text-[#101310] dark:text-[#F7F8F4]">{confirmed.venue}</p>
-                  <p className="text-xs text-black/50 dark:text-[#F7F8F4]/60 mt-0.5">{confirmed.date} · {confirmed.time}</p>
+                  <p className="font-extrabold text-[#0B0B0C] dark:text-white">
+                    {confirmed.venue}
+                  </p>
+                  <p className="text-xs text-black/50 dark:text-white/60 mt-0.5">
+                    {confirmed.date} · {confirmed.time}
+                  </p>
                 </div>
-                <p className="font-black text-[#101310] dark:text-[#F7F8F4]">{money(confirmed.price)}</p>
+                <p className="font-black text-[#0B0B0C] dark:text-white">
+                  {money(confirmed.price)}
+                </p>
               </div>
 
               {(user || (confirmed.pointsEarned && confirmed.pointsEarned > 0)) && (
-                <div className="flex items-center justify-between border-t border-black/10 dark:border-white/10 pt-2 text-xs font-bold text-[#5d7112] dark:text-[#d8ff3e]">
+                <div className="flex items-center justify-between border-t border-black/10 dark:border-white/10 pt-2 text-xs font-bold text-[#FF5A36]">
                   <span>⚡ Points Earned:</span>
-                  <span className="rounded-full bg-[#d8ff3e] px-2.5 py-0.5 font-black text-[#101310]">
+                  <span className="rounded-full bg-[#FF5A36] px-2.5 py-0.5 font-black text-white">
                     +{confirmed.pointsEarned || Math.floor(confirmed.price / 10)} PTS
                   </span>
                 </div>
@@ -758,7 +2070,7 @@ export default function Home() {
                   setConfirmed(null);
                   handleFindPlayersOpen();
                 }}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#d8ff3e] py-3 text-sm font-black text-[#101310] transition hover:bg-[#c9f02e]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-3 text-sm font-black text-white transition hover:bg-[#E54724]"
               >
                 <Users size={16} /> Post to Find Players to fill spots
               </button>
@@ -768,14 +2080,14 @@ export default function Home() {
                   setConfirmed(null);
                   handleBookingsOpen();
                 }}
-                className="w-full rounded-full bg-[#101310] dark:bg-white/10 py-3 text-sm font-bold text-white dark:text-[#F7F8F4] transition hover:opacity-90"
+                className="w-full rounded-full border border-black/15 dark:border-white/20 bg-[#0B0B0C] dark:bg-white py-3 text-sm font-extrabold text-white dark:text-[#0B0B0C] transition hover:opacity-90"
               >
                 View my bookings
               </button>
 
               <button
                 onClick={closeConfirmedModal}
-                className="w-full rounded-full border border-black/10 dark:border-white/10 bg-transparent py-2.5 text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 transition hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-[#F7F8F4]"
+                className="w-full rounded-full border border-black/15 dark:border-white/15 bg-transparent py-2.5 text-xs font-bold text-black/65 dark:text-white/70 transition hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-white"
               >
                 Done
               </button>
