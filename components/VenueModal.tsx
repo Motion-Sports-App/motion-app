@@ -319,13 +319,13 @@ export default function VenueModal({
     <div
       className={`fixed inset-0 z-[1200] flex items-end justify-center sm:items-center sm:p-4 lg:p-6 transition-all duration-200 ease-out ${
         isVisible
-          ? 'bg-black/65 backdrop-blur-xs opacity-100'
+          ? 'bg-black/70 backdrop-blur-xs opacity-100'
           : 'bg-black/0 backdrop-blur-none opacity-0'
       }`}
       onClick={handleAnimatedClose}
     >
       <div
-        className={`relative z-10 max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-t-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] sm:rounded-3xl shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative z-10 max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-t-3xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] sm:rounded-3xl shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isVisible
             ? 'translate-y-0 scale-100 opacity-100'
             : 'translate-y-5 scale-95 opacity-0'
@@ -339,13 +339,13 @@ export default function VenueModal({
             alt={venue.name}
             className="h-full w-full object-cover"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
 
           <button
             type="button"
             onClick={handleAnimatedClose}
             aria-label="Close venue modal"
-            className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/95 dark:bg-[#141416]/95 text-[#0B0B0C] dark:text-white hover:bg-white dark:hover:bg-[#141416] shadow-md transition"
+            className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-black/15 dark:border-white/20 bg-white dark:bg-[#1C1C20] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] hover:text-[#FF5A36] shadow-md transition"
           >
             <X size={19} />
           </button>
@@ -360,10 +360,10 @@ export default function VenueModal({
               </h2>
             </div>
 
-            <div className="flex items-center gap-2 rounded-full bg-black/65 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
+            <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
               <Star size={14} fill="#FF5A36" stroke="#FF5A36" />
               <span>{venue.rating || 'New'}</span>
-              <span className="text-white/65">
+              <span className="text-white/75">
                 ({venue.reviews || 0} reviews) · {venue.area}
               </span>
             </div>
@@ -372,19 +372,20 @@ export default function VenueModal({
 
         {/* MAIN MODAL BODY */}
         <div className="p-4 sm:p-7 lg:p-8 space-y-6">
-          {/* 1. ADDRESS FIRST (WITH EXTERNAL GOOGLE MAPS LINK, NO INTERACTIVE MAP) */}
-          <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#0B0B0C] p-4 sm:p-5">
+          {/* 1. ADDRESS FIRST (WITH EXTERNAL GOOGLE MAPS LINK) */}
+          <div className="rounded-2xl border border-black/10 dark:border-white/12 bg-[#FAFAFA] dark:bg-[#0B0B0C] p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-white/50">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-black/55 dark:text-white/60">
                   <MapPin size={13} className="text-[#FF5A36]" />
                   Address · {venue.area || 'Bangkok'}
                 </span>
                 <p className="mt-1 text-xs sm:text-sm font-bold text-[#0B0B0C] dark:text-white leading-relaxed">
-                  {venue.address || `${venue.name}, ${venue.area || 'Bangkok'}, Thailand`}
+                  {venue.address ||
+                    `${venue.name}, ${venue.area || 'Bangkok'}, Thailand`}
                 </p>
                 {venue.description && (
-                  <p className="mt-1.5 text-xs text-black/55 dark:text-white/60">
+                  <p className="mt-1.5 text-xs text-black/60 dark:text-white/65">
                     {venue.description}
                   </p>
                 )}
@@ -394,7 +395,7 @@ export default function VenueModal({
                 href={googleMapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start sm:self-center rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-4 py-2.5 text-xs font-extrabold text-[#FF5A36] shadow-2xs transition hover:border-[#FF5A36] hover:bg-[#FFF2EF] dark:hover:bg-[#FF5A36]/10"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start sm:self-center rounded-xl border border-[#FF5A36]/40 bg-[#FFF2EF] dark:bg-[#FF5A36]/15 px-4 py-2.5 text-xs font-extrabold text-[#D93814] dark:text-[#FF785A] transition hover:bg-[#FF5A36] hover:text-white"
               >
                 Open in Google Maps
                 <ExternalLink size={13} />
@@ -404,7 +405,7 @@ export default function VenueModal({
 
           {/* 2. FACILITIES */}
           <div>
-            <h3 className="text-[11px] font-black uppercase tracking-wider text-black/50 dark:text-white/55">
+            <h3 className="text-[11px] font-black uppercase tracking-wider text-black/60 dark:text-white/65">
               Facilities
             </h3>
             {facilities.length > 0 ? (
@@ -412,7 +413,7 @@ export default function VenueModal({
                 {facilities.map((f) => (
                   <span
                     key={f}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#0B0B0C] px-3 py-1.5 text-xs font-semibold text-[#0B0B0C] dark:text-white"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-black/12 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#1C1C20] px-3 py-1.5 text-xs font-semibold text-[#0B0B0C] dark:text-white"
                   >
                     <Check size={12} className="text-[#FF5A36]" />
                     {f}
@@ -420,63 +421,63 @@ export default function VenueModal({
                 ))}
               </div>
             ) : (
-              <p className="mt-1.5 text-xs text-black/45 dark:text-white/50">
+              <p className="mt-1.5 text-xs text-black/55 dark:text-white/60">
                 Standard court amenities included.
               </p>
             )}
           </div>
 
-          {/* 3. WIDE BOOKING FORM: HORIZONTAL TIMESLOTS -> COURTS -> ACCOUNT/GUEST -> CONFIRM */}
+          {/* 3. WIDE BOOKING FORM */}
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#FAFAFA] dark:bg-[#0B0B0C] p-4 sm:p-6 space-y-6"
+            className="rounded-2xl border border-black/10 dark:border-white/12 bg-[#FAFAFA] dark:bg-[#0B0B0C] p-4 sm:p-6 space-y-6"
           >
             {/* Header + Date Picker + Hourly Price */}
-            <div className="flex flex-col gap-3 border-b border-black/10 dark:border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-b border-black/10 dark:border-white/12 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-lg font-black tracking-tight text-[#0B0B0C] dark:text-white">
                   Select Slots
                 </h3>
-                <p className="text-xs text-black/50 dark:text-white/55">
+                <p className="text-xs text-black/55 dark:text-white/60">
                   Tap one or multiple hourly slots below
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white focus-within:border-[#FF5A36]">
+                <label className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/20 bg-white dark:bg-[#1C1C20] px-3 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white focus-within:border-[#FF5A36]">
                   <Calendar size={14} className="text-[#FF5A36]" />
                   <input
                     type="date"
                     value={date}
                     min={dateLabel(today)}
                     onChange={(e) => setDate(e.target.value)}
-                    className="bg-transparent text-xs font-extrabold text-[#0B0B0C] dark:text-white outline-none"
+                    className="bg-transparent text-xs font-extrabold text-[#0B0B0C] dark:text-white outline-none [color-scheme:light] dark:[color-scheme:dark]"
                   />
                 </label>
 
-                <div className="rounded-xl bg-white dark:bg-[#141416] border border-black/10 dark:border-white/10 px-3.5 py-2 text-right">
+                <div className="rounded-xl border border-black/12 dark:border-white/15 bg-white dark:bg-[#1C1C20] px-3.5 py-2 text-right">
                   <b className="text-base sm:text-lg font-black text-[#0B0B0C] dark:text-white">
                     {money(venue.price)}
                   </b>
-                  <span className="text-[11px] font-medium text-black/45 dark:text-white/50">
+                  <span className="text-[11px] font-semibold text-black/55 dark:text-white/60">
                     /hr/court
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* HORIZONTAL TIMESLOTS (Swipeable horizontal strip on mobile, wide multi-column horizontal grid on desktop) */}
+            {/* HORIZONTAL TIMESLOTS */}
             <div>
               <div className="flex items-center justify-between mb-2.5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-black/55 dark:text-white/60">
+                <span className="text-[11px] font-black uppercase tracking-wider text-black/60 dark:text-white/65">
                   Time Slot(s)
                 </span>
                 {loadingAvailability ? (
-                  <span className="text-[11px] font-semibold text-black/45 dark:text-white/50">
+                  <span className="text-[11px] font-semibold text-black/50 dark:text-white/55">
                     Checking availability...
                   </span>
                 ) : (
-                  <span className="rounded-full bg-[#FFF2EF] dark:bg-[#FF5A36]/15 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FF5A36]">
+                  <span className="rounded-full border border-[#FF5A36]/30 bg-[#FFF2EF] dark:bg-[#FF5A36]/15 px-2.5 py-0.5 text-[10px] font-extrabold text-[#D93814] dark:text-[#FF785A]">
                     Multi-select active
                   </span>
                 )}
@@ -497,20 +498,20 @@ export default function VenueModal({
                       onClick={() => toggleSlot(slot)}
                       className={`min-w-[132px] sm:min-w-0 shrink-0 snap-start rounded-xl border px-3 py-3 text-center transition flex flex-col items-center justify-center ${
                         isFull
-                          ? 'border-black/5 dark:border-white/5 bg-black/[0.03] dark:bg-white/5 text-black/30 dark:text-white/30 opacity-50 cursor-not-allowed line-through'
+                          ? 'border-black/10 dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.04] text-black/40 dark:text-white/35 cursor-not-allowed line-through'
                           : isSelected
                           ? 'border-[#0B0B0C] dark:border-[#FF5A36] bg-[#0B0B0C] dark:bg-[#FF5A36] text-white shadow-sm'
-                          : 'border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36]'
+                          : 'border-black/12 dark:border-white/15 bg-white dark:bg-[#1C1C20] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36]'
                       }`}
                     >
                       <span className="text-xs font-extrabold whitespace-nowrap">
                         {slot} {isSelected && '✓'}
                       </span>
                       <span
-                        className={`mt-1 text-[10px] font-medium ${
+                        className={`mt-1 text-[10px] font-semibold ${
                           isSelected
-                            ? 'text-white/85'
-                            : 'text-black/50 dark:text-white/50'
+                            ? 'text-white/90'
+                            : 'text-black/55 dark:text-white/60'
                         }`}
                       >
                         {isFull
@@ -521,20 +522,20 @@ export default function VenueModal({
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-[10px] font-medium text-black/40 dark:text-white/45 sm:hidden">
+              <p className="mt-1.5 text-[10px] font-medium text-black/50 dark:text-white/55 sm:hidden">
                 Swipe horizontally to view all time slots →
               </p>
             </div>
 
-            {/* RIGHT BELOW TIMESLOTS: 1) COURTS COUNT  2) ACCOUNT OR GUEST INFO */}
-            <div className="grid gap-4 border-t border-black/10 dark:border-white/10 pt-5 md:grid-cols-[260px_1fr]">
+            {/* COURTS COUNT + FAST BOOKING ACCOUNT / GUEST INFO */}
+            <div className="grid gap-4 border-t border-black/10 dark:border-white/12 pt-5 md:grid-cols-[260px_1fr]">
               {/* Number of Courts */}
-              <div className="flex items-center justify-between rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-4">
+              <div className="flex items-center justify-between rounded-2xl border border-black/12 dark:border-white/15 bg-white dark:bg-[#1C1C20] p-4">
                 <div>
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-black/70 dark:text-white/80">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-[#0B0B0C] dark:text-white">
                     Number of Courts
                   </label>
-                  <span className="mt-0.5 block text-[11px] text-black/45 dark:text-white/50">
+                  <span className="mt-0.5 block text-[11px] font-medium text-black/55 dark:text-white/60">
                     Max {maxAvailableCourts} available
                   </span>
                 </div>
@@ -545,9 +546,9 @@ export default function VenueModal({
                     disabled={courtCount <= 1}
                     onClick={() => setCourtCount((prev) => Math.max(1, prev - 1))}
                     aria-label="Decrease courts"
-                    className="grid h-9 w-9 place-items-center rounded-xl border border-black/15 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] disabled:opacity-40 transition"
+                    className="grid h-9 w-9 place-items-center rounded-xl border border-black/20 dark:border-white/25 bg-[#FAFAFA] dark:bg-[#141416] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] hover:text-[#FF5A36] disabled:opacity-35 transition"
                   >
-                    <Minus size={14} />
+                    <Minus size={14} strokeWidth={2.5} />
                   </button>
                   <span className="w-6 text-center text-sm font-black text-[#0B0B0C] dark:text-white">
                     {courtCount}
@@ -563,15 +564,15 @@ export default function VenueModal({
                       )
                     }
                     aria-label="Increase courts"
-                    className="grid h-9 w-9 place-items-center rounded-xl border border-black/15 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] disabled:opacity-40 transition"
+                    className="grid h-9 w-9 place-items-center rounded-xl border border-black/20 dark:border-white/25 bg-[#FAFAFA] dark:bg-[#141416] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] hover:text-[#FF5A36] disabled:opacity-35 transition"
                   >
-                    <Plus size={14} />
+                    <Plus size={14} strokeWidth={2.5} />
                   </button>
                 </div>
               </div>
 
-              {/* Fast Booking with Account Credentials OR Guest Information */}
-              <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-4">
+              {/* Account Credentials OR Guest Information */}
+              <div className="rounded-2xl border border-black/12 dark:border-white/15 bg-white dark:bg-[#1C1C20] p-4">
                 {user ? (
                   <div className="flex h-full items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -582,7 +583,7 @@ export default function VenueModal({
                         {user.user_metadata?.full_name ||
                           user.email?.split('@')[0]}
                       </p>
-                      <p className="truncate text-xs text-black/50 dark:text-white/55">
+                      <p className="truncate text-xs text-black/60 dark:text-white/65">
                         {user.email}
                       </p>
                     </div>
@@ -592,7 +593,7 @@ export default function VenueModal({
                   </div>
                 ) : (
                   <div>
-                    <p className="text-[11px] font-black uppercase tracking-wider text-black/55 dark:text-white/60">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-[#0B0B0C] dark:text-white">
                       Guest Information
                     </p>
                     <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
@@ -602,7 +603,7 @@ export default function VenueModal({
                         placeholder="Full name *"
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
-                        className="w-full rounded-xl border border-black/15 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs font-medium text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
+                        className="w-full rounded-xl border border-black/20 dark:border-white/20 bg-[#FAFAFA] dark:bg-[#141416] px-3.5 py-2.5 text-xs font-semibold text-[#0B0B0C] dark:text-white placeholder:text-black/45 dark:placeholder:text-white/45 outline-none focus:border-[#FF5A36]"
                       />
                       <input
                         type="email"
@@ -610,7 +611,7 @@ export default function VenueModal({
                         placeholder="Email address *"
                         value={customerEmail}
                         onChange={(e) => setCustomerEmail(e.target.value)}
-                        className="w-full rounded-xl border border-black/15 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs font-medium text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
+                        className="w-full rounded-xl border border-black/20 dark:border-white/20 bg-[#FAFAFA] dark:bg-[#141416] px-3.5 py-2.5 text-xs font-semibold text-[#0B0B0C] dark:text-white placeholder:text-black/45 dark:placeholder:text-white/45 outline-none focus:border-[#FF5A36]"
                       />
                     </div>
                   </div>
@@ -624,10 +625,10 @@ export default function VenueModal({
               </p>
             )}
 
-            {/* TOTAL FEE + CONFIRM BOOKING CTA */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-[#FF5A36]/25 bg-[#FFF2EF] dark:bg-[#FF5A36]/12 p-4 sm:flex-row sm:items-center sm:justify-between">
+            {/* HIGH-CONTRAST TOTAL FEE + CONFIRM BOOKING CTA */}
+            <div className="flex flex-col gap-3 rounded-2xl border border-black/12 dark:border-[#FF5A36]/35 bg-[#FFF2EF] dark:bg-[#1C1C20] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-xs font-semibold text-black/65 dark:text-white/70">
+                <p className="text-xs font-semibold text-black/70 dark:text-white/75">
                   {totalHours} hr{totalHours > 1 ? 's' : ''} × {courtCount} court
                   {courtCount > 1 ? 's' : ''} · {money(venue.price)}/hr
                 </p>
@@ -635,7 +636,7 @@ export default function VenueModal({
                   <span className="text-sm font-black text-[#0B0B0C] dark:text-white">
                     Total Fee:
                   </span>
-                  <span className="text-xl font-black text-[#FF5A36]">
+                  <span className="text-xl font-black text-[#D93814] dark:text-[#FF6B4A]">
                     {money(totalPrice)}
                   </span>
                 </div>
@@ -644,10 +645,12 @@ export default function VenueModal({
               <button
                 type="submit"
                 disabled={!isFormValid || submitting}
-                className="w-full sm:w-auto rounded-xl bg-[#FF5A36] px-7 py-3.5 text-xs sm:text-sm font-black text-white shadow-lg shadow-[#FF5A36]/25 transition hover:bg-[#E54724] disabled:opacity-50"
+                className="w-full sm:w-auto rounded-xl bg-[#FF5A36] px-7 py-3.5 text-xs sm:text-sm font-black text-white shadow-lg shadow-[#FF5A36]/25 transition hover:bg-[#E54724] disabled:bg-black/15 disabled:text-black/50 dark:disabled:bg-white/12 dark:disabled:text-white/55 disabled:shadow-none disabled:cursor-not-allowed"
               >
                 {submitting
                   ? 'Processing...'
+                  : !isFormValid && !user
+                  ? `Enter Name & Email to Book (${money(totalPrice)})`
                   : `Confirm Booking (${money(totalPrice)})`}
               </button>
             </div>

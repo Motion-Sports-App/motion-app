@@ -1474,7 +1474,7 @@ export default function Home() {
                   )}
 
                   {/* RIGHT COLUMN: INTERACTIVE MAP STARTING AT DEVICE LOCATION */}
-                  <div className="relative h-[540px] lg:h-[660px] w-full overflow-hidden rounded-2xl border border-black/12 dark:border-white/15 bg-[#F4F4F5] dark:bg-[#141416] shadow-xs">
+                  <div className="relative isolate z-0 h-[540px] lg:h-[660px] w-full overflow-hidden rounded-2xl border border-black/12 dark:border-white/15 bg-[#F4F4F5] dark:bg-[#141416] shadow-xs">
                     <div ref={mapContainerRef} className="h-full w-full z-0" />
 
                     {/* Top-Center "Search this area" Pill */}
@@ -2080,7 +2080,7 @@ export default function Home() {
                   setConfirmed(null);
                   handleBookingsOpen();
                 }}
-                className="w-full rounded-full bg-[#0B0B0C] dark:bg-white/10 py-3 text-sm font-bold text-white transition hover:opacity-90"
+                className="w-full rounded-full border border-black/15 dark:border-white/20 bg-[#0B0B0C] dark:bg-white py-3 text-sm font-extrabold text-white dark:text-[#0B0B0C] transition hover:opacity-90"
               >
                 View my bookings
               </button>

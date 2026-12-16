@@ -225,3 +225,47 @@ html.dark select option {
 .text-\[\#7b941c\] {
   color: #e54724 !important;
 }
+
+/* 1. Trap Leaflet internal panes (z-400..700) inside their own stacking context
+      so "Search this area", pins, and zoom controls NEVER float over modals or nav dropdowns */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0 !important;
+}
+
+/* 2. Site-wide dark mode contrast guardrails for components missing dark: variants */
+.dark .text-\[\#101310\]:not([class*="dark:text-"]),
+.dark .text-\[\#0B0B0C\]:not([class*="dark:text-"]),
+.dark .text-black:not([class*="dark:text-"]) {
+  color: #F7F8F4 !important;
+}
+
+.dark .bg-white:not([class*="dark:bg-"]),
+.dark .bg-\[\#f7f8f4\]:not([class*="dark:bg-"]),
+.dark .bg-\[\#FAFAFA\]:not([class*="dark:bg-"]) {
+  background-color: #1C1C20 !important;
+  color: #F7F8F4 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.dark .bg-\[\#f2f4ed\]:not([class*="dark:bg-"]) {
+  background-color: #232329 !important;
+  color: #F7F8F4 !important;
+}
+
+.dark .bg-\[\#eef7cf\]:not([class*="dark:bg-"]) {
+  background-color: rgba(255, 90, 54, 0.16) !important;
+  color: #F7F8F4 !important;
+}
+
+/* Unify legacy lime buttons (#d8ff3e) to high-contrast reddish-orange (#FF5A36) */
+.bg-\[\#d8ff3e\]:not([class*="dark:bg-"]) {
+  background-color: #FF5A36 !important;
+  color: #FFFFFF !important;
+}
+
+/* Ensure any button explicitly styled with dark:bg-white always gets dark legible text */
+.dark button[class*="dark:bg-white"]:not([class*="dark:text-"]),
+.dark a[class*="dark:bg-white"]:not([class*="dark:text-"]) {
+  color: #0B0B0C !important;
+}
