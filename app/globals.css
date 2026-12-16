@@ -4,6 +4,9 @@
 
 :root {
   color-scheme: light;
+  --motion-accent: #ff5a36;
+  --motion-accent-hover: #e54724;
+  --motion-accent-soft: #fff2ef;
 }
 
 html.dark {
@@ -20,14 +23,14 @@ html {
 
 body {
   margin: 0;
-  background: #f7f8f4;
-  color: #101310;
+  background: #ffffff;
+  color: #0b0b0c;
   font-family: Arial, Helvetica, sans-serif;
 }
 
 html.dark body {
-  background: #0B0B0C;
-  color: #F7F8F4;
+  background: #0b0b0c;
+  color: #ffffff;
 }
 
 button,
@@ -42,13 +45,13 @@ button {
 }
 
 html.dark select option {
-  background: #16171A;
-  color: #F7F8F4;
+  background: #141416;
+  color: #ffffff;
 }
 
 ::selection {
-  background: #d8ff3e;
-  color: #101310;
+  background: #ff5a36;
+  color: #ffffff;
 }
 
 @layer base {
@@ -75,8 +78,7 @@ html.dark select option {
     transform: translateY(1px) scale(0.975);
   }
 
-  /* 2. Word-only buttons (no background & no border, or underlined text actions):
-        make the words themselves bounce up on hover and press down on click */
+  /* 2. Word-only buttons: bounce up on hover and dip down on click */
   button:not(:disabled).underline,
   button:not(:disabled).btn-text-bounce,
   a.btn-text-bounce,
@@ -177,4 +179,49 @@ html.dark select option {
   .animate-modal-panel-out {
     animation: motionModalSpringOut 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
+}
+
+/* 4. Global Black / White / Reddish-Orange Theme Bridge for all child components */
+.bg-\[\#d8ff3e\] {
+  background-color: #ff5a36 !important;
+  color: #ffffff !important;
+}
+.hover\:bg-\[\#c9f02e\]:hover,
+.hover\:bg-\[\#d8ff3e\]:hover {
+  background-color: #e54724 !important;
+}
+.text-\[\#d8ff3e\],
+.dark .dark\:text-\[\#d8ff3e\] {
+  color: #ff5a36 !important;
+}
+.border-\[\#d8ff3e\],
+.dark .dark\:border-\[\#d8ff3e\] {
+  border-color: #ff5a36 !important;
+}
+.dark .dark\:bg-\[\#d8ff3e\] {
+  background-color: #ff5a36 !important;
+  color: #ffffff !important;
+}
+
+/* Replace legacy cream/green surfaces & inks with crisp white, black & reddish-orange */
+.bg-\[\#f7f8f4\] {
+  background-color: #ffffff !important;
+}
+.bg-\[\#edf5d2\],
+.bg-\[\#eef7cf\] {
+  background-color: #fff2ef !important;
+}
+.text-\[\#101310\] {
+  color: #0b0b0c !important;
+}
+.bg-\[\#101310\] {
+  background-color: #0b0b0c !important;
+}
+.text-\[\#F7F8F4\] {
+  color: #ffffff !important;
+}
+.text-\[\#5d7112\],
+.text-\[\#81971d\],
+.text-\[\#7b941c\] {
+  color: #e54724 !important;
 }

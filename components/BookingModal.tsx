@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
-// Generate confirmation code
 const generateBookingCode = () =>
   'BK-' + Math.random().toString(36).substring(2, 8).toUpperCase();
 
@@ -34,20 +33,17 @@ export default function BookingModal({
   const [fetchingAuth, setFetchingAuth] = useState(true);
   const [isVisible, setIsVisible] = useState(false);
 
-  // Guest inputs
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Success state for in-modal Thank You screen
   const [isSuccess, setIsSuccess] = useState(false);
   const [confirmedCode, setConfirmedCode] = useState('');
 
   const bookingPrice = bookingDetails?.price || 180;
   const pointsToEarn = Math.floor(bookingPrice / 10);
 
-  // Normalize date string to YYYY-MM-DD
   const formattedDate = bookingDetails?.date
     ? bookingDetails.date.includes('T')
       ? bookingDetails.date.split('T')[0]
@@ -158,7 +154,7 @@ export default function BookingModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className={`rounded-2xl border border-transparent dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-xl text-center text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-6 shadow-xl text-center text-sm font-semibold text-[#0B0B0C] dark:text-white transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isVisible
               ? 'translate-y-0 scale-100 opacity-100'
               : 'translate-y-4 scale-95 opacity-0'
@@ -181,7 +177,7 @@ export default function BookingModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-md rounded-3xl border border-transparent dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`w-full max-w-md rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-6 shadow-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isVisible
             ? 'translate-y-0 scale-100 opacity-100'
             : 'translate-y-4 scale-95 opacity-0'
@@ -189,38 +185,38 @@ export default function BookingModal({
       >
         {isSuccess ? (
           <div className="text-center py-4 space-y-4">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#d8ff3e] text-[#101310]">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FF5A36] text-white shadow-md shadow-[#FF5A36]/25">
               <span className="text-2xl font-bold">✓</span>
             </div>
 
-            <h3 className="text-2xl font-black text-[#101310] dark:text-[#F7F8F4]">
+            <h3 className="text-2xl font-black text-[#0B0B0C] dark:text-white">
               Booking Confirmed!
             </h3>
-            <p className="text-xs text-gray-500 dark:text-[#F7F8F4]/60">
+            <p className="text-xs text-black/55 dark:text-white/60">
               Your reservation has been locked in successfully.
             </p>
 
-            <div className="my-4 rounded-2xl border border-transparent dark:border-white/10 bg-gray-50 dark:bg-[#0B0B0C] p-4 text-xs space-y-2 text-left">
-              <div className="flex justify-between border-b border-gray-200 dark:border-white/10 pb-2">
-                <span className="text-gray-500 dark:text-[#F7F8F4]/60">Booking Reference:</span>
-                <span className="font-extrabold text-[#101310] dark:text-[#F7F8F4] font-mono text-sm">
+            <div className="my-4 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-4 text-xs space-y-2 text-left">
+              <div className="flex justify-between border-b border-black/10 dark:border-white/10 pb-2">
+                <span className="text-black/55 dark:text-white/60">Booking Reference:</span>
+                <span className="font-extrabold text-[#0B0B0C] dark:text-white font-mono text-sm">
                   {confirmedCode}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-[#F7F8F4]/60">Venue / Item:</span>
-                <span className="font-bold text-[#101310] dark:text-[#F7F8F4]">
+                <span className="text-black/55 dark:text-white/60">Venue / Item:</span>
+                <span className="font-bold text-[#0B0B0C] dark:text-white">
                   {bookingDetails.itemName}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-[#F7F8F4]/60">Date & Time:</span>
-                <span className="font-bold text-[#101310] dark:text-[#F7F8F4]">
+                <span className="text-black/55 dark:text-white/60">Date & Time:</span>
+                <span className="font-bold text-[#0B0B0C] dark:text-white">
                   {formattedDate} @ {bookingDetails.timeSlot}
                 </span>
               </div>
               {user && (
-                <div className="flex justify-between text-[#22c55e] dark:text-[#d8ff3e] font-bold pt-1">
+                <div className="flex justify-between text-[#FF5A36] font-bold pt-1">
                   <span>Points Earned:</span>
                   <span>+{pointsToEarn} PTS</span>
                 </div>
@@ -230,19 +226,19 @@ export default function BookingModal({
             <button
               type="button"
               onClick={handleClose}
-              className="w-full rounded-full bg-[#101310] dark:bg-[#d8ff3e] py-3.5 text-sm font-black text-white dark:text-[#101310] hover:bg-gray-800 dark:hover:bg-[#c9f02e] transition"
+              className="w-full rounded-full bg-[#0B0B0C] dark:bg-[#FF5A36] py-3.5 text-sm font-black text-white hover:bg-black/85 dark:hover:bg-[#E54724] transition"
             >
               Done
             </button>
           </div>
         ) : (
           <>
-            <div className="flex items-start justify-between border-b border-gray-100 dark:border-white/10 pb-4">
+            <div className="flex items-start justify-between border-b border-black/10 dark:border-white/10 pb-4">
               <div>
-                <h3 className="text-xl font-black text-[#101310] dark:text-[#F7F8F4]">
+                <h3 className="text-xl font-black text-[#0B0B0C] dark:text-white">
                   Confirm Reservation
                 </h3>
-                <p className="text-sm font-bold text-gray-500 dark:text-[#F7F8F4]/60">
+                <p className="text-sm font-bold text-black/55 dark:text-white/60">
                   {bookingDetails.itemName} — {formatTHB(bookingPrice)}
                 </p>
               </div>
@@ -250,22 +246,22 @@ export default function BookingModal({
                 type="button"
                 onClick={handleClose}
                 aria-label="Close booking modal"
-                className="rounded-full bg-gray-100 dark:bg-[#0B0B0C] p-2 text-xs font-bold text-gray-500 dark:text-[#F7F8F4]/60 hover:bg-gray-200 dark:hover:bg-white/10 hover:text-black dark:hover:text-[#F7F8F4] transition"
+                className="rounded-full bg-black/5 dark:bg-[#0B0B0C] p-2 text-xs font-bold text-black/55 dark:text-white/60 hover:bg-black/10 dark:hover:bg-white/10 hover:text-black dark:hover:text-white transition"
               >
                 ✕
               </button>
             </div>
 
-            <div className="my-4 rounded-2xl border border-transparent dark:border-white/10 bg-gray-50 dark:bg-[#0B0B0C] p-3.5 text-xs text-gray-700 dark:text-[#F7F8F4]/80 space-y-1">
+            <div className="my-4 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-3.5 text-xs text-black/75 dark:text-white/80 space-y-1">
               <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-[#F7F8F4]/60">Date:</span>
-                <span className="font-bold text-[#101310] dark:text-[#F7F8F4]">
+                <span className="text-black/55 dark:text-white/60">Date:</span>
+                <span className="font-bold text-[#0B0B0C] dark:text-white">
                   {formattedDate}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-[#F7F8F4]/60">Time Slot:</span>
-                <span className="font-bold text-[#101310] dark:text-[#F7F8F4]">
+                <span className="text-black/55 dark:text-white/60">Time Slot:</span>
+                <span className="font-bold text-[#0B0B0C] dark:text-white">
                   {bookingDetails.timeSlot}
                 </span>
               </div>
@@ -274,16 +270,16 @@ export default function BookingModal({
             <form onSubmit={handleConfirmBooking} className="space-y-4">
               {user ? (
                 <div className="space-y-3">
-                  <div className="rounded-2xl bg-[#d8ff3e]/20 dark:bg-[#d8ff3e]/15 border border-[#d8ff3e] dark:border-[#d8ff3e]/40 p-3.5 text-xs font-semibold text-[#101310] dark:text-[#F7F8F4]">
+                  <div className="rounded-2xl bg-[#FFF2EF] dark:bg-[#FF5A36]/15 border border-[#FF5A36]/40 p-3.5 text-xs font-semibold text-[#0B0B0C] dark:text-white">
                     <div className="flex justify-between items-center">
                       <span>⚡ Member Fast-Checkout</span>
-                      <span className="rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] px-2 py-0.5 text-[10px] font-extrabold">
+                      <span className="rounded-full bg-[#0B0B0C] dark:bg-[#FF5A36] text-[#FF5A36] dark:text-white px-2 py-0.5 text-[10px] font-extrabold">
                         + {pointsToEarn} PTS
                       </span>
                     </div>
-                    <p className="mt-1 text-gray-600 dark:text-[#F7F8F4]/70 text-[11px]">
+                    <p className="mt-1 text-black/65 dark:text-white/70 text-[11px]">
                       Logged in as{' '}
-                      <span className="font-bold text-[#101310] dark:text-[#F7F8F4]">
+                      <span className="font-bold text-[#0B0B0C] dark:text-white">
                         {user.email}
                       </span>
                     </p>
@@ -292,7 +288,7 @@ export default function BookingModal({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full rounded-full bg-[#d8ff3e] py-3.5 text-sm font-black text-[#101310] transition hover:bg-[#c9f02e]"
+                    className="w-full rounded-full bg-[#FF5A36] py-3.5 text-sm font-black text-white shadow-md shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
                   >
                     {loading
                       ? 'Processing Reservation...'
@@ -301,16 +297,16 @@ export default function BookingModal({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="rounded-2xl border border-transparent dark:border-white/10 bg-gray-100 dark:bg-[#0B0B0C] p-3 text-xs text-gray-600 dark:text-[#F7F8F4]/70">
+                  <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-3 text-xs text-black/65 dark:text-white/70">
                     💡{' '}
-                    <span className="font-bold text-[#101310] dark:text-[#F7F8F4]">
+                    <span className="font-bold text-[#0B0B0C] dark:text-white">
                       Guest Checkout.
                     </span>{' '}
                     Fill details to complete reservation.
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-[#F7F8F4]/70">
+                    <label className="block text-xs font-bold text-black/70 dark:text-white/70">
                       Booking Name *
                     </label>
                     <input
@@ -319,12 +315,12 @@ export default function BookingModal({
                       value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
                       placeholder="e.g. Somchai Jaidee"
-                      className="mt-1 w-full rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-2.5 text-sm text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-black dark:focus:border-[#d8ff3e]"
+                      className="mt-1 w-full rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] p-2.5 text-sm text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-[#F7F8F4]/70">
+                    <label className="block text-xs font-bold text-black/70 dark:text-white/70">
                       Phone Number *
                     </label>
                     <input
@@ -333,12 +329,12 @@ export default function BookingModal({
                       value={guestPhone}
                       onChange={(e) => setGuestPhone(e.target.value)}
                       placeholder="081-234-5678"
-                      className="mt-1 w-full rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-2.5 text-sm text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-black dark:focus:border-[#d8ff3e]"
+                      className="mt-1 w-full rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] p-2.5 text-sm text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-[#F7F8F4]/70">
+                    <label className="block text-xs font-bold text-black/70 dark:text-white/70">
                       Email (Optional)
                     </label>
                     <input
@@ -346,14 +342,14 @@ export default function BookingModal({
                       value={guestEmail}
                       onChange={(e) => setGuestEmail(e.target.value)}
                       placeholder="somchai@example.com"
-                      className="mt-1 w-full rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-2.5 text-sm text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-black dark:focus:border-[#d8ff3e]"
+                      className="mt-1 w-full rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] p-2.5 text-sm text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={loading}
-                    className="mt-2 w-full rounded-full bg-[#101310] dark:bg-[#d8ff3e] py-3.5 text-sm font-black text-white dark:text-[#101310] transition hover:bg-gray-800 dark:hover:bg-[#c9f02e]"
+                    className="mt-2 w-full rounded-full bg-[#0B0B0C] dark:bg-[#FF5A36] py-3.5 text-sm font-black text-white transition hover:bg-black/85 dark:hover:bg-[#E54724]"
                   >
                     {loading
                       ? 'Processing Reservation...'

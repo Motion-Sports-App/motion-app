@@ -57,7 +57,6 @@ export default function Navbar({
   const [workMenuOpen, setWorkMenuOpen] = useState(false);
   const workDropdownRef = useRef<HTMLDivElement | null>(null);
 
-  // Prevent logged-out flash on refresh & keep profile avatar synced with live DB row
   const [resolvedUser, setResolvedUser] = useState<any>(user ?? null);
   const [liveProfile, setLiveProfile] = useState<UserProfile | null>(
     profile ?? null
@@ -144,10 +143,11 @@ export default function Navbar({
     (partnerMode === 'venue_form' || partnerMode === 'coach_form');
 
   return (
-    <header className="relative z-30 border-b border-black/5 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] transition-colors">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
+    <header className="relative z-30 border-b border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] transition-colors">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3.5 lg:px-8">
+        {/* Brand Logo (Reddish-Orange Badge + Crisp Black/White Wordmark) */}
         <button
-          className="btn-text-bounce flex items-center gap-2"
+          className="btn-text-bounce flex items-center gap-2.5"
           onClick={() => {
             onNavigate();
             setMobileMenu(false);
@@ -155,21 +155,22 @@ export default function Navbar({
           }}
           aria-label="Motion home"
         >
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]">
-            <Zap size={21} fill="currentColor" strokeWidth={2.5} />
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-[#FF5A36] text-white shadow-sm shadow-[#FF5A36]/30">
+            <Zap size={17} fill="currentColor" strokeWidth={2.5} />
           </span>
-          <span className="text-2xl font-black tracking-[-.08em] text-[#101310] dark:text-[#F7F8F4]">
-            motion<span className="text-[#7b941c] dark:text-[#d8ff3e]">.</span>
+          <span className="text-[22px] font-black tracking-[-.06em] text-[#0B0B0C] dark:text-white">
+            motion<span className="text-[#FF5A36]">.</span>
           </span>
         </button>
 
-        <nav className="hidden items-center gap-7 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] md:flex">
+        {/* Center Nav Links */}
+        <nav className="hidden items-center gap-7 text-[13px] font-semibold text-[#0B0B0C]/80 dark:text-white/80 md:flex">
           <button
             type="button"
             onClick={() => onNavigate('explore')}
-            className="btn-text-bounce hover:opacity-75 transition"
+            className="btn-text-bounce hover:text-[#FF5A36] transition"
           >
-            Explore courts
+            Explore Courts
           </button>
 
           <button
@@ -177,11 +178,11 @@ export default function Navbar({
             onClick={onCoachesOpen}
             className={`btn-text-bounce transition ${
               activeView === 'coaches'
-                ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
-                : 'hover:opacity-75'
+                ? 'text-[#FF5A36] font-bold'
+                : 'hover:text-[#FF5A36]'
             }`}
           >
-            Get a Coach
+            Find Coaches
           </button>
 
           <button
@@ -189,8 +190,8 @@ export default function Navbar({
             onClick={onFindPlayersOpen}
             className={`btn-text-bounce transition ${
               activeView === 'find-players'
-                ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
-                : 'hover:opacity-75'
+                ? 'text-[#FF5A36] font-bold'
+                : 'hover:text-[#FF5A36]'
             }`}
           >
             Motion Feed
@@ -202,15 +203,15 @@ export default function Navbar({
               type="button"
               onClick={() => setWorkMenuOpen((prev) => !prev)}
               aria-expanded={workMenuOpen}
-              className={`btn-text-bounce flex items-center gap-1.5 transition ${
+              className={`btn-text-bounce flex items-center gap-1 transition ${
                 isWorkWithMotionActive
-                  ? 'text-[#7b941c] dark:text-[#d8ff3e] font-bold'
-                  : 'hover:opacity-75'
+                  ? 'text-[#FF5A36] font-bold'
+                  : 'hover:text-[#FF5A36]'
               }`}
             >
               <span>Work with Motion</span>
               <ChevronDown
-                size={15}
+                size={14}
                 className={`transition-transform duration-150 ${
                   workMenuOpen ? 'rotate-180' : ''
                 }`}
@@ -218,7 +219,7 @@ export default function Navbar({
             </button>
 
             {workMenuOpen && (
-              <div className="absolute left-0 top-full mt-3 w-64 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2 shadow-xl animate-modal-panel">
+              <div className="absolute left-0 top-full mt-3 w-64 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-2 shadow-xl animate-modal-panel">
                 <button
                   type="button"
                   onClick={() => {
@@ -228,18 +229,18 @@ export default function Navbar({
                   className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition ${
                     activeView === 'partner-onboarding' &&
                     partnerMode === 'venue_form'
-                      ? 'bg-[#eef7cf] dark:bg-[#d8ff3e]/15'
-                      : 'hover:bg-[#f7f8f4] dark:hover:bg-white/5'
+                      ? 'bg-[#FFF2EF] dark:bg-[#FF5A36]/15'
+                      : 'hover:bg-black/5 dark:hover:bg-white/5'
                   }`}
                 >
-                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]">
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0B0B0C] dark:bg-[#FF5A36] text-[#FF5A36] dark:text-white">
                     <Building2 size={15} />
                   </span>
                   <div>
-                    <p className="text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                    <p className="text-xs font-black text-[#0B0B0C] dark:text-white">
                       For Venues ↗
                     </p>
-                    <p className="mt-0.5 text-[11px] font-normal text-black/55 dark:text-[#F7F8F4]/60">
+                    <p className="mt-0.5 text-[11px] font-normal text-black/55 dark:text-white/60">
                       List your courts &amp; manage bookings
                     </p>
                   </div>
@@ -254,18 +255,18 @@ export default function Navbar({
                   className={`mt-1 flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition ${
                     activeView === 'partner-onboarding' &&
                     partnerMode === 'coach_form'
-                      ? 'bg-[#eef7cf] dark:bg-[#d8ff3e]/15'
-                      : 'hover:bg-[#f7f8f4] dark:hover:bg-white/5'
+                      ? 'bg-[#FFF2EF] dark:bg-[#FF5A36]/15'
+                      : 'hover:bg-black/5 dark:hover:bg-white/5'
                   }`}
                 >
-                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]">
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#0B0B0C] dark:bg-[#FF5A36] text-[#FF5A36] dark:text-white">
                     <UserCheck size={15} />
                   </span>
                   <div>
-                    <p className="text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
+                    <p className="text-xs font-black text-[#0B0B0C] dark:text-white">
                       For Coaches ↗
                     </p>
-                    <p className="mt-0.5 text-[11px] font-normal text-black/55 dark:text-[#F7F8F4]/60">
+                    <p className="mt-0.5 text-[11px] font-normal text-black/55 dark:text-white/60">
                       Apply to teach &amp; connect with venues
                     </p>
                   </div>
@@ -275,25 +276,26 @@ export default function Navbar({
           </div>
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        {/* Right Actions: Theme Switcher + Outlined Sign In / Register + Reddish-Orange Book a Court */}
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/10"
+            className="grid h-9 w-9 place-items-center rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] text-[#0B0B0C] dark:text-white transition hover:bg-black/5 dark:hover:bg-white/10"
           >
             {isDark ? (
-              <Sun size={17} className="text-[#d8ff3e]" />
+              <Sun size={16} className="text-[#FF5A36]" />
             ) : (
-              <Moon size={17} />
+              <Moon size={16} />
             )}
           </button>
 
           {isHydratingAuth ? (
             <div
               aria-hidden="true"
-              className="h-9 w-9 sm:h-10 sm:w-10 animate-pulse rounded-full border border-black/10 dark:border-white/10 bg-black/10 dark:bg-white/10"
+              className="h-9 w-9 animate-pulse rounded-full border border-black/10 dark:border-white/10 bg-black/10 dark:bg-white/10"
             />
           ) : activeUser ? (
             <AccountDropdown
@@ -309,21 +311,21 @@ export default function Navbar({
           ) : (
             <button
               onClick={onAuthModalOpen}
-              className="rounded-full bg-[#101310] dark:bg-[#F7F8F4] px-3.5 py-1.5 sm:px-5 sm:py-2.5 text-xs font-bold text-white dark:text-[#101310] transition hover:bg-[#30372a] dark:hover:bg-white/85"
+              className="rounded-full border border-black/20 dark:border-white/25 bg-white dark:bg-transparent px-4 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white transition hover:border-black dark:hover:border-white hover:bg-black/[0.03] dark:hover:bg-white/10"
             >
-              Sign in / Sign up
+              Sign In / Register
             </button>
           )}
 
           <button
             onClick={() => onNavigate('explore')}
-            className="hidden sm:flex rounded-full bg-[#d8ff3e] px-5 py-2.5 text-sm font-bold text-[#101310] transition hover:bg-[#c9f02e]"
+            className="hidden sm:inline-flex items-center justify-center rounded-full bg-[#FF5A36] px-5 py-2 text-xs font-extrabold text-white shadow-sm shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
           >
-            Find a court
+            Book a Court
           </button>
 
           <button
-            className="btn-text-bounce md:hidden ml-1 p-1 text-[#101310] dark:text-[#F7F8F4]"
+            className="btn-text-bounce md:hidden ml-1 p-1 text-[#0B0B0C] dark:text-white"
             onClick={() => setMobileMenu(!mobileMenu)}
             aria-label="Toggle menu"
           >
@@ -340,34 +342,34 @@ export default function Navbar({
             onClick={() => setMobileMenu(false)}
           />
 
-          <div className="absolute top-full left-0 right-0 z-50 border-b border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#16171A] px-6 py-5 md:hidden shadow-xl animate-modal-panel space-y-3">
+          <div className="absolute top-full left-0 right-0 z-50 border-b border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-6 py-5 md:hidden shadow-xl animate-modal-panel space-y-3">
             <button
-              className="btn-text-bounce block w-full text-left py-2 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-75 transition"
+              className="btn-text-bounce block w-full text-left py-2 text-sm font-bold text-[#0B0B0C] dark:text-white hover:text-[#FF5A36] transition"
               onClick={() => {
                 onNavigate('explore');
                 setMobileMenu(false);
               }}
             >
-              Explore courts
+              Explore Courts
             </button>
             <button
               className={`btn-text-bounce block w-full text-left py-2 text-sm font-bold transition ${
                 activeView === 'coaches'
-                  ? 'text-[#7b941c] dark:text-[#d8ff3e]'
-                  : 'text-[#101310] dark:text-[#F7F8F4] hover:opacity-75'
+                  ? 'text-[#FF5A36]'
+                  : 'text-[#0B0B0C] dark:text-white hover:text-[#FF5A36]'
               }`}
               onClick={() => {
                 onCoachesOpen();
                 setMobileMenu(false);
               }}
             >
-              Get a Coach
+              Find Coaches
             </button>
             <button
               className={`btn-text-bounce block w-full text-left py-2 text-sm font-bold transition ${
                 activeView === 'find-players'
-                  ? 'text-[#7b941c] dark:text-[#d8ff3e]'
-                  : 'text-[#101310] dark:text-[#F7F8F4] hover:opacity-75'
+                  ? 'text-[#FF5A36]'
+                  : 'text-[#0B0B0C] dark:text-white hover:text-[#FF5A36]'
               }`}
               onClick={() => {
                 onFindPlayersOpen();
@@ -378,41 +380,50 @@ export default function Navbar({
             </button>
 
             <div className="border-t border-black/10 dark:border-white/10 pt-2.5 space-y-1.5">
-              <p className="text-[11px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
+              <p className="text-[11px] font-black uppercase tracking-wider text-black/45 dark:text-white/50">
                 Work with Motion
               </p>
               <button
-                className="btn-text-bounce flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-75 transition"
+                className="btn-text-bounce flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#0B0B0C] dark:text-white hover:text-[#FF5A36] transition"
                 onClick={() => {
                   onForVenuesOpen();
                   setMobileMenu(false);
                 }}
               >
-                <Building2 size={15} className="text-[#81971d] dark:text-[#d8ff3e]" />
+                <Building2 size={15} className="text-[#FF5A36]" />
                 For Venues ↗
               </button>
               <button
-                className="btn-text-bounce flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#101310] dark:text-[#F7F8F4] hover:opacity-75 transition"
+                className="btn-text-bounce flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#0B0B0C] dark:text-white hover:text-[#FF5A36] transition"
                 onClick={() => {
                   onForCoachesOpen();
                   setMobileMenu(false);
                 }}
               >
-                <UserCheck size={15} className="text-[#81971d] dark:text-[#d8ff3e]" />
+                <UserCheck size={15} className="text-[#FF5A36]" />
                 For Coaches ↗
               </button>
             </div>
 
             {!isHydratingAuth && !activeUser && (
-              <div className="border-t border-black/10 dark:border-white/10 pt-3">
+              <div className="border-t border-black/10 dark:border-white/10 pt-3 flex flex-col gap-2">
                 <button
                   onClick={() => {
                     onAuthModalOpen();
                     setMobileMenu(false);
                   }}
-                  className="w-full rounded-full bg-[#101310] dark:bg-[#d8ff3e] py-3 text-center text-xs font-extrabold text-white dark:text-[#101310]"
+                  className="w-full rounded-full border border-black/20 dark:border-white/20 py-2.5 text-center text-xs font-extrabold text-[#0B0B0C] dark:text-white"
                 >
-                  Sign In / Sign Up
+                  Sign In / Register
+                </button>
+                <button
+                  onClick={() => {
+                    onNavigate('explore');
+                    setMobileMenu(false);
+                  }}
+                  className="w-full rounded-full bg-[#FF5A36] py-3 text-center text-xs font-extrabold text-white"
+                >
+                  Book a Court
                 </button>
               </div>
             )}
