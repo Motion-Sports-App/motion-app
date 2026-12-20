@@ -49,11 +49,6 @@ const COACH_SPORT_OPTIONS = [
   'Futsal',
 ];
 
-const [pendingPhotoSource, setPendingPhotoSource] = useState<File | Blob | null>(null);
-const [photoEditorOpen, setPhotoEditorOpen] = useState(false);
-const [photoError, setPhotoError] = useState('');
-const [avatarLoadError, setAvatarLoadError] = useState(false);
-
 const SKILL_LEVELS = ['Casual', 'Intermediate', 'Club', 'Competitive'] as const;
 const HANDEDNESS_OPTIONS = ['Right-handed', 'Left-handed', 'Ambidextrous'] as const;
 const FORMAT_OPTIONS = ['Singles', 'Doubles', 'Mixed Doubles', 'Team / 5v5'] as const;
@@ -88,6 +83,10 @@ export default function ProfileView({
 }) {
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [pendingPhotoSource, setPendingPhotoSource] = useState<File | Blob | null>(null);
+  const [photoEditorOpen, setPhotoEditorOpen] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
