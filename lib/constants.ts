@@ -1,7 +1,21 @@
 import type { Sport } from '@/lib/data';
 
-export const DEFAULT_VENUE_IMAGE =
-  'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=800&q=80';
+export const DEFAULT_VENUE_IMAGE = '/images/default-venue.jpg';
+export function resolveVenueImage(rawUrl?: string | null): string {
+  const url = rawUrl?.trim();
+  if (!url) return DEFAULT_VENUE_IMAGE;
+  if (
+    url.toUpperCase().includes('YOUR_ACTUAL_PUBLIC_URL') ||
+    url.startsWith('http://YOUR_') ||
+    url.startsWith('https://YOUR_')
+  ) {
+    return DEFAULT_VENUE_IMAGE;
+  }
+  if (url.startsWith('/') || /^https?:\/\//i.test(url)) {
+    return url;
+  }
+  return DEFAULT_VENUE_IMAGE;
+}
 
 export const ALL_BOOKING_SLOTS = [
   '00:00 - 01:00',

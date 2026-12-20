@@ -35,7 +35,7 @@ import { supabase } from '@/lib/supabase';
 import { venueService } from '@/lib/services/venueService';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import { profileService, type UserProfile } from '@/lib/services/profileService';
-import { SPORTS_LIST, DEFAULT_VENUE_IMAGE } from '@/lib/constants';
+import { SPORTS_LIST, DEFAULT_VENUE_IMAGE, resolveVenueImage } from '@/lib/constants';
 import { useBrowserHistorySync } from '@/hooks/useBrowserHistoryState';
 import type { Sport, Venue } from '@/lib/data';
 import {
@@ -1389,10 +1389,17 @@ export default function Home() {
                                   <span className="absolute bottom-3 left-0 top-3 w-1 rounded-r-full bg-[#FF5A36]" />
                                 )}
 
-                                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-black/5">
+                                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-black/5 dark:bg-white/5">
                                   <img
-                                    src={venue.image || DEFAULT_VENUE_IMAGE}
+                                    src={resolveVenueImage(venue.image || venue.image_url)}
                                     alt={venue.name}
+                                    referrerPolicy="no-referrer"
+                                    onError={(e) => {
+                                      e.currentTarget.onerror = null;
+                                      if (!e.currentTarget.src.endsWith(DEFAULT_VENUE_IMAGE)) {
+                                        e.currentTarget.src = DEFAULT_VENUE_IMAGE;
+                                      }
+                                    }}
                                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                                   />
                                 </div>

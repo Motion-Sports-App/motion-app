@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { ALL_BOOKING_SLOTS, DEFAULT_VENUE_IMAGE } from '@/lib/constants';
+import { ALL_BOOKING_SLOTS, DEFAULT_VENUE_IMAGE, resolveVenueImage } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
 
 export const venueService = {
@@ -13,7 +13,7 @@ export const venueService = {
     return (data || []).map((v: any) => ({
       ...v,
       price: Number(v.price ?? v.price_per_hour ?? 0),
-      image: v.image || v.image_url || DEFAULT_VENUE_IMAGE,
+      image: resolveVenueImage(v.image || v.image_url),
       facilities: Array.isArray(v.facilities) ? v.facilities : [],
       slots: Array.isArray(v.slots) ? v.slots : ALL_BOOKING_SLOTS,
       area: v.area || 'Bangkok',

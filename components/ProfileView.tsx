@@ -27,6 +27,7 @@ import {
   type CoachingExperienceItem,
   type CoachVenueAffiliation,
 } from '@/lib/services/partnerService';
+import ProfilePhotoEditorModal from '@/components/ProfilePhotoEditorModal';
 
 const SPORT_OPTIONS = [
   'Badminton',
@@ -65,44 +66,6 @@ const createEmptyExperience = (): CoachingExperienceItem => ({
   description: '',
 });
 
-function compressImage(
-  source: File | Blob,
-  maxSize = 320
-): Promise<{ blob: Blob; dataUrl: string }> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = maxSize;
-        canvas.height = maxSize;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return reject(new Error('Canvas unsupported'));
-
-        const side = Math.min(img.width, img.height);
-        const sx = (img.width - side) / 2;
-        const sy = (img.height - side) / 2;
-        ctx.drawImage(img, sx, sy, side, side, 0, 0, maxSize, maxSize);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) return reject(new Error('Blob conversion failed'));
-            resolve({ blob, dataUrl });
-          },
-          'image/jpeg',
-          0.85
-        );
-      };
-      img.onerror = reject;
-      if (typeof reader.result === 'string') img.src = reader.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(source);
-  });
-}
-
 export default function ProfileView({
   user,
   profile,
@@ -120,6 +83,10 @@ export default function ProfileView({
 }) {
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [pendingPhotoSource, setPendingPhotoSource] = useState<File | Blob | null>(null);
+  const [photoEditorOpen, setPhotoEditorOpen] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -162,6 +129,10 @@ export default function ProfileView({
   const [coachExperiences, setCoachExperiences] = useState<CoachingExperienceItem[]>([]);
 
   const isCoach = hasActiveCoach || Boolean(coachRecord);
+
+  useEffect(() => {
+    setAvatarLoadError(false);
+  }, [avatarUrl]);
 
   useEffect(() => {
     if (!profile) return;
@@ -214,19 +185,47 @@ export default function ProfileView({
     };
   }, []);
 
-  const processSelectedFile = async (file?: File | Blob) => {
-    if (!file || !user?.id) return;
+  const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  const MAX_AVATAR_INPUT_BYTES = 10 * 1024 * 1024; // 10 MB before cropping
+
+  const openPhotoEditor = (source: File | Blob) => {
+    setPhotoError('');
+    if (source.size > MAX_AVATAR_INPUT_BYTES) {
+      setPhotoError('Please choose an image smaller than 10 MB.');
+      return;
+    }
+    if (source.type && !ALLOWED_AVATAR_TYPES.includes(source.type)) {
+      setPhotoError('Please choose a JPG, PNG, or WebP image.');
+      return;
+    }
+    setPendingPhotoSource(source);
+    setPhotoEditorOpen(true);
+  };
+
+  const handleClosePhotoEditor = () => {
+    setPhotoEditorOpen(false);
+    setPendingPhotoSource(null);
+  };
+
+  const handleConfirmEditedPhoto = async ({
+    blob,
+    dataUrl,
+  }: {
+    blob: Blob;
+    dataUrl: string;
+  }) => {
+    if (!user?.id) return;
     setUploadingPhoto(true);
+    setPhotoError('');
     try {
-      const { blob, dataUrl } = await compressImage(file);
       const uploadedUrl = await profileService.uploadAvatarBlob(
         user.id,
         blob,
         dataUrl
       );
+      setAvatarLoadError(false);
       setAvatarUrl(uploadedUrl);
-    } catch {
-      alert('Could not process that image. Please try another photo.');
+      handleClosePhotoEditor();
     } finally {
       setUploadingPhoto(false);
     }
@@ -234,8 +233,8 @@ export default function ProfileView({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file && file.type.startsWith('image/')) {
-      processSelectedFile(file);
+    if (file) {
+      openPhotoEditor(file);
     }
     e.target.value = '';
   };
@@ -244,8 +243,8 @@ export default function ProfileView({
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
-    if (file && file.type.startsWith('image/')) {
-      processSelectedFile(file);
+    if (file) {
+      openPhotoEditor(file);
     }
   };
 
@@ -277,26 +276,32 @@ export default function ProfileView({
 
   const captureFromCamera = () => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      setPhotoError('Camera is still starting up. Please try again.');
+      return;
+    }
+
     const canvas = document.createElement('canvas');
-    canvas.width = 320;
-    canvas.height = 320;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const side = Math.min(video.videoWidth, video.videoHeight);
-    const sx = (video.videoWidth - side) / 2;
-    const sy = (video.videoHeight - side) / 2;
-    ctx.drawImage(video, sx, sy, side, side, 0, 0, 320, 320);
+    // Match the mirrored live video preview (-scale-x-100)
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     canvas.toBlob(
       (blob) => {
-        if (blob) processSelectedFile(blob);
+        if (blob) {
+          closeCamera();
+          openPhotoEditor(blob);
+        }
       },
       'image/jpeg',
-      0.85
+      0.95
     );
-    closeCamera();
   };
 
   const toggleSport = (sportName: string) => {
@@ -478,10 +483,12 @@ export default function ProfileView({
                 <div className="flex h-full w-full items-center justify-center bg-black/60 text-white">
                   <Loader2 size={22} className="animate-spin" />
                 </div>
-              ) : avatarUrl ? (
+              ) : avatarUrl && !avatarLoadError ? (
                 <img
                   src={avatarUrl}
                   alt="Profile avatar"
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarLoadError(true)}
                   className="h-full w-full object-cover"
                 />
               ) : (
@@ -504,7 +511,7 @@ export default function ProfileView({
               <input
                 ref={galleryInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={handleFileChange}
                 className="hidden"
               />
@@ -529,11 +536,21 @@ export default function ProfileView({
                 {avatarUrl && (
                   <button
                     type="button"
-                    onClick={() => setAvatarUrl('')}
+                    onClick={() => {
+                      setAvatarUrl('');
+                      setAvatarLoadError(false);
+                      setPhotoError('');
+                    }}
                     className="inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
                   >
                     <Trash2 size={13} /> Reset to Default
                   </button>
+                )}
+
+                {photoError && (
+                  <p className="mt-2 text-xs font-bold text-red-600 dark:text-red-400">
+                    {photoError}
+                  </p>
                 )}
               </div>
             </div>
@@ -1141,6 +1158,13 @@ export default function ProfileView({
           </div>
         </div>
       )}
+
+      <ProfilePhotoEditorModal
+        isOpen={photoEditorOpen}
+        imageSource={pendingPhotoSource}
+        onCancel={handleClosePhotoEditor}
+        onConfirm={handleConfirmEditedPhoto}
+      />
     </section>
   );
 }
