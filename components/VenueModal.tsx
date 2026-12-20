@@ -52,6 +52,19 @@ export default function VenueModal({
   const [loadingAvailability, setLoadingAvailability] = useState(true);
   const [liveVenueData, setLiveVenueData] = useState<any>(venue);
 
+  const resolvedVenueImage =
+    liveVenueData?.image ||
+    liveVenueData?.image_url ||
+    venue.image ||
+    venue.image_url ||
+    DEFAULT_VENUE_IMAGE;
+
+  const [imgSrc, setImgSrc] = useState(resolvedVenueImage);
+
+  useEffect(() => {
+    setImgSrc(resolvedVenueImage);
+  }, [resolvedVenueImage]);
+
   useEffect(() => {
     const frame = requestAnimationFrame(() => setIsVisible(true));
     return () => cancelAnimationFrame(frame);
@@ -333,10 +346,16 @@ export default function VenueModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* TOP HERO BANNER */}
-        <div className="relative h-44 sm:h-56 w-full">
+        <div className="relative h-44 sm:h-56 w-full overflow-hidden bg-[#141416]">
           <img
-            src={venue.image || DEFAULT_VENUE_IMAGE}
+            src={imgSrc}
             alt={venue.name}
+            referrerPolicy="no-referrer"
+            onError={() => {
+              if (imgSrc !== DEFAULT_VENUE_IMAGE) {
+                setImgSrc(DEFAULT_VENUE_IMAGE);
+              }
+            }}
             className="h-full w-full object-cover"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />

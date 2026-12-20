@@ -1389,10 +1389,15 @@ export default function Home() {
                                   <span className="absolute bottom-3 left-0 top-3 w-1 rounded-r-full bg-[#FF5A36]" />
                                 )}
 
-                                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-black/5">
+                                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-black/5 dark:bg-white/5">
                                   <img
-                                    src={venue.image || DEFAULT_VENUE_IMAGE}
+                                    src={venue.image || venue.image_url || DEFAULT_VENUE_IMAGE}
                                     alt={venue.name}
+                                    referrerPolicy="no-referrer"
+                                    onError={(e) => {
+                                      e.currentTarget.onerror = null;
+                                      e.currentTarget.src = DEFAULT_VENUE_IMAGE;
+                                    }}
                                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                                   />
                                 </div>

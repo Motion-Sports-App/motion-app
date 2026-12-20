@@ -2234,10 +2234,10 @@ export default function Dashboard({
                       onChange={(e) =>
                         setTotalCourts(Math.max(1, Number(e.target.value)))
                       }
-                      className={`w-14 rounded border px-2 py-0.5 text-center font-bold outline-none ${
+                      className={`w-14 rounded-lg border px-2 py-0.5 text-center font-extrabold outline-none opacity-100 ${
                         isEditingConfig
-                          ? 'bg-white dark:bg-[#16171A] border-black/30 dark:border-white/20 text-[#101310] dark:text-[#F7F8F4] ring-2 ring-[#81971d]/40 dark:ring-[#d8ff3e]/40'
-                          : 'bg-black/5 dark:bg-white/5 border-transparent text-black/60 dark:text-[#F7F8F4]/60 cursor-not-allowed'
+                          ? 'bg-white dark:bg-[#1C1C20] border-black/30 dark:border-white/25 text-[#0B0B0C] dark:text-white ring-2 ring-[#81971d]/40 dark:ring-[#FF5A36]/40'
+                          : 'bg-[#f2f4ed] dark:bg-[#25252B] border-black/10 dark:border-white/15 text-[#0B0B0C] dark:text-white cursor-not-allowed'
                       }`}
                     />
                   </div>
@@ -2253,10 +2253,10 @@ export default function Dashboard({
                       onChange={(e) =>
                         setSportHourlyRate(Math.max(0, Number(e.target.value)))
                       }
-                      className={`w-20 rounded border px-2 py-0.5 text-center font-bold outline-none ${
+                      className={`w-20 rounded-lg border px-2 py-0.5 text-center font-extrabold outline-none opacity-100 ${
                         isEditingConfig
-                          ? 'bg-white dark:bg-[#16171A] border-black/30 dark:border-white/20 text-[#101310] dark:text-[#F7F8F4] ring-2 ring-[#81971d]/40 dark:ring-[#d8ff3e]/40'
-                          : 'bg-black/5 dark:bg-white/5 border-transparent text-black/60 dark:text-[#F7F8F4]/60 cursor-not-allowed'
+                          ? 'bg-white dark:bg-[#1C1C20] border-black/30 dark:border-white/25 text-[#0B0B0C] dark:text-white ring-2 ring-[#81971d]/40 dark:ring-[#FF5A36]/40'
+                          : 'bg-[#f2f4ed] dark:bg-[#25252B] border-black/10 dark:border-white/15 text-[#0B0B0C] dark:text-white cursor-not-allowed'
                       }`}
                     />
                   </div>
@@ -2268,10 +2268,10 @@ export default function Dashboard({
                       disabled={!isEditingConfig}
                       value={openTime}
                       onChange={(e) => handleOpenTimeChange(e.target.value)}
-                      className={`rounded-lg border px-2 py-0.5 outline-none ${
+                      className={`rounded-lg border px-2.5 py-0.5 font-extrabold outline-none opacity-100 ${
                         isEditingConfig
-                          ? 'bg-white dark:bg-[#16171A] border-black/30 dark:border-white/20 text-[#101310] dark:text-[#F7F8F4]'
-                          : 'bg-black/5 dark:bg-white/5 border-transparent text-black/60 dark:text-[#F7F8F4]/60 cursor-not-allowed'
+                          ? 'bg-white dark:bg-[#1C1C20] border-black/30 dark:border-white/25 text-[#0B0B0C] dark:text-white'
+                          : 'bg-[#f2f4ed] dark:bg-[#25252B] border-black/10 dark:border-white/15 text-[#0B0B0C] dark:text-white cursor-not-allowed'
                       }`}
                     >
                       {DEFAULT_HOURS.map((h) => (
@@ -2285,10 +2285,10 @@ export default function Dashboard({
                       disabled={!isEditingConfig}
                       value={closeTime}
                       onChange={(e) => setCloseTime(e.target.value)}
-                      className={`rounded-lg border px-2 py-0.5 outline-none ${
+                      className={`rounded-lg border px-2.5 py-0.5 font-extrabold outline-none opacity-100 ${
                         isEditingConfig
-                          ? 'bg-white dark:bg-[#16171A] border-black/30 dark:border-white/20 text-[#101310] dark:text-[#F7F8F4]'
-                          : 'bg-black/5 dark:bg-white/5 border-transparent text-black/60 dark:text-[#F7F8F4]/60 cursor-not-allowed'
+                          ? 'bg-white dark:bg-[#1C1C20] border-black/30 dark:border-white/25 text-[#0B0B0C] dark:text-white'
+                          : 'bg-[#f2f4ed] dark:bg-[#25252B] border-black/10 dark:border-white/15 text-[#0B0B0C] dark:text-white cursor-not-allowed'
                       }`}
                     >
                       {DEFAULT_HOURS.map((h) => {
@@ -2648,6 +2648,7 @@ export default function Dashboard({
                             <img
                               src={selectedCoachCandidate.avatar_url}
                               alt={selectedCoachCandidate.display_name}
+                              referrerPolicy="no-referrer"
                               className="h-full w-full object-cover"
                             />
                           ) : (
@@ -2748,6 +2749,7 @@ export default function Dashboard({
                                     <img
                                       src={coach.avatar_url}
                                       alt={coach.display_name}
+                                      referrerPolicy="no-referrer"
                                       className="h-full w-full object-cover"
                                     />
                                   ) : (
@@ -3450,6 +3452,7 @@ export default function Dashboard({
                   <img
                     src={coachModalProfile.coverPhotos[0]}
                     alt={`${coachModalProfile.nickname} cover`}
+                    referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -3459,6 +3462,7 @@ export default function Dashboard({
                         key={`${photoUrl}-${idx}`}
                         src={photoUrl}
                         alt={`${coachModalProfile.nickname} photo ${idx + 1}`}
+                        referrerPolicy="no-referrer"
                         className={`h-full w-full object-cover ${
                           coachModalProfile.coverPhotos.length === 2 && idx === 0
                             ? 'col-span-2'
@@ -3501,6 +3505,7 @@ export default function Dashboard({
                     <img
                       src={coachModalProfile.avatarUrl}
                       alt={coachModalProfile.nickname}
+                      referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />
                   ) : (
