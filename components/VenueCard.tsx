@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight, ArrowUpRight, MapPin, Star } from 'lucide-react';
-import { DEFAULT_VENUE_IMAGE, money } from '@/lib/constants';
+import { DEFAULT_VENUE_IMAGE, money, resolveVenueImage } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
 
 export default function VenueCard({ venue, onSelect }: { venue: Venue; onSelect: () => void }) {
@@ -14,7 +14,12 @@ export default function VenueCard({ venue, onSelect }: { venue: Venue; onSelect:
     >
       <div className="relative overflow-hidden rounded-2xl bg-[#e8ebdf] dark:bg-[#0B0B0C]">
         <img
-          src={venue?.image || venue?.image_url || DEFAULT_VENUE_IMAGE}
+          src={resolveVenueImage(venue?.image || venue?.image_url)}
+          onError={(e) => {
+            if (!e.currentTarget.src.endsWith(DEFAULT_VENUE_IMAGE)) {
+              e.currentTarget.src = DEFAULT_VENUE_IMAGE;
+            }
+          }}
           alt={`${venue?.sport || 'Sport'} at ${venue?.name || 'Venue'}`}
           className="h-56 w-full object-cover transition duration-500 group-hover:scale-[1.04]"
         />

@@ -41,7 +41,7 @@ import {
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import type { Venue, OperatingHours } from '@/lib/data';
-import { money, DEFAULT_VENUE_IMAGE } from '@/lib/constants';
+import { money, DEFAULT_VENUE_IMAGE, resolveVenueImage } from '@/lib/constants';
 
 type DashboardBooking = Booking & {
   customerName?: string;
@@ -1999,12 +1999,14 @@ export default function Dashboard({
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="relative h-20 w-28 sm:h-24 sm:w-36 shrink-0 overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 bg-[#141416]">
                     <img
-                      src={currentVenuePhotoUrl || DEFAULT_VENUE_IMAGE}
+                      src={resolveVenueImage(currentVenuePhotoUrl)}
                       alt={`${selectedVenue.name} cover`}
                       referrerPolicy="no-referrer"
                       onError={(e) => {
                         e.currentTarget.onerror = null;
-                        e.currentTarget.src = DEFAULT_VENUE_IMAGE;
+                        if (!e.currentTarget.src.endsWith(DEFAULT_VENUE_IMAGE)) {
+                          e.currentTarget.src = DEFAULT_VENUE_IMAGE;
+                        }
                       }}
                       className="h-full w-full object-cover"
                     />

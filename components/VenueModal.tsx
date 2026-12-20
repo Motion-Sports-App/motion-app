@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
-import { ALL_BOOKING_SLOTS, DEFAULT_VENUE_IMAGE, money } from '@/lib/constants';
+import { ALL_BOOKING_SLOTS, DEFAULT_VENUE_IMAGE, money, resolveVenueImage } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
 import { supabase } from '@/lib/supabase';
 

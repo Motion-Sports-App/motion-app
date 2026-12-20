@@ -5,11 +5,11 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, MapPin, ShieldCheck, Star, Zap } from 'lucide-react';
 import { type Venue } from '@/lib/data';
 import { supabase } from '@/lib/supabase';
+import { DEFAULT_VENUE_IMAGE, resolveVenueImage } from '@/lib/constants';
 
 const money = (n: number) => `฿${n.toLocaleString('en-US')}`;
 const today = new Date();
 const dateLabel = (d: Date) => d.toLocaleDateString('en-CA');
-const DEFAULT_IMG = "https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=800&q=80";
 
 type Booking = { id: string; venue: string; sport: string; date: string; time: string; price: number };
 
@@ -41,7 +41,7 @@ export default function VenueDetailPage() {
         const normalized: Venue = {
           ...data,
           price: Number(data.price ?? data.price_per_hour ?? 0),
-          image: data.image || data.image_url || DEFAULT_IMG,
+          image: resolveVenueImage(data.image || data.image_url),
           facilities: Array.isArray(data.facilities) ? data.facilities : [],
           slots: Array.isArray(data.slots) ? data.slots : ['09:00', '10:00', '14:00', '18:00', '19:00'],
           area: data.area || 'Bangkok',
