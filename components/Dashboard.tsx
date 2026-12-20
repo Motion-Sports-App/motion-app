@@ -28,6 +28,8 @@ import {
   Plus,
   Copy,
   Sparkles,
+  Camera,
+  Trash2,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
@@ -39,7 +41,7 @@ import {
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import type { Venue, OperatingHours } from '@/lib/data';
-import { money } from '@/lib/constants';
+import { money, DEFAULT_VENUE_IMAGE } from '@/lib/constants';
 
 type DashboardBooking = Booking & {
   customerName?: string;
@@ -234,6 +236,24 @@ const isBookingInPast = (booking: DashboardBooking, now: Date) => {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const VENUE_IMAGES_BUCKET = 'venue-images';
+const MAX_VENUE_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_VENUE_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+const extractVenueStoragePath = (url?: string | null): string | null => {
+  if (!url) return null;
+  const marker = `/storage/v1/object/public/${VENUE_IMAGES_BUCKET}/`;
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  const pathWithQuery = url.slice(idx + marker.length).split('?')[0];
+  try {
+    const cleaned = decodeURIComponent(pathWithQuery).replace(/^\/+/, '');
+    return cleaned || null;
+  } catch {
+    return pathWithQuery.replace(/^\/+/, '') || null;
+  }
+};
+
 export default function Dashboard({
   user,
   bookings,
@@ -348,6 +368,173 @@ export default function Dashboard({
     if (ownedVenues.length === 0) return null;
     return ownedVenues.find((v) => v.id === selectedVenueId) || ownedVenues[0];
   }, [ownedVenues, selectedVenueId]);
+
+  // Venue Cover Photo Upload States
+  const venuePhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const [isUploadingVenuePhoto, setIsUploadingVenuePhoto] = useState(false);
+  const [venuePhotoError, setVenuePhotoError] = useState('');
+  const [venuePhotoSuccess, setVenuePhotoSuccess] = useState('');
+
+  const currentVenuePhotoUrl =
+    selectedVenue?.image_url || selectedVenue?.image || '';
+
+  useEffect(() => {
+    setVenuePhotoError('');
+    setVenuePhotoSuccess('');
+  }, [selectedVenue?.id]);
+
+  const handleVenuePhotoUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (venuePhotoInputRef.current) {
+      venuePhotoInputRef.current.value = '';
+    }
+    if (!file || !selectedVenue?.id) return;
+
+    setVenuePhotoError('');
+    setVenuePhotoSuccess('');
+
+    if (!ALLOWED_VENUE_IMAGE_TYPES.includes(file.type)) {
+      setVenuePhotoError('Please upload a JPG, PNG, or WebP image.');
+      return;
+    }
+
+    if (file.size > MAX_VENUE_PHOTO_BYTES) {
+      setVenuePhotoError('Image must be 5 MB or smaller.');
+      return;
+    }
+
+    const oldStoragePath = extractVenueStoragePath(currentVenuePhotoUrl);
+    const dotIdx = file.name.lastIndexOf('.');
+    const extFromType =
+      file.type === 'image/png'
+        ? 'png'
+        : file.type === 'image/webp'
+        ? 'webp'
+        : 'jpg';
+    const rawExt =
+      dotIdx > -1 ? file.name.slice(dotIdx + 1).toLowerCase() : extFromType;
+    const ext = ['jpg', 'jpeg', 'png', 'webp'].includes(rawExt)
+      ? rawExt
+      : extFromType;
+    const rawBase = dotIdx > -1 ? file.name.slice(0, dotIdx) : file.name;
+    const safeBase =
+      rawBase
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'cover';
+    const newPath = `${selectedVenue.id}/${Date.now()}-${safeBase}.${ext}`;
+
+    setIsUploadingVenuePhoto(true);
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from(VENUE_IMAGES_BUCKET)
+        .upload(newPath, file, {
+          contentType: file.type,
+          cacheControl: '3600',
+          upsert: false,
+        });
+
+      if (uploadError) {
+        throw uploadError;
+      }
+
+      const { data: publicUrlData } = supabase.storage
+        .from(VENUE_IMAGES_BUCKET)
+        .getPublicUrl(newPath);
+
+      const publicUrl = publicUrlData.publicUrl;
+
+      const { data: updatedRow, error: dbError } = await supabase
+        .from('venues')
+        .update({ image_url: publicUrl })
+        .eq('id', selectedVenue.id)
+        .select()
+        .single();
+
+      if (dbError) {
+        await supabase.storage.from(VENUE_IMAGES_BUCKET).remove([newPath]);
+        throw dbError;
+      }
+
+      if (
+        oldStoragePath &&
+        oldStoragePath !== newPath &&
+        oldStoragePath.startsWith(`${selectedVenue.id}/`)
+      ) {
+        await supabase.storage
+          .from(VENUE_IMAGES_BUCKET)
+          .remove([oldStoragePath]);
+      }
+
+      const mergedVenue: Venue = {
+        ...selectedVenue,
+        ...(updatedRow || {}),
+        image_url: publicUrl,
+        image: publicUrl,
+      };
+
+      onVenueUpdate?.(mergedVenue);
+      setVenuePhotoSuccess('Venue photo updated.');
+    } catch (err: any) {
+      console.error('Venue photo upload failed:', err);
+      setVenuePhotoError(
+        err?.message || 'Could not upload photo. Please try again.'
+      );
+    } finally {
+      setIsUploadingVenuePhoto(false);
+    }
+  };
+
+  const handleRemoveVenuePhoto = async () => {
+    if (!selectedVenue?.id || !currentVenuePhotoUrl) return;
+    setVenuePhotoError('');
+    setVenuePhotoSuccess('');
+    setIsUploadingVenuePhoto(true);
+
+    const oldStoragePath = extractVenueStoragePath(currentVenuePhotoUrl);
+
+    try {
+      const { data: updatedRow, error: dbError } = await supabase
+        .from('venues')
+        .update({ image_url: null })
+        .eq('id', selectedVenue.id)
+        .select()
+        .single();
+
+      if (dbError) {
+        throw dbError;
+      }
+
+      if (
+        oldStoragePath &&
+        oldStoragePath.startsWith(`${selectedVenue.id}/`)
+      ) {
+        await supabase.storage
+          .from(VENUE_IMAGES_BUCKET)
+          .remove([oldStoragePath]);
+      }
+
+      const mergedVenue: Venue = {
+        ...selectedVenue,
+        ...(updatedRow || {}),
+        image_url: undefined,
+        image: undefined,
+      };
+
+      onVenueUpdate?.(mergedVenue);
+      setVenuePhotoSuccess('Photo removed. Default cover image restored.');
+    } catch (err: any) {
+      console.error('Failed to remove venue photo:', err);
+      setVenuePhotoError(
+        err?.message || 'Could not remove photo. Please try again.'
+      );
+    } finally {
+      setIsUploadingVenuePhoto(false);
+    }
+  };
 
   const [isApprovedCoach, setIsApprovedCoach] = useState<boolean>(hasActiveCoach);
 
@@ -1806,6 +1993,92 @@ export default function Dashboard({
       {activeRole === 'venue' &&
         (selectedVenue ? (
           <>
+            {/* VENUE COVER PHOTO UPLOADER */}
+            <div className="mt-5 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-5 sm:p-6 shadow-sm">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="relative h-20 w-28 sm:h-24 sm:w-36 shrink-0 overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 bg-[#141416]">
+                    <img
+                      src={currentVenuePhotoUrl || DEFAULT_VENUE_IMAGE}
+                      alt={`${selectedVenue.name} cover`}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = DEFAULT_VENUE_IMAGE;
+                      }}
+                      className="h-full w-full object-cover"
+                    />
+                    {isUploadingVenuePhoto && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/55">
+                        <Loader2 size={20} className="animate-spin text-[#d8ff3e]" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
+                      Venue Cover Photo
+                    </h2>
+                    <p className="mt-0.5 text-xs text-black/55 dark:text-[#F7F8F4]/60">
+                      Shown on Explore cards and the booking modal. JPG, PNG, or WebP (max 5 MB).
+                    </p>
+                    {venuePhotoError && (
+                      <p className="mt-1.5 text-xs font-bold text-red-600 dark:text-red-400">
+                        {venuePhotoError}
+                      </p>
+                    )}
+                    {venuePhotoSuccess && (
+                      <p className="mt-1.5 text-xs font-bold text-[#5d7112] dark:text-[#d8ff3e]">
+                        {venuePhotoSuccess}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <input
+                    ref={venuePhotoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleVenuePhotoUpload}
+                    disabled={isUploadingVenuePhoto}
+                    className="hidden"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => venuePhotoInputRef.current?.click()}
+                    disabled={isUploadingVenuePhoto}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#d8ff3e] px-4 py-2 text-xs font-extrabold text-[#101310] border border-black/15 dark:border-transparent transition hover:bg-[#cbf528] disabled:opacity-50"
+                  >
+                    {isUploadingVenuePhoto ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        Uploading...
+                      </>
+                    ) : (
+                      <>
+                        <Camera size={14} />
+                        {currentVenuePhotoUrl ? 'Replace Photo' : 'Upload Photo'}
+                      </>
+                    )}
+                  </button>
+
+                  {currentVenuePhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveVenuePhoto}
+                      disabled={isUploadingVenuePhoto}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-extrabold text-black/70 dark:text-[#F7F8F4]/80 transition hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-50"
+                    >
+                      <Trash2 size={14} />
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {/* COMPACT COURT & TIMESLOT MATRIX */}
             <div className="mt-5 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-5 sm:p-6 shadow-sm">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between border-b border-black/10 dark:border-white/10 pb-4">
