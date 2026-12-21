@@ -578,7 +578,6 @@ const th = {
   "One or more bookings could not be cancelled in Supabase. Check your bookings UPDATE policy.": "ยกเลิกการจองบางรายการใน Supabase ไม่สำเร็จ กรุณาตรวจสอบนโยบาย UPDATE ของ bookings",
   "Could not move booking: {error}": "ย้ายการจองไม่สำเร็จ: {error}",
   "No venue selected to update.": "ยังไม่ได้เลือกสนามที่จะอัปเดต",
-  "Supabase save error: {error}": "บันทึกลง Supabase ไม่สำเร็จ: {error}",
   "Save error: {error}": "บันทึกไม่สำเร็จ: {error}",
   "Could not add sport: {error}": "เพิ่มกีฬาไม่สำเร็จ: {error}",
   "Venue": "สนาม",
@@ -716,6 +715,17 @@ const th = {
   "You do not have permission to update one of the bookings.": "คุณไม่มีสิทธิ์แก้ไขการจองบางรายการ",
   "One or more slots failed to book.": "จองบางช่วงเวลาไม่สำเร็จ",
   "Photo editing is not supported in this browser.": "เบราว์เซอร์นี้ไม่รองรับการแก้ไขรูปภาพ",
+  "Could not connect. Check your internet and try again.": "เชื่อมต่อไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง",
+  "Please choose a longer or stronger password.": "กรุณาตั้งรหัสผ่านให้ยาวหรือเดายากขึ้น",
+  "Too many attempts. Please wait a moment and try again.": "ลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองอีกครั้ง",
+  "Please enter a valid email address.": "กรุณากรอกอีเมลให้ถูกต้อง",
+  "Your session has expired. Please sign in again.": "เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้ง",
+  "That time is no longer available. Please choose another.": "ช่วงเวลานี้ไม่ว่างแล้ว กรุณาเลือกเวลาอื่น",
+  "You do not have permission to do this.": "คุณไม่มีสิทธิ์ทำรายการนี้",
+  "This file is too large.": "ไฟล์นี้มีขนาดใหญ่เกินไป",
+  "This file type is not supported.": "ไม่รองรับไฟล์ประเภทนี้",
+  "This has already been saved.": "ข้อมูลนี้ถูกบันทึกไว้แล้ว",
+  "Something went wrong. Please try again.": "เกิดข้อผิดพลาด กรุณาลองอีกครั้ง",
 };
 
 export default th;

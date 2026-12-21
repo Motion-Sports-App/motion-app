@@ -82,7 +82,7 @@ export default function ProfileView({
   onApplyCoachOpen?: () => void;
   onOpenCoachPortal?: () => void;
 }) {
-  const { t, tData } = useLanguage();
+  const { t, tData, tError } = useLanguage();
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pendingPhotoSource, setPendingPhotoSource] = useState<File | Blob | null>(null);
@@ -405,7 +405,7 @@ export default function ProfileView({
 
     if (error) {
       setSaving(false);
-      alert(t('Could not save profile: {error}', { error: String(error) }));
+      alert(t('Could not save profile: {error}', { error: tError(error) }));
       return;
     }
 
@@ -424,7 +424,7 @@ export default function ProfileView({
 
       if (!coachRes.success) {
         setSaving(false);
-        alert(t('Player profile saved, but coach details failed: {error}', { error: String(coachRes.error) }));
+        alert(t('Player profile saved, but coach details failed: {error}', { error: tError(coachRes.error) }));
         return;
       }
       if (coachRes.data) {

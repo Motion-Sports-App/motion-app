@@ -16,7 +16,7 @@ const dateLabel = (d: Date) => d.toLocaleDateString('en-CA');
 type Booking = { id: string; venue: string; sport: string; date: string; time: string; price: number };
 
 export default function VenueDetailPage() {
-  const { t, tData } = useLanguage();
+  const { t, tData, tDate } = useLanguage();
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -255,7 +255,7 @@ export default function VenueDetailPage() {
               <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <p className="text-xs text-black/45">{t('Date')}</p>
-                  <p className="mt-1 font-bold">{confirmed.date}</p>
+                  <p className="mt-1 font-bold">{tDate(confirmed.date)}</p>
                 </div>
                 <div>
                   <p className="text-xs text-black/45">{t('Time')}</p>

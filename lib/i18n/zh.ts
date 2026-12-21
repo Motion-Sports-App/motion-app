@@ -579,7 +579,6 @@ const zh: Translations = {
   "One or more bookings could not be cancelled in Supabase. Check your bookings UPDATE policy.": "一个或多个预订无法在 Supabase 中取消。请检查 bookings 的 UPDATE 策略。",
   "Could not move booking: {error}": "无法移动预订：{error}",
   "No venue selected to update.": "未选择要更新的场馆。",
-  "Supabase save error: {error}": "Supabase 保存错误：{error}",
   "Save error: {error}": "保存错误：{error}",
   "Could not add sport: {error}": "无法添加运动：{error}",
   "Venue": "场馆",
@@ -717,6 +716,17 @@ const zh: Translations = {
   "You do not have permission to update one of the bookings.": "您没有权限修改其中一项预订。",
   "One or more slots failed to book.": "部分时段预订失败。",
   "Photo editing is not supported in this browser.": "此浏览器不支持照片编辑。",
+  "Could not connect. Check your internet and try again.": "无法连接，请检查网络后重试。",
+  "Please choose a longer or stronger password.": "请设置更长或更安全的密码。",
+  "Too many attempts. Please wait a moment and try again.": "尝试次数过多，请稍后再试。",
+  "Please enter a valid email address.": "请输入有效的邮箱地址。",
+  "Your session has expired. Please sign in again.": "登录已过期，请重新登录。",
+  "That time is no longer available. Please choose another.": "该时段已不可预订，请选择其他时段。",
+  "You do not have permission to do this.": "您没有权限执行此操作。",
+  "This file is too large.": "文件过大。",
+  "This file type is not supported.": "不支持此文件类型。",
+  "This has already been saved.": "该内容已保存过。",
+  "Something went wrong. Please try again.": "出了点问题，请重试。",
 };
 
 export default zh;

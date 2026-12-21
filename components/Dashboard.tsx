@@ -272,7 +272,7 @@ export default function Dashboard({
   onCancel: (id: string) => void;
   onVenueUpdate?: (updatedVenue: Venue) => void;
 }) {
-  const { language, t, tData, tBooking } = useLanguage();
+  const { language, t, tData, tBooking, tError, tDate } = useLanguage();
   const [activeRole, setActiveRole] = useState<'venue' | 'coach'>('venue');
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalTodayStr());
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
@@ -483,7 +483,7 @@ export default function Dashboard({
     } catch (err: any) {
       console.error('Venue photo upload failed:', err);
       setVenuePhotoError(
-        err?.message || t('Could not upload photo. Please try again.')
+        tError(err) || t('Could not upload photo. Please try again.')
       );
     } finally {
       setIsUploadingVenuePhoto(false);
@@ -531,7 +531,7 @@ export default function Dashboard({
     } catch (err: any) {
       console.error('Failed to remove venue photo:', err);
       setVenuePhotoError(
-        err?.message || t('Could not remove photo. Please try again.')
+        tError(err) || t('Could not remove photo. Please try again.')
       );
     } finally {
       setIsUploadingVenuePhoto(false);
@@ -1303,7 +1303,7 @@ export default function Dashboard({
     );
     setIsAddingVenueCoach(false);
     if (!res.success) {
-      alert(tData(res.error));
+      alert(tError(res.error));
       return;
     }
 
@@ -1331,7 +1331,7 @@ export default function Dashboard({
     );
     setIsApplyingToVenue(false);
     if (!res.success) {
-      alert(tData(res.error));
+      alert(tError(res.error));
       return;
     }
     setApplyTargetVenueId('');
@@ -1529,7 +1529,7 @@ export default function Dashboard({
       await fetchVenueBookings();
     } catch (err: any) {
       console.error('Error swapping courts via drag & drop:', err);
-      alert(t('Could not swap courts: {error}', { error: String(err.message) }));
+      alert(t('Could not swap courts: {error}', { error: tError(err) }));
     } finally {
       setIsSwapping(false);
     }
@@ -1627,7 +1627,7 @@ export default function Dashboard({
       setIsBookingMode(false);
     } catch (err: any) {
       console.error('Front-desk booking error:', err);
-      alert(t('Failed to create booking: {error}', { error: String(err.message) }));
+      alert(t('Failed to create booking: {error}', { error: tError(err) }));
     } finally {
       setIsSubmittingBooking(false);
     }
@@ -1710,7 +1710,7 @@ export default function Dashboard({
       await fetchVenueBookings();
     } catch (err: any) {
       console.error('Error moving bookings:', err);
-      alert(t('Could not move booking: {error}', { error: String(err.message) }));
+      alert(t('Could not move booking: {error}', { error: tError(err) }));
     } finally {
       setIsProcessingBookedAction(false);
     }
@@ -1808,11 +1808,11 @@ export default function Dashboard({
         }
         setIsEditingConfig(false);
       } else {
-        alert(t('Supabase save error: {error}', { error: String(res.error) }));
+        alert(t('Save error: {error}', { error: tError(res.error) }));
       }
     } catch (err: any) {
       console.error('Failed to update venue configuration:', err);
-      alert(t('Save error: {error}', { error: String(err.message) }));
+      alert(t('Save error: {error}', { error: tError(err) }));
     } finally {
       setIsSaving(false);
     }
@@ -1876,7 +1876,7 @@ export default function Dashboard({
       });
 
       if (!res.success) {
-        alert(t('Could not add sport: {error}', { error: String(res.error) }));
+        alert(t('Could not add sport: {error}', { error: tError(res.error) }));
         return;
       }
 
@@ -2843,7 +2843,7 @@ export default function Dashboard({
 
                   <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm">
                     <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                      <span>{t('UTILIZATION ({date})', { date: selectedDate })}</span>
+                      <span>{t('UTILIZATION ({date})', { date: tDate(selectedDate) })}</span>
                       <TrendingUp size={18} className="text-[#81971d] dark:text-[#d8ff3e]" />
                     </div>
                     <p className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">
@@ -3386,7 +3386,7 @@ export default function Dashboard({
                           )}
                         </p>
                         <p className="text-xs text-black/50 dark:text-[#F7F8F4]/60 mt-0.5">
-                          {b.date} · {tBooking(b.time)}
+                          {tDate(b.date)} · {tBooking(b.time)}
                         </p>
                       </div>
 
@@ -3594,7 +3594,7 @@ export default function Dashboard({
                                     );
                                   if (!res.success) {
                                     alert(
-                                      tData(res.error) || t('Could not accept invite.')
+                                      tError(res.error) || t('Could not accept invite.')
                                     );
                                   }
                                   await loadCoachAffiliations();
@@ -3620,7 +3620,7 @@ export default function Dashboard({
                                     );
                                   if (!res.success) {
                                     alert(
-                                      tData(res.error) || t('Could not decline invite.')
+                                      tError(res.error) || t('Could not decline invite.')
                                     );
                                   }
                                   await loadCoachAffiliations();
@@ -3893,7 +3893,7 @@ export default function Dashboard({
                             <span className="font-mono text-[11px]">{b.id}</span>
                           </p>
                           <p className="mt-0.5 text-[11px] text-black/60 dark:text-[#F7F8F4]/65">
-                            {b.date} · {tBooking(b.time)}
+                            {tDate(b.date)} · {tBooking(b.time)}
                           </p>
                         </div>
                         <span className="shrink-0 font-black text-[#101310] dark:text-[#d8ff3e]">

@@ -36,7 +36,7 @@ export default function MotionAdminCenter({
   onBack: () => void;
   onVenueApproved?: () => void;
 }) {
-  const { t, tData } = useLanguage();
+  const { t, tData, tError, tDate } = useLanguage();
   const [entityTab, setEntityTab] = useState<'venues' | 'coaches'>('venues');
   const [subTab, setSubTab] = useState<'pending' | 'active'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
@@ -311,7 +311,7 @@ export default function MotionAdminCenter({
                         const res = await partnerService.approveVenueApplication(app.id);
                         setActionId(null);
                         if (!res.success) {
-                          alert(tData(res.error));
+                          alert(tError(res.error));
                           return;
                         }
                         await loadAllData();
@@ -386,7 +386,7 @@ export default function MotionAdminCenter({
                     );
                     setActionId(null);
                     if (!res.success) {
-                      alert(tData(res.error));
+                      alert(tError(res.error));
                       return;
                     }
                     await loadAllData();
@@ -436,7 +436,7 @@ export default function MotionAdminCenter({
                         );
                         setActionId(null);
                         if (!res.success) {
-                          alert(tData(res.error));
+                          alert(tError(res.error));
                           return;
                         }
                         await loadAllData();
@@ -461,7 +461,7 @@ export default function MotionAdminCenter({
                         );
                         setActionId(null);
                         if (!res.success) {
-                          alert(tData(res.error));
+                          alert(tError(res.error));
                           return;
                         }
                         await loadAllData();
@@ -502,8 +502,8 @@ export default function MotionAdminCenter({
                               {exp.role || t('Coach')} · {exp.organization}
                             </p>
                             <p className="mt-0.5 text-[11px] font-semibold text-[#81971d] dark:text-[#d8ff3e]">
-                              {exp.startDate} —{' '}
-                              {exp.isCurrent ? t('Present') : exp.endDate}
+                              {tDate(exp.startDate)} —{' '}
+                              {exp.isCurrent ? t('Present') : tDate(exp.endDate)}
                             </p>
                             <p className="mt-1 text-[11px] text-black/65 dark:text-[#F7F8F4]/70">
                               {exp.description}
@@ -559,7 +559,7 @@ export default function MotionAdminCenter({
                     );
                   setActionId(null);
                   if (!res.success) {
-                    alert(tData(res.error));
+                    alert(tError(res.error));
                     return;
                   }
                   await loadAllData();

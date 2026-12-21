@@ -42,7 +42,7 @@ export default function UserBookingsView({
   onBack: () => void;
   onCancel: (id: string) => void;
 }) {
-  const { t, tData, tBooking } = useLanguage();
+  const { t, tData, tBooking, tDate } = useLanguage();
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
   
   // State to track visible past bookings (starts at 5)
@@ -152,7 +152,7 @@ export default function UserBookingsView({
                       </div>
                       <p className="font-extrabold text-base text-[#101310] dark:text-[#F7F8F4] mt-0.5">{tBooking(b.venue)}</p>
                       <p className="mt-1 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                        {b.date} · {tBooking(b.time)} · {t('Ref:')} <span className="font-mono">{b.id}</span>
+                        {tDate(b.date)} · {tBooking(b.time)} · {t('Ref:')} <span className="font-mono">{b.id}</span>
                       </p>
                     </div>
 

@@ -61,7 +61,7 @@ export default function PartnerOnboardingView({
   onAuthModalOpen: () => void;
   onCoachRegistered?: () => void;
 }) {
-  const { t, tData } = useLanguage();
+  const { t, tData, tError } = useLanguage();
   const [mode, setMode] = useState<'venue_form' | 'coach_form' | 'apply_venue' | 'success'>(initialMode);
   const [selectedAffiliateVenueId, setSelectedAffiliateVenueId] = useState('');
   const [selectedAffiliateSport, setSelectedAffiliateSport] = useState('');
@@ -328,7 +328,7 @@ export default function PartnerOnboardingView({
       setVenueAppStatus('pending_motion_approval');
       setErrorMsg(t('You already have a venue application under review.'));
     } else {
-      setErrorMsg(tData(res.error) || t('Failed to submit application.'));
+      setErrorMsg(tError(res.error) || t('Failed to submit application.'));
     }
   };
 
@@ -391,7 +391,7 @@ export default function PartnerOnboardingView({
       setCoachAppStatus('pending_motion_approval');
       setErrorMsg(t('Your coach application is already under review by Motion HQ.'));
     } else {
-      setErrorMsg(tData(res.error) || t('Failed to submit coach application.'));
+      setErrorMsg(tError(res.error) || t('Failed to submit coach application.'));
     }
   };
 
@@ -959,7 +959,7 @@ export default function PartnerOnboardingView({
                 setSubmitting(false);
 
                 if (!res.success) {
-                  setErrorMsg(tData(res.error) || t('Could not send venue application.'));
+                  setErrorMsg(tError(res.error) || t('Could not send venue application.'));
                   return;
                 }
 

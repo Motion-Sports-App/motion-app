@@ -320,7 +320,7 @@ export default function ProfilePhotoEditorModal({
   onCancel: () => void;
   onConfirm: (result: { blob: Blob; dataUrl: string }) => Promise<void> | void;
 }) {
-  const { t, tData } = useLanguage();
+  const { t, tData, tError } = useLanguage();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const workingCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -600,7 +600,7 @@ export default function ProfilePhotoEditorModal({
       await onConfirm({ blob, dataUrl });
     } catch (err: any) {
       setSubmitError(
-        err?.message || t('Could not apply this photo. Please try again.')
+        tError(err) || t('Could not apply this photo. Please try again.')
       );
     } finally {
       setIsApplying(false);

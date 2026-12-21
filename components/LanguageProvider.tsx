@@ -10,12 +10,15 @@ import React, {
 } from 'react';
 import {
   LANGUAGES,
+  detectLanguage,
   isLanguage,
   translate,
   translateText,
   type Language,
   type Phrase,
 } from '@/lib/i18n';
+import { formatDate } from '@/lib/i18n/dates';
+import { translateError } from '@/lib/i18n/errors';
 
 export type Translate = (
   phrase: Phrase,
@@ -31,6 +34,10 @@ interface LanguageContextValue {
   tData: (text?: string | null) => string;
   /** Translate the "2 Courts" / "3 hrs" parts of a stored booking label. */
   tBooking: (text?: string | null) => string;
+  /** Show a stored date such as 2026-12-21 the way people write it. */
+  tDate: (date?: string | null) => string;
+  /** Turn a raw error into a friendly message. Empty if there is no error. */
+  tError: (error: unknown) => string;
 }
 
 const STORAGE_KEY = 'motion-language';
@@ -41,12 +48,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>('en');
 
   useEffect(() => {
+    let stored: string | null = null;
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (isLanguage(stored)) setLanguageState(stored);
+      stored = localStorage.getItem(STORAGE_KEY);
     } catch {
-      // storage unavailable: stay in English
+      // storage unavailable: fall back to the browser's language
     }
+    // A language picked with the globe button always wins.
+    setLanguageState(
+      isLanguage(stored) ? stored : detectLanguage(navigator.languages ?? [navigator.language])
+    );
   }, []);
 
   useEffect(() => {
@@ -81,7 +92,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         .replace(/\((\d+) hrs?\)/g, (_, n) => `(${t('{n} hrs', { n })})`)
         .replace(/· Courts? (\d+(?:, \d+)*)/g, (_, n) => `· ${t('Court {n}', { n })}`);
     };
-    return { language, setLanguage, t, tData, tBooking };
+    const tDate = (date?: string | null) => formatDate(language, date);
+    const tError = (error: unknown) => translateError(language, error);
+    return { language, setLanguage, t, tData, tBooking, tDate, tError };
   }, [language, setLanguage]);
 
   return (

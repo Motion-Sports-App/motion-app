@@ -43,7 +43,7 @@ export default function VenueModal({
   onClose: () => void;
   onBookSuccess: (booking: Booking) => void;
 }) {
-  const { t, tData } = useLanguage();
+  const { t, tData, tError } = useLanguage();
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -644,7 +644,7 @@ export default function VenueModal({
 
             {errorMsg && (
               <p className="text-xs font-bold text-red-600 dark:text-red-400">
-                {tData(errorMsg)}
+                {tError(errorMsg)}
               </p>
             )}
 

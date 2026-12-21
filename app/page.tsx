@@ -126,7 +126,7 @@ function getInitialPartnerMode(): 'venue_form' | 'coach_form' | 'apply_venue' {
 }
 
 export default function Home() {
-  const { t, tData, tBooking } = useLanguage();
+  const { t, tData, tBooking, tDate } = useLanguage();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -2048,7 +2048,7 @@ export default function Home() {
                     {tBooking(confirmed.venue)}
                   </p>
                   <p className="text-xs text-black/50 dark:text-white/60 mt-0.5">
-                    {confirmed.date} · {tBooking(confirmed.time)}
+                    {tDate(confirmed.date)} · {tBooking(confirmed.time)}
                   </p>
                 </div>
                 <p className="font-black text-[#0B0B0C] dark:text-white">

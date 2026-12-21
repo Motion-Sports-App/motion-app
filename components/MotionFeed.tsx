@@ -221,7 +221,11 @@ const STARTER_EXPLORE_POSTS: FeedPostItem[] = [
   },
 ];
 
-const formatRelativeTime = (t: Translate, isoDate?: string) => {
+const formatRelativeTime = (
+  t: Translate,
+  tDate: (date: string) => string,
+  isoDate?: string
+) => {
   if (!isoDate) return t('Just now');
   const diffMs = Date.now() - new Date(isoDate).getTime();
   const mins = Math.floor(diffMs / 60000);
@@ -231,7 +235,7 @@ const formatRelativeTime = (t: Translate, isoDate?: string) => {
   if (hrs < 24) return t('{n}h', { n: hrs });
   const days = Math.floor(hrs / 24);
   if (days < 7) return t('{n}d', { n: days });
-  return new Date(isoDate).toLocaleDateString();
+  return tDate(new Date(isoDate).toLocaleDateString('en-CA'));
 };
 
 export default function MotionFeed({
@@ -257,7 +261,7 @@ export default function MotionFeed({
   onOpenVenue?: (venue: any) => void;
   onOpenProfile?: (userId?: string) => void;
 }) {
-  const { t, tData } = useLanguage();
+  const { t, tData, tDate } = useLanguage();
   const [activeTab, setActiveTab] = useState<FeedTabKey>('all');
   const [selectedSportFilter, setSelectedSportFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -997,7 +1001,7 @@ export default function MotionFeed({
               </span>
             </div>
             <span className="shrink-0 text-[10px] text-white/60">
-              {formatRelativeTime(t, post.created_at)}
+              {formatRelativeTime(t, tDate, post.created_at)}
             </span>
           </div>
         </div>
@@ -1045,7 +1049,7 @@ export default function MotionFeed({
                 {post.author_name}
               </button>
               <p className="text-[11px] font-medium text-black/50 dark:text-[#F7F8F4]/55">
-                {formatRelativeTime(t, post.created_at)}
+                {formatRelativeTime(t, tDate, post.created_at)}
                 {post.venue_name ? ` · 📍 ${post.venue_name}` : ''}
               </p>
             </div>
@@ -1216,7 +1220,7 @@ export default function MotionFeed({
             <span className="text-[11px] text-white/60">· {tData(inv.skill_level)}</span>
           </div>
           <span className="text-[11px] font-semibold text-white/60">
-            {formatRelativeTime(t, inv.created_at)}
+            {formatRelativeTime(t, tDate, inv.created_at)}
           </span>
         </div>
 
@@ -1270,7 +1274,7 @@ export default function MotionFeed({
             )}
             <div className="flex items-center gap-2">
               <Calendar size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
-              <span>{inv.date || t('Flexible Date')}</span>
+              <span>{tDate(inv.date) || t('Flexible Date')}</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />

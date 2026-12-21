@@ -20,6 +20,15 @@ export type Language = (typeof LANGUAGES)[number]['code'];
 // English needs no dictionary: the phrases themselves are the English text.
 const dictionaries: Record<Exclude<Language, 'en'>, Translations> = { th, zh };
 
+/** First language the visitor's browser prefers that we support, else English. */
+export function detectLanguage(preferred: readonly string[]): Language {
+  for (const tag of preferred) {
+    const code = tag.toLowerCase().split('-')[0];
+    if (isLanguage(code)) return code;
+  }
+  return 'en';
+}
+
 export function isLanguage(value: unknown): value is Language {
   return LANGUAGES.some((l) => l.code === value);
 }

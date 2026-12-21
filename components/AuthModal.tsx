@@ -12,7 +12,7 @@ export default function AuthModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const { t, tData } = useLanguage();
+  const { t, tData, tError } = useLanguage();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -185,7 +185,7 @@ export default function AuthModal({
           </label>
 
           {errorMsg && (
-            <p className="text-xs font-bold text-red-600 dark:text-red-400">{tData(errorMsg)}</p>
+            <p className="text-xs font-bold text-red-600 dark:text-red-400">{tError(errorMsg)}</p>
           )}
 
           <button
