@@ -977,9 +977,9 @@ export default function Home() {
                 </p>
 
                 <h1 className="mt-4 text-[clamp(2.8rem,6.5vw,5.1rem)] font-black uppercase leading-[.93] tracking-[-.04em] text-white">
-                  {t('FIND YOUR COURT.')}
+                  {t("WHAT'S THE MOVE?")}
                   <br />
-                  {t('LOCK YOUR SESSION.')}
+                  {t("IT'S MOTION.")}
                 </h1>
 
                 <p className="mt-5 max-w-lg text-sm leading-6 text-white/75 sm:text-base">
