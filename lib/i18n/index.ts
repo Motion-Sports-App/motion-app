@@ -10,9 +10,9 @@ export type Phrase = keyof typeof th;
 export type Translations = Record<Phrase, string>;
 
 export const LANGUAGES = [
-  { code: 'en', label: 'English', htmlLang: 'en' },
-  { code: 'th', label: 'ไทย', htmlLang: 'th' },
-  { code: 'zh', label: '中文', htmlLang: 'zh-Hans' },
+  { code: 'en', label: 'English', short: 'EN', htmlLang: 'en' },
+  { code: 'th', label: 'ไทย', short: 'TH', htmlLang: 'th' },
+  { code: 'zh', label: '中文', short: '中文', htmlLang: 'zh-Hans' },
 ] as const;
 
 export type Language = (typeof LANGUAGES)[number]['code'];

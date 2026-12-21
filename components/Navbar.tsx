@@ -167,7 +167,7 @@ export default function Navbar({
         </button>
 
         {/* Center Nav Links */}
-        <nav className="hidden items-center gap-4 text-[13px] font-semibold text-[#0B0B0C]/80 dark:text-white/80 lg:flex xl:gap-7">
+        <nav className="hidden items-center gap-4 whitespace-nowrap text-[13px] font-semibold text-[#0B0B0C]/80 dark:text-white/80 lg:flex xl:gap-7">
           <button
             type="button"
             onClick={() => onNavigate('explore')}
@@ -280,8 +280,8 @@ export default function Navbar({
         </nav>
 
         {/* Right Actions: Theme Switcher + Outlined Sign In / Register + Reddish-Orange Book a Court */}
-        <div className="flex items-center gap-2.5">
-          <LanguageSwitcher className="hidden lg:flex" />
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <LanguageSwitcher onOpen={() => setMobileMenu(false)} />
 
           <button
             type="button"
@@ -316,15 +316,16 @@ export default function Navbar({
           ) : (
             <button
               onClick={onAuthModalOpen}
-              className="rounded-full border border-black/20 dark:border-white/25 bg-white dark:bg-transparent px-4 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white transition hover:border-black dark:hover:border-white hover:bg-black/[0.03] dark:hover:bg-white/10"
+              className="rounded-full border border-black/20 dark:border-white/25 bg-white dark:bg-transparent whitespace-nowrap px-3.5 sm:px-4 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white transition hover:border-black dark:hover:border-white hover:bg-black/[0.03] dark:hover:bg-white/10"
             >
-              {t('Sign In / Register')}
+              <span className="sm:hidden">{t('Sign In')}</span>
+              <span className="hidden sm:inline">{t('Sign In / Register')}</span>
             </button>
           )}
 
           <button
             onClick={() => onNavigate('explore')}
-            className="hidden sm:inline-flex items-center justify-center rounded-full bg-[#FF5A36] px-5 py-2 text-xs font-extrabold text-white shadow-sm shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
+            className="hidden sm:inline-flex items-center justify-center whitespace-nowrap rounded-full bg-[#FF5A36] px-5 py-2 text-xs font-extrabold text-white shadow-sm shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
           >
             {t('Book a Court')}
           </button>
@@ -348,7 +349,6 @@ export default function Navbar({
           />
 
           <div className="absolute top-full left-0 right-0 z-50 border-b border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-6 py-5 lg:hidden shadow-xl animate-modal-panel space-y-3">
-            <LanguageSwitcher className="w-full" />
             <button
               className="btn-text-bounce block w-full text-left py-2 text-sm font-bold text-[#0B0B0C] dark:text-white hover:text-[#FF5A36] transition"
               onClick={() => {

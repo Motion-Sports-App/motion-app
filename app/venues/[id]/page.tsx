@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, MapPin, ShieldCheck, Star, Zap } from 'lucide-react';
 import { type Venue } from '@/lib/data';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
 import { DEFAULT_VENUE_IMAGE, resolveVenueImage } from '@/lib/constants';
@@ -112,6 +113,7 @@ export default function VenueDetailPage() {
               <Zap size={18} fill="currentColor" />
             </span>
             <span lang="en" className="text-xl font-black tracking-[-.08em]">motion.</span>
+            <LanguageSwitcher className="ml-2" />
           </div>
         </div>
       </header>
