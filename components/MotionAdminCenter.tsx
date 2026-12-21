@@ -18,6 +18,7 @@ import {
   partnerService,
   type CoachVenueAffiliation,
 } from '@/lib/services/partnerService';
+import { useLanguage } from '@/components/LanguageProvider';
 
 const SUPER_ADMINS = [
   'darylhsu45@gmail.com',
@@ -35,6 +36,7 @@ export default function MotionAdminCenter({
   onBack: () => void;
   onVenueApproved?: () => void;
 }) {
+  const { t, tData } = useLanguage();
   const [entityTab, setEntityTab] = useState<'venues' | 'coaches'>('venues');
   const [subTab, setSubTab] = useState<'pending' | 'active'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
@@ -119,15 +121,15 @@ export default function MotionAdminCenter({
       <section className="mx-auto min-h-[75vh] max-w-3xl px-5 py-12 text-center">
         <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-10">
           <ShieldAlert className="mx-auto text-red-500" size={40} />
-          <h1 className="mt-4 text-2xl font-black">Restricted Access</h1>
+          <h1 className="mt-4 text-2xl font-black">{t('Restricted Access')}</h1>
           <p className="mt-2 text-xs text-black/60 dark:text-[#F7F8F4]/60">
-            This area is restricted to Motion HQ administrators.
+            {t('This area is restricted to Motion HQ administrators.')}
           </p>
           <button
             onClick={onBack}
             className="mt-6 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-6 py-2.5 text-xs font-black text-white dark:text-[#101310]"
           >
-            Back to Discovery
+            {t('Back to Discovery')}
           </button>
         </div>
       </section>
@@ -140,20 +142,20 @@ export default function MotionAdminCenter({
         onClick={onBack}
         className="mb-6 flex items-center gap-2 text-sm font-bold text-black/55 dark:text-[#F7F8F4]/60 hover:text-black dark:hover:text-[#F7F8F4]"
       >
-        <ArrowLeft size={16} /> Back to dashboard
+        <ArrowLeft size={16} /> {t('Back to dashboard')}
       </button>
 
       {/* HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-black/10 dark:border-white/10 pb-6">
         <div>
           <span className="inline-block rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#d8ff3e] dark:text-[#101310]">
-            INTERNAL HQ ONLY
+            {t('INTERNAL HQ ONLY')}
           </span>
           <h1 className="mt-2.5 text-3xl sm:text-4xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-            Motion HQ Control Center
+            {t('Motion HQ Control Center')}
           </h1>
           <p className="mt-1 text-xs text-black/55 dark:text-[#F7F8F4]/60">
-            Manage venue &amp; certified coach approvals and clear test records.
+            {t('Manage venue & certified coach approvals and clear test records.')}
           </p>
         </div>
 
@@ -173,7 +175,7 @@ export default function MotionAdminCenter({
               }`}
             >
               <Building2 size={14} />
-              Venues
+              {t('Venues')}
               {pendingVenues.length > 0 && (
                 <span className="ml-1 rounded-full bg-[#d8ff3e] dark:bg-[#101310] px-1.5 py-0.2 text-[10px] font-black text-[#101310] dark:text-[#d8ff3e]">
                   {pendingVenues.length}
@@ -194,7 +196,7 @@ export default function MotionAdminCenter({
               }`}
             >
               <UserCheck size={14} />
-              Coaches
+              {t('Coaches')}
               {pendingCoaches.length > 0 && (
                 <span className="ml-1 rounded-full bg-[#d8ff3e] dark:bg-[#101310] px-1.5 py-0.2 text-[10px] font-black text-[#101310] dark:text-[#d8ff3e]">
                   {pendingCoaches.length}
@@ -210,7 +212,7 @@ export default function MotionAdminCenter({
             className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] px-4 py-2 text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            Refresh
+            {t('Refresh')}
           </button>
         </div>
       </div>
@@ -228,8 +230,8 @@ export default function MotionAdminCenter({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               entityTab === 'venues'
-                ? 'Search by venue name, venue ID, or owner ID...'
-                : 'Search by coach name, email, sport, or user ID...'
+                ? t('Search by venue name, venue ID, or owner ID...')
+                : t('Search by coach name, email, sport, or user ID...')
             }
             className="w-full rounded-full border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] py-3 pl-11 pr-4 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
           />
@@ -248,8 +250,8 @@ export default function MotionAdminCenter({
           }`}
         >
           {entityTab === 'venues'
-            ? `Pending Applications (${filteredPendingVenues.length})`
-            : `Pending Coach Applications (${filteredPendingCoaches.length})`}
+            ? t('Pending Applications ({n})', { n: filteredPendingVenues.length })
+            : t('Pending Coach Applications ({n})', { n: filteredPendingCoaches.length })}
         </button>
 
         <button
@@ -262,21 +264,21 @@ export default function MotionAdminCenter({
           }`}
         >
           {entityTab === 'venues'
-            ? `Active Venues (${filteredActiveVenues.length})`
-            : `Active Coaches (${filteredActiveCoaches.length})`}
+            ? t('Active Venues ({n})', { n: filteredActiveVenues.length })
+            : t('Active Coaches ({n})', { n: filteredActiveCoaches.length })}
         </button>
       </div>
 
       {/* CONTENT AREA */}
       {loading ? (
         <div className="mt-8 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
-          Loading HQ records...
+          {t('Loading HQ records...')}
         </div>
       ) : entityTab === 'venues' ? (
         subTab === 'pending' ? (
           filteredPendingVenues.length === 0 ? (
             <div className="mt-6 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
-              No pending venue applications found.
+              {t('No pending venue applications found.')}
             </div>
           ) : (
             <div className="mt-6 space-y-4">
@@ -287,16 +289,16 @@ export default function MotionAdminCenter({
                 >
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                      {app.sport} · {app.area}
+                      {tData(app.sport)} · {tData(app.area)}
                     </span>
                     <h3 className="mt-0.5 text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
                       {app.name}
                     </h3>
                     <p className="mt-0.5 text-xs text-black/55 dark:text-[#F7F8F4]/60">
-                      {app.address} · {app.total_courts} courts · ฿{app.price}/hr
+                      {app.address} · {app.total_courts === 1 ? t('1 court') : t('{n} courts', { n: app.total_courts })} ·{' '} {t('{price}/hr', { price: `฿${app.price}` })}
                     </p>
                     <p className="mt-1 text-[11px] font-mono text-black/45 dark:text-[#F7F8F4]/50">
-                      Applicant: {app.applicant_email || app.user_id}
+                      {t('Applicant:')} {app.applicant_email || app.user_id}
                     </p>
                   </div>
 
@@ -309,7 +311,7 @@ export default function MotionAdminCenter({
                         const res = await partnerService.approveVenueApplication(app.id);
                         setActionId(null);
                         if (!res.success) {
-                          alert(res.error);
+                          alert(tData(res.error));
                           return;
                         }
                         await loadAllData();
@@ -322,7 +324,7 @@ export default function MotionAdminCenter({
                       ) : (
                         <Check size={14} />
                       )}
-                      Approve
+                      {t('Approve')}
                     </button>
 
                     <button
@@ -336,7 +338,7 @@ export default function MotionAdminCenter({
                       }}
                       className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-4 py-2 text-xs font-black text-white hover:bg-red-700 disabled:opacity-50"
                     >
-                      <X size={14} /> Reject
+                      <X size={14} /> {t('Reject')}
                     </button>
                   </div>
                 </div>
@@ -345,7 +347,7 @@ export default function MotionAdminCenter({
           )
         ) : filteredActiveVenues.length === 0 ? (
           <div className="mt-6 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
-            No active venues found.
+            {t('No active venues found.')}
           </div>
         ) : (
           <div className="mt-6 space-y-3">
@@ -356,13 +358,13 @@ export default function MotionAdminCenter({
               >
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                    {venue.sport} · {venue.area}
+                    {tData(venue.sport)} · {tData(venue.area)}
                   </span>
                   <h3 className="mt-0.5 text-base font-black text-[#101310] dark:text-[#F7F8F4]">
                     {venue.name}
                   </h3>
                   <p className="mt-0.5 text-[11px] font-mono text-black/45 dark:text-[#F7F8F4]/50">
-                    ID: {venue.id} · Owner: {venue.owner_id || venue.user_id || 'N/A'}
+                    {t('ID:')} {venue.id} · {t('Owner:')} {venue.owner_id || venue.user_id || 'N/A'}
                   </p>
                 </div>
 
@@ -372,7 +374,7 @@ export default function MotionAdminCenter({
                   onClick={async () => {
                     if (
                       !confirm(
-                        `Delete "${venue.name}" and reset its owner's application?`
+                        t('Delete "{name}" and reset its owner\'s application?', { name: venue.name })
                       )
                     ) {
                       return;
@@ -384,7 +386,7 @@ export default function MotionAdminCenter({
                     );
                     setActionId(null);
                     if (!res.success) {
-                      alert(res.error);
+                      alert(tData(res.error));
                       return;
                     }
                     await loadAllData();
@@ -392,7 +394,7 @@ export default function MotionAdminCenter({
                   }}
                   className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-3.5 py-2 text-xs font-black text-red-600 dark:text-red-400 hover:bg-red-100"
                 >
-                  <Trash2 size={13} /> Delete Venue
+                  <Trash2 size={13} /> {t('Delete Venue')}
                 </button>
               </div>
             ))}
@@ -401,7 +403,7 @@ export default function MotionAdminCenter({
       ) : /* COACHES TAB */ subTab === 'pending' ? (
         filteredPendingCoaches.length === 0 ? (
           <div className="mt-6 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
-            No pending certified coach applications found.
+            {t('No pending certified coach applications found.')}
           </div>
         ) : (
           <div className="mt-6 space-y-4">
@@ -413,13 +415,13 @@ export default function MotionAdminCenter({
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                      CERTIFIED COACH APPLICATION · {coach.sport}
+                      {t('CERTIFIED COACH APPLICATION')} · {tData(coach.sport)}
                     </span>
                     <h3 className="mt-0.5 text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
                       {coach.coach_name}
                     </h3>
                     <p className="mt-0.5 text-xs font-mono text-black/50 dark:text-[#F7F8F4]/60">
-                      {coach.coach_email} · User ID: {coach.coach_user_id}
+                      {coach.coach_email} · {t('User ID:')} {coach.coach_user_id}
                     </p>
                   </div>
 
@@ -434,7 +436,7 @@ export default function MotionAdminCenter({
                         );
                         setActionId(null);
                         if (!res.success) {
-                          alert(res.error);
+                          alert(tData(res.error));
                           return;
                         }
                         await loadAllData();
@@ -446,7 +448,7 @@ export default function MotionAdminCenter({
                       ) : (
                         <Check size={14} />
                       )}
-                      Approve Coach
+                      {t('Approve Coach')}
                     </button>
 
                     <button
@@ -459,14 +461,14 @@ export default function MotionAdminCenter({
                         );
                         setActionId(null);
                         if (!res.success) {
-                          alert(res.error);
+                          alert(tData(res.error));
                           return;
                         }
                         await loadAllData();
                       }}
                       className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-4 py-2 text-xs font-black text-white hover:bg-red-700 disabled:opacity-50"
                     >
-                      <X size={14} /> Reject
+                      <X size={14} /> {t('Reject')}
                     </button>
                   </div>
                 </div>
@@ -475,7 +477,7 @@ export default function MotionAdminCenter({
                 {coach.bio && (
                   <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4">
                     <p className="text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                      Why should people hire you
+                      {t('Why should people hire you')}
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-[#101310] dark:text-[#F7F8F4]">
                       {coach.bio}
@@ -488,8 +490,7 @@ export default function MotionAdminCenter({
                   coach.coaching_experiences.length > 0 && (
                     <div className="space-y-2">
                       <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                        <Briefcase size={12} /> Coaching Experience (
-                        {coach.coaching_experiences.length})
+                        <Briefcase size={12} /> {t('Coaching Experience ({n})', { n: coach.coaching_experiences.length })}
                       </p>
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         {coach.coaching_experiences.map((exp, i) => (
@@ -498,11 +499,11 @@ export default function MotionAdminCenter({
                             className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3.5 text-xs"
                           >
                             <p className="font-black text-[#101310] dark:text-[#F7F8F4]">
-                              {exp.role || 'Coach'} · {exp.organization}
+                              {exp.role || t('Coach')} · {exp.organization}
                             </p>
                             <p className="mt-0.5 text-[11px] font-semibold text-[#81971d] dark:text-[#d8ff3e]">
                               {exp.startDate} —{' '}
-                              {exp.isCurrent ? 'Present' : exp.endDate}
+                              {exp.isCurrent ? t('Present') : exp.endDate}
                             </p>
                             <p className="mt-1 text-[11px] text-black/65 dark:text-[#F7F8F4]/70">
                               {exp.description}
@@ -518,7 +519,7 @@ export default function MotionAdminCenter({
         )
       ) : filteredActiveCoaches.length === 0 ? (
         <div className="mt-6 rounded-3xl border border-dashed border-black/15 dark:border-white/15 p-12 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
-          No active certified coaches found.
+          {t('No active certified coaches found.')}
         </div>
       ) : (
         <div className="mt-6 space-y-3">
@@ -529,13 +530,13 @@ export default function MotionAdminCenter({
             >
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                  CERTIFIED COACH · {coach.sport}
+                  {t('CERTIFIED COACH')} · {tData(coach.sport)}
                 </span>
                 <h3 className="mt-0.5 text-base font-black text-[#101310] dark:text-[#F7F8F4]">
                   {coach.coach_name}
                 </h3>
                 <p className="mt-0.5 text-[11px] font-mono text-black/45 dark:text-[#F7F8F4]/50">
-                  {coach.coach_email} · ID: {coach.coach_user_id}
+                  {coach.coach_email} · {t('ID:')} {coach.coach_user_id}
                 </p>
               </div>
 
@@ -545,7 +546,7 @@ export default function MotionAdminCenter({
                 onClick={async () => {
                   if (
                     !confirm(
-                      `Remove certified coach "${coach.coach_name}" and all their venue affiliations?`
+                      t('Remove certified coach "{name}" and all their venue affiliations?', { name: coach.coach_name })
                     )
                   ) {
                     return;
@@ -558,14 +559,14 @@ export default function MotionAdminCenter({
                     );
                   setActionId(null);
                   if (!res.success) {
-                    alert(res.error);
+                    alert(tData(res.error));
                     return;
                   }
                   await loadAllData();
                 }}
                 className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-3.5 py-2 text-xs font-black text-red-600 dark:text-red-400 hover:bg-red-100"
               >
-                <Trash2 size={13} /> Remove Coach
+                <Trash2 size={13} /> {t('Remove Coach')}
               </button>
             </div>
           ))}

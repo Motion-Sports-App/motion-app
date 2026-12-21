@@ -14,6 +14,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { SPORTS_LIST, money } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
+import { useLanguage } from '@/components/LanguageProvider';
 
 export type CoachListing = {
   id: string;
@@ -82,6 +83,7 @@ export default function CoachDirectoryView({
   onBack: () => void;
   onApplyCoachOpen: () => void;
 }) {
+  const { t, tData } = useLanguage();
   const [coaches, setCoaches] = useState<CoachListing[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -336,7 +338,7 @@ export default function CoachDirectoryView({
         onClick={onBack}
         className="mb-6 flex items-center gap-2 text-sm font-bold text-black/55 dark:text-[#F7F8F4]/60 hover:text-black dark:hover:text-[#F7F8F4]"
       >
-        <ArrowLeft size={17} /> Back to discovery
+        <ArrowLeft size={17} /> {t('Back to discovery')}
       </button>
 
       {/* PAGE HEADER */}
@@ -344,27 +346,26 @@ export default function CoachDirectoryView({
         <div>
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-1.5 text-xs font-bold text-[#101310] dark:text-[#F7F8F4]">
             <Sparkles size={14} className="text-[#829e12] dark:text-[#d8ff3e]" />{' '}
-            CERTIFIED MOTION COACHES
+            {t('CERTIFIED MOTION COACHES')}
           </div>
           <h1 className="text-4xl font-black tracking-[-.06em] text-[#101310] dark:text-[#F7F8F4] sm:text-5xl">
-            Find your coach.
+            {t('Find your coach.')}
           </h1>
           <p className="mt-2 max-w-xl text-sm text-black/60 dark:text-[#F7F8F4]/65">
-            Level up your footwork, technique, and match play with Motion-certified coaches across Bangkok.
+            {t('Level up your footwork, technique, and match play with Motion-certified coaches across Bangkok.')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs font-bold text-black/50 dark:text-[#F7F8F4]/60">
-            {filteredCoaches.length}{' '}
-            {filteredCoaches.length === 1 ? 'coach' : 'coaches'} available
+            {filteredCoaches.length === 1 ? t('1 coach available') : t('{n} coaches available', { n: filteredCoaches.length })}
           </span>
           <button
             type="button"
             onClick={onApplyCoachOpen}
             className="rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] px-4 py-2 text-xs font-black text-[#101310] dark:text-[#F7F8F4] transition hover:border-black/40 dark:hover:border-[#d8ff3e]"
           >
-            Coach on Motion? Apply ↗
+            {t('Coach on Motion? Apply')} ↗
           </button>
         </div>
       </div>
@@ -382,7 +383,7 @@ export default function CoachDirectoryView({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Coach name, nickname, or court..."
+              placeholder={t('Coach name, nickname, or court...')}
               className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/40 dark:placeholder:text-[#F7F8F4]/40 outline-none"
             />
           </label>
@@ -400,7 +401,7 @@ export default function CoachDirectoryView({
             >
               {SPORTS_LIST.map((s) => (
                 <option key={s.name} value={s.name}>
-                  {s.name}
+                  {tData(s.name)}
                 </option>
               ))}
             </select>
@@ -419,7 +420,7 @@ export default function CoachDirectoryView({
             >
               {availableAreas.map((areaName) => (
                 <option key={areaName} value={areaName}>
-                  {areaName}
+                  {tData(areaName)}
                 </option>
               ))}
             </select>
@@ -438,7 +439,7 @@ export default function CoachDirectoryView({
             >
               {availableSpecialties.map((spec) => (
                 <option key={spec} value={spec}>
-                  {spec}
+                  {tData(spec)}
                 </option>
               ))}
             </select>
@@ -450,7 +451,7 @@ export default function CoachDirectoryView({
               onClick={handleResetFilters}
               className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-2.5 text-xs font-bold text-black/70 dark:text-[#F7F8F4]/80 transition hover:bg-black/5 dark:hover:bg-white/10"
             >
-              Reset
+              {t('Reset')}
             </button>
           )}
         </div>
@@ -458,7 +459,7 @@ export default function CoachDirectoryView({
         {/* LEVEL OF SPORT PILLS (ALL, BEGINNER, INTERMEDIATE, COMPETITIVE) */}
         <div className="flex flex-wrap items-center gap-2 border-t border-black/5 dark:border-white/5 pt-3">
           <span className="mr-1 text-[11px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-            Level:
+            {t('Level:')}
           </span>
           {LEVEL_OPTIONS.map((level) => {
             const active = selectedLevel === level;
@@ -473,7 +474,7 @@ export default function CoachDirectoryView({
                     : 'bg-[#f7f8f4] dark:bg-[#0B0B0C] text-black/65 dark:text-[#F7F8F4]/70 border border-black/10 dark:border-white/10 hover:border-black/30'
                 }`}
               >
-                {level}
+                {tData(level)}
               </button>
             );
           })}
@@ -483,7 +484,7 @@ export default function CoachDirectoryView({
       {/* COACH GRID */}
       {loading ? (
         <div className="mt-12 text-center text-sm font-bold text-black/50 dark:text-[#F7F8F4]/60">
-          Loading certified coaches...
+          {t('Loading certified coaches...')}
         </div>
       ) : filteredCoaches.length > 0 ? (
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -518,7 +519,7 @@ export default function CoachDirectoryView({
                           )}
                         </div>
                         <p className="mt-0.5 text-xs font-extrabold uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                          {coach.sport} Coach
+                          {t('{sport} Coach', { sport: tData(coach.sport) })}
                         </p>
                       </div>
                     </div>
@@ -526,11 +527,11 @@ export default function CoachDirectoryView({
                     <div className="shrink-0 text-right">
                       <p className="text-base font-black text-[#101310] dark:text-[#F7F8F4]">
                         {coach.hourlyRate !== null
-                          ? `${money(coach.hourlyRate)}/hr`
-                          : 'Rate TBD'}
+                          ? t('{price}/hr', { price: money(coach.hourlyRate) })
+                          : t('Rate TBD')}
                       </p>
                       <span className="text-[10px] font-bold uppercase text-black/45 dark:text-[#F7F8F4]/50">
-                        1-on-1 / Group
+                        {t('1-on-1 / Group')}
                       </span>
                     </div>
                   </div>
@@ -546,7 +547,7 @@ export default function CoachDirectoryView({
                   <div className="mt-4 space-y-2.5">
                     <div>
                       <p className="text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                        Levels Taught
+                        {t('Levels Taught')}
                       </p>
                       <div className="mt-1 flex flex-wrap gap-1.5">
                         {coach.levelsTaught.length > 0 ? (
@@ -555,12 +556,12 @@ export default function CoachDirectoryView({
                               key={lvl}
                               className="rounded-full border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-2.5 py-0.5 text-[11px] font-bold text-[#101310] dark:text-[#F7F8F4]"
                             >
-                              {lvl}
+                              {tData(lvl)}
                             </span>
                           ))
                         ) : (
                           <span className="text-[11px] font-semibold text-black/45 dark:text-[#F7F8F4]/50">
-                            All levels (Profile details coming soon)
+                            {t('All levels (Profile details coming soon)')}
                           </span>
                         )}
                       </div>
@@ -569,7 +570,7 @@ export default function CoachDirectoryView({
                     {coach.specialties.length > 0 && (
                       <div>
                         <p className="text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                          Specialties
+                          {t('Specialties')}
                         </p>
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           {coach.specialties.map((spec) => (
@@ -577,7 +578,7 @@ export default function CoachDirectoryView({
                               key={spec}
                               className="rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-2.5 py-0.5 text-[11px] font-black text-[#5d7112] dark:text-[#d8ff3e]"
                             >
-                              {spec}
+                              {tData(spec)}
                             </span>
                           ))}
                         </div>
@@ -595,7 +596,7 @@ export default function CoachDirectoryView({
                     />
                     <div>
                       <span className="font-black text-[#101310] dark:text-[#F7F8F4]">
-                        Courts:{' '}
+                        {t('Courts:')}{' '}
                       </span>
                       {coach.courts.length > 0 ? (
                         <span className="font-semibold text-black/65 dark:text-[#F7F8F4]/70">
@@ -603,7 +604,7 @@ export default function CoachDirectoryView({
                         </span>
                       ) : (
                         <span className="font-semibold text-black/45 dark:text-[#F7F8F4]/50">
-                          Venue affiliations updating soon
+                          {t('Venue affiliations updating soon')}
                         </span>
                       )}
                     </div>
@@ -617,10 +618,10 @@ export default function CoachDirectoryView({
         <div className="mt-8 rounded-3xl border border-dashed border-black/20 dark:border-white/15 bg-white dark:bg-[#16171A] p-12 text-center">
           <p className="text-3xl">🎾</p>
           <h3 className="mt-3 text-xl font-black text-[#101310] dark:text-[#F7F8F4]">
-            No coaches match your filters
+            {t('No coaches match your filters')}
           </h3>
           <p className="mt-1 text-xs text-black/55 dark:text-[#F7F8F4]/60">
-            Try clearing one or more filters to view all certified Motion coaches.
+            {t('Try clearing one or more filters to view all certified Motion coaches.')}
           </p>
           {hasActiveFilters && (
             <button
@@ -628,7 +629,7 @@ export default function CoachDirectoryView({
               onClick={handleResetFilters}
               className="mt-4 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-5 py-2.5 text-xs font-bold text-white dark:text-[#101310] transition hover:bg-black/80 dark:hover:bg-[#c9f02e]"
             >
-              Reset filters
+              {t('Reset filters')}
             </button>
           )}
         </div>

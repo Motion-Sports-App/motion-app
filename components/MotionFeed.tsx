@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import DefaultAvatar from '@/components/DefaultAvatar';
+import { useLanguage, type Translate } from '@/components/LanguageProvider';
 
 export interface LobbyDraftPrefill {
   venueId?: string | number;
@@ -220,16 +221,16 @@ const STARTER_EXPLORE_POSTS: FeedPostItem[] = [
   },
 ];
 
-const formatRelativeTime = (isoDate?: string) => {
-  if (!isoDate) return 'Just now';
+const formatRelativeTime = (t: Translate, isoDate?: string) => {
+  if (!isoDate) return t('Just now');
   const diffMs = Date.now() - new Date(isoDate).getTime();
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m`;
+  if (mins < 1) return t('Just now');
+  if (mins < 60) return t('{n}m', { n: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
+  if (hrs < 24) return t('{n}h', { n: hrs });
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d`;
+  if (days < 7) return t('{n}d', { n: days });
   return new Date(isoDate).toLocaleDateString();
 };
 
@@ -256,6 +257,7 @@ export default function MotionFeed({
   onOpenVenue?: (venue: any) => void;
   onOpenProfile?: (userId?: string) => void;
 }) {
+  const { t, tData } = useLanguage();
   const [activeTab, setActiveTab] = useState<FeedTabKey>('all');
   const [selectedSportFilter, setSelectedSportFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -867,13 +869,13 @@ export default function MotionFeed({
           </div>
 
           <p className="mt-5 text-[11px] font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">
-            MEMBERS ONLY COMMUNITY
+            {t('MEMBERS ONLY COMMUNITY')}
           </p>
           <h1 className="mt-2 text-3xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4] sm:text-4xl">
-            Sign in to enter Motion Feed
+            {t('Sign in to enter Motion Feed')}
           </h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-black/60 dark:text-[#F7F8F4]/65">
-            Connect with local players, share match highlights, and join open LFG court squads across Bangkok.
+            {t('Connect with local players, share match highlights, and join open LFG court squads across Bangkok.')}
           </p>
 
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -882,7 +884,7 @@ export default function MotionFeed({
               onClick={() => onAuthModalOpen?.()}
               className="w-full rounded-full bg-[#d8ff3e] px-7 py-3.5 text-sm font-black text-[#101310] transition hover:bg-[#cbf528] sm:w-auto"
             >
-              Sign in / Create account
+              {t('Sign in / Create account')}
             </button>
 
             {onBack && (
@@ -891,7 +893,7 @@ export default function MotionFeed({
                 onClick={onBack}
                 className="w-full rounded-full border border-black/15 dark:border-white/15 bg-transparent px-6 py-3.5 text-sm font-bold text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/5 sm:w-auto"
               >
-                Back to courts
+                {t('Back to courts')}
               </button>
             )}
           </div>
@@ -931,7 +933,7 @@ export default function MotionFeed({
         ) : (
           <div className="flex h-full w-full flex-col justify-between p-5 text-white">
             <span className="self-start rounded-full bg-[#d8ff3e] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#101310]">
-              {post.sport || 'Motion'}
+              {tData(post.sport || 'Motion')}
             </span>
             <p className="line-clamp-5 text-base font-black leading-snug tracking-tight sm:text-lg">
               &ldquo;{post.content}&rdquo;
@@ -954,7 +956,7 @@ export default function MotionFeed({
         <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
           {post.sport && (
             <span className="rounded-full bg-black/60 backdrop-blur-md border border-white/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#d8ff3e]">
-              {post.sport}
+              {tData(post.sport)}
             </span>
           )}
           <button
@@ -995,7 +997,7 @@ export default function MotionFeed({
               </span>
             </div>
             <span className="shrink-0 text-[10px] text-white/60">
-              {formatRelativeTime(post.created_at)}
+              {formatRelativeTime(t, post.created_at)}
             </span>
           </div>
         </div>
@@ -1043,7 +1045,7 @@ export default function MotionFeed({
                 {post.author_name}
               </button>
               <p className="text-[11px] font-medium text-black/50 dark:text-[#F7F8F4]/55">
-                {formatRelativeTime(post.created_at)}
+                {formatRelativeTime(t, post.created_at)}
                 {post.venue_name ? ` · 📍 ${post.venue_name}` : ''}
               </p>
             </div>
@@ -1051,7 +1053,7 @@ export default function MotionFeed({
 
           {post.sport && (
             <span className="shrink-0 rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#5d7112] dark:text-[#d8ff3e]">
-              {post.sport}
+              {tData(post.sport)}
             </span>
           )}
         </div>
@@ -1063,7 +1065,7 @@ export default function MotionFeed({
           >
             <img
               src={post.image_url}
-              alt="Post attachment"
+              alt={t('Post attachment')}
               className="max-h-[460px] w-full object-cover"
             />
             {doubleTapHeartId === post.id && (
@@ -1161,7 +1163,7 @@ export default function MotionFeed({
                       handleAddComment(post);
                     }
                   }}
-                  placeholder="Add a comment..."
+                  placeholder={t('Add a comment...')}
                   className="flex-1 rounded-full border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-2 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none"
                 />
                 <button
@@ -1208,13 +1210,13 @@ export default function MotionFeed({
         <div className="flex items-center justify-between bg-[#101310] px-5 py-2.5 text-white">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-[#d8ff3e] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#101310]">
-              <Flame size={11} /> Open Squad
+              <Flame size={11} /> {t('Open Squad')}
             </span>
-            <span className="text-xs font-black text-[#d8ff3e]">{inv.sport}</span>
-            <span className="text-[11px] text-white/60">· {inv.skill_level}</span>
+            <span className="text-xs font-black text-[#d8ff3e]">{tData(inv.sport)}</span>
+            <span className="text-[11px] text-white/60">· {tData(inv.skill_level)}</span>
           </div>
           <span className="text-[11px] font-semibold text-white/60">
-            {formatRelativeTime(inv.created_at)}
+            {formatRelativeTime(t, inv.created_at)}
           </span>
         </div>
 
@@ -1233,10 +1235,10 @@ export default function MotionFeed({
             </div>
             <div>
               <p className="text-base font-black text-[#101310] dark:text-[#F7F8F4]">
-                {inv.title || `${inv.sport} Run with ${inv.host_name}`}
+                {inv.title || t('{sport} Run with {name}', { sport: tData(inv.sport), name: inv.host_name })}
               </p>
               <p className="text-xs text-black/55 dark:text-[#F7F8F4]/60">
-                Hosted by{' '}
+                {t('Hosted by')}{' '}
                 <strong className="text-[#101310] dark:text-[#F7F8F4]">
                   {inv.host_name}
                 </strong>
@@ -1268,11 +1270,11 @@ export default function MotionFeed({
             )}
             <div className="flex items-center gap-2">
               <Calendar size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
-              <span>{inv.date || 'Flexible Date'}</span>
+              <span>{inv.date || t('Flexible Date')}</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
-              <span>{inv.time_slot || 'Evening'}</span>
+              <span>{inv.time_slot || t('Evening')}</span>
             </div>
           </div>
 
@@ -1280,7 +1282,7 @@ export default function MotionFeed({
             <div className="flex-1">
               <div className="flex items-center justify-between text-xs font-black">
                 <span className="text-[#101310] dark:text-[#F7F8F4]">
-                  {inv.spots_taken}/{inv.spots_total} Roster Filled
+                  {t('{taken}/{total} Roster Filled', { taken: inv.spots_taken, total: inv.spots_total })}
                 </span>
                 <span
                   className={
@@ -1289,7 +1291,7 @@ export default function MotionFeed({
                       : 'text-red-500'
                   }
                 >
-                  {spotsLeft > 0 ? `${spotsLeft} spot${spotsLeft > 1 ? 's' : ''} left` : 'Full'}
+                  {spotsLeft > 0 ? spotsLeft === 1 ? t('1 spot left') : t('{n} spots left', { n: spotsLeft }) : t('Full')}
                 </span>
               </div>
               <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
@@ -1313,11 +1315,11 @@ export default function MotionFeed({
               >
                 {hasJoined ? (
                   <>
-                    <Check size={14} /> Joined
+                    <Check size={14} /> {t('Joined')}
                   </>
                 ) : (
                   <>
-                    <UserPlus size={14} /> Join Squad
+                    <UserPlus size={14} /> {t('Join Squad')}
                   </>
                 )}
               </button>
@@ -1346,15 +1348,15 @@ export default function MotionFeed({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search"
-              aria-label="Search"
+              placeholder={t('Search')}
+              aria-label={t('Search')}
               className="w-full rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] py-2.5 pl-11 pr-10 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/45 dark:placeholder:text-[#F7F8F4]/45 shadow-xs outline-none transition focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
+                aria-label={t('Clear search')}
                 className="absolute right-3.5 rounded-full p-1 text-black/45 hover:text-black dark:text-[#F7F8F4]/50 dark:hover:text-white"
               >
                 <X size={15} />
@@ -1366,8 +1368,8 @@ export default function MotionFeed({
           <button
             type="button"
             onClick={() => setCreateStep('choose')}
-            aria-label="Create post or host LFG squad"
-            title="Create"
+            aria-label={t('Create post or host LFG squad')}
+            title={t('Create')}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-sm transition hover:scale-105 active:scale-95"
           >
             <Plus size={22} strokeWidth={2.75} />
@@ -1400,7 +1402,7 @@ export default function MotionFeed({
                   }`}
                 >
                   {tab.icon}
-                  <span>{tab.label}</span>
+                  <span>{tData(tab.label)}</span>
                   {isSearching && count !== null && (
                     <span className="opacity-75">({count})</span>
                   )}
@@ -1421,7 +1423,7 @@ export default function MotionFeed({
                     : 'text-black/50 dark:text-[#F7F8F4]/55 hover:text-[#101310] dark:hover:text-white'
                 }`}
               >
-                {sport}
+                {tData(sport)}
               </button>
             ))}
           </div>
@@ -1453,7 +1455,7 @@ export default function MotionFeed({
               </span>
             </div>
             <span className="max-w-[68px] truncate text-[11px] font-bold text-[#101310] dark:text-[#F7F8F4]">
-              Create
+              {t('Create')}
             </span>
           </button>
 
@@ -1477,7 +1479,7 @@ export default function MotionFeed({
                   )}
                 </div>
                 <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-[#101310] px-1.5 py-0.2 text-[8px] font-black uppercase text-[#d8ff3e]">
-                  LFG
+                  {t('LFG')}
                 </span>
               </div>
               <span className="max-w-[68px] truncate text-[11px] font-semibold text-black/75 dark:text-[#F7F8F4]/80">
@@ -1513,7 +1515,7 @@ export default function MotionFeed({
                 </div>
                 {u.is_certified_coach && (
                   <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-[#d8ff3e] px-1.5 py-0.2 text-[8px] font-black uppercase text-[#101310]">
-                    Coach
+                    {t('Coach')}
                   </span>
                 )}
               </div>
@@ -1529,7 +1531,7 @@ export default function MotionFeed({
       {loading ? (
         <div className="mt-12 flex flex-col items-center justify-center gap-2 text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
           <Loader2 size={24} className="animate-spin text-[#81971d] dark:text-[#d8ff3e]" />
-          <span>Loading Motion Feed...</span>
+          <span>{t('Loading Motion Feed...')}</span>
         </div>
       ) : (
         <div className="mt-5">
@@ -1538,7 +1540,7 @@ export default function MotionFeed({
             <div className="mb-5 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-black uppercase tracking-wider text-black/50 dark:text-[#F7F8F4]/55">
-                  Players &amp; Coaches ({filteredUsers.length})
+                  {t('Players & Coaches ({n})', { n: filteredUsers.length })}
                 </p>
                 {filteredUsers.length > 3 && (
                   <button
@@ -1546,7 +1548,7 @@ export default function MotionFeed({
                     onClick={() => setActiveTab('users')}
                     className="text-xs font-black text-[#81971d] dark:text-[#d8ff3e] hover:underline"
                   >
-                    See all
+                    {t('See all')}
                   </button>
                 )}
               </div>
@@ -1574,7 +1576,7 @@ export default function MotionFeed({
                         {u.display_name}
                       </p>
                       <p className="truncate text-[10px] text-black/50 dark:text-[#F7F8F4]/55">
-                        {u.is_certified_coach ? 'Certified Coach' : u.favorite_sport || 'Member'}
+                        {u.is_certified_coach ? t('Certified Coach') : tData(u.favorite_sport || 'Member')}
                       </p>
                     </div>
                   </div>
@@ -1591,14 +1593,14 @@ export default function MotionFeed({
                   <div className="mb-2.5 flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#101310] dark:text-[#F7F8F4]">
                       <Radio size={14} className="text-[#81971d] dark:text-[#d8ff3e]" />
-                      <span>Happening Soon · Open Squads</span>
+                      <span>{t('Happening Soon · Open Squads')}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveTab('lfg')}
                       className="text-xs font-black text-[#81971d] dark:text-[#d8ff3e] hover:underline"
                     >
-                      All Squads ({filteredLfg.length})
+                      {t('All Squads ({n})', { n: filteredLfg.length })}
                     </button>
                   </div>
 
@@ -1614,7 +1616,7 @@ export default function MotionFeed({
                 </div>
               ) : (
                 <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                  No highlights matched your filter.
+                  {t('No highlights matched your filter.')}
                 </div>
               )}
             </div>
@@ -1628,7 +1630,7 @@ export default function MotionFeed({
                   filteredPosts.map((p) => renderPostCard(p))
                 ) : (
                   <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                    No posts found.
+                    {t('No posts found.')}
                   </div>
                 )}
               </div>
@@ -1637,7 +1639,7 @@ export default function MotionFeed({
                 {venues.length > 0 && (
                   <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-4 shadow-sm">
                     <p className="text-xs font-black uppercase tracking-wider text-black/50 dark:text-[#F7F8F4]/55">
-                      Trending Courts
+                      {t('Trending Courts')}
                     </p>
                     <div className="mt-3 space-y-2.5">
                       {venues.slice(0, 4).map((v) => (
@@ -1652,7 +1654,7 @@ export default function MotionFeed({
                               {v.name}
                             </p>
                             <p className="truncate text-[10px] text-black/50 dark:text-[#F7F8F4]/55">
-                              {v.sport} · {v.area}
+                              {tData(v.sport)} · {tData(v.area)}
                             </p>
                           </div>
                           <ArrowUpRight size={14} className="shrink-0 text-[#81971d] dark:text-[#d8ff3e]" />
@@ -1672,7 +1674,7 @@ export default function MotionFeed({
                 filteredLfg.map((inv) => renderLfgCard(inv))
               ) : (
                 <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                  No open LFG squads yet. Tap the + button to host one!
+                  {t('No open LFG squads yet. Tap the + button to host one!')}
                 </div>
               )}
             </div>
@@ -1706,14 +1708,14 @@ export default function MotionFeed({
                             {u.display_name}
                           </p>
                           <p className="truncate text-xs text-black/55 dark:text-[#F7F8F4]/60">
-                            {u.bio || u.favorite_sport || 'Motion Player'}
+                            {u.bio || tData(u.favorite_sport || 'Motion Player')}
                           </p>
                         </div>
                       </div>
 
                       {u.is_certified_coach && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-3 py-1 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
-                          <Trophy size={11} /> Certified Coach
+                          <Trophy size={11} /> {t('Certified Coach')}
                         </span>
                       )}
                     </div>
@@ -1721,7 +1723,7 @@ export default function MotionFeed({
                 </div>
               ) : (
                 <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                  No players matched &ldquo;{searchQuery}&rdquo;.
+                  {t('No players matched “{query}”.', { query: searchQuery })}
                 </div>
               )}
             </div>
@@ -1733,7 +1735,7 @@ export default function MotionFeed({
       <button
         type="button"
         onClick={() => setCreateStep('choose')}
-        aria-label="Create post or host LFG squad"
+        aria-label={t('Create post or host LFG squad')}
         className="fixed bottom-6 right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-xl ring-4 ring-white/80 dark:ring-[#0B0B0C]/80 transition active:scale-95 sm:hidden"
       >
         <Plus size={26} strokeWidth={2.75} />
@@ -1776,7 +1778,7 @@ export default function MotionFeed({
                   <button
                     type="button"
                     onClick={() => setCreateStep('choose')}
-                    aria-label="Back to options"
+                    aria-label={t('Back to options')}
                     className="rounded-full p-1.5 text-black/60 hover:bg-black/5 dark:text-[#F7F8F4]/70 dark:hover:bg-white/10"
                   >
                     <ChevronLeft size={18} />
@@ -1784,17 +1786,17 @@ export default function MotionFeed({
                 )}
                 <h2 className="text-lg font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
                   {createStep === 'choose'
-                    ? 'Create on Motion'
+                    ? t('Create on Motion')
                     : createStep === 'post'
-                    ? 'New Highlight Post'
-                    : 'Host an LFG Squad'}
+                    ? t('New Highlight Post')
+                    : t('Host an LFG Squad')}
                 </h2>
               </div>
 
               <button
                 type="button"
                 onClick={() => setCreateStep('closed')}
-                aria-label="Close"
+                aria-label={t('Close')}
                 className="rounded-full bg-black/5 dark:bg-white/10 p-2 text-black/60 hover:text-black dark:text-[#F7F8F4]/70 dark:hover:text-white"
               >
                 <X size={16} />
@@ -1812,10 +1814,10 @@ export default function MotionFeed({
                     <Sparkles size={20} />
                   </div>
                   <p className="mt-3.5 text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
-                    Create Highlight Post
+                    {t('Create Highlight Post')}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-black/55 dark:text-[#F7F8F4]/60">
-                    Share a rally photo, match score recap, or court update to Explore.
+                    {t('Share a rally photo, match score recap, or court update to Explore.')}
                   </p>
                 </button>
 
@@ -1828,10 +1830,10 @@ export default function MotionFeed({
                     <Users size={20} />
                   </div>
                   <p className="mt-3.5 text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
-                    Host an LFG Squad
+                    {t('Host an LFG Squad')}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-black/55 dark:text-[#F7F8F4]/60">
-                    Recruit players for an upcoming session, set skill level, and fill spots.
+                    {t('Recruit players for an upcoming session, set skill level, and fill spots.')}
                   </p>
                 </button>
               </div>
@@ -1862,7 +1864,7 @@ export default function MotionFeed({
                   autoFocus
                   value={postContent}
                   onChange={(e) => setPostContent(e.target.value)}
-                  placeholder="Share what went down on court..."
+                  placeholder={t('Share what went down on court...')}
                   className="w-full rounded-2xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3.5 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
                 />
 
@@ -1870,7 +1872,7 @@ export default function MotionFeed({
                   <div className="relative overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
                     <img
                       src={postImageUrl}
-                      alt="Upload preview"
+                      alt={t('Upload preview')}
                       className="max-h-52 w-full object-cover"
                     />
                     <button
@@ -1891,7 +1893,7 @@ export default function MotionFeed({
                   >
                     {SPORTS_OPTIONS.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {tData(s)}
                       </option>
                     ))}
                   </select>
@@ -1900,7 +1902,7 @@ export default function MotionFeed({
                     type="text"
                     value={postVenueTag}
                     onChange={(e) => setPostVenueTag(e.target.value)}
-                    placeholder="Tag venue (optional)"
+                    placeholder={t('Tag venue (optional)')}
                     className="min-w-[140px] flex-1 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
                   />
 
@@ -1916,7 +1918,7 @@ export default function MotionFeed({
                     onClick={() => fileInputRef.current?.click()}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5"
                   >
-                    <ImageIcon size={14} /> Photo
+                    <ImageIcon size={14} /> {t('Photo')}
                   </button>
                 </div>
 
@@ -1925,7 +1927,7 @@ export default function MotionFeed({
                   disabled={isPublishingPost || !postContent.trim()}
                   className="w-full rounded-full bg-[#d8ff3e] py-3 text-xs font-black text-[#101310] transition hover:bg-[#cbf528] disabled:opacity-40"
                 >
-                  {isPublishingPost ? 'Publishing...' : 'Share Highlight Post'}
+                  {isPublishingPost ? t('Publishing...') : t('Share Highlight Post')}
                 </button>
               </form>
             )}
@@ -1940,7 +1942,7 @@ export default function MotionFeed({
                   >
                     {SPORTS_OPTIONS.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {tData(s)}
                       </option>
                     ))}
                   </select>
@@ -1950,10 +1952,10 @@ export default function MotionFeed({
                     onChange={(e) => setLfgSkill(e.target.value)}
                     className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
                   >
-                    <option value="All Levels">All Levels</option>
-                    <option value="Beginner">Beginner</option>
-                    <option value="Intermediate">Intermediate</option>
-                    <option value="Competitive">Competitive</option>
+                    <option value="All Levels">{t('All Levels')}</option>
+                    <option value="Beginner">{t('Beginner')}</option>
+                    <option value="Intermediate">{t('Intermediate')}</option>
+                    <option value="Competitive">{t('Competitive')}</option>
                   </select>
                 </div>
 
@@ -1962,7 +1964,7 @@ export default function MotionFeed({
                   required
                   value={lfgVenueName}
                   onChange={(e) => setLfgVenueName(e.target.value)}
-                  placeholder="Venue / Court name"
+                  placeholder={t('Venue / Court name')}
                   className="w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
                 />
 
@@ -1977,14 +1979,14 @@ export default function MotionFeed({
                     type="text"
                     value={lfgTime}
                     onChange={(e) => setLfgTime(e.target.value)}
-                    placeholder="Time (e.g. 19:00 - 21:00)"
+                    placeholder={t('Time (e.g. 19:00 - 21:00)')}
                     className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
                   />
                 </div>
 
                 <div className="flex items-center gap-2.5">
                   <label className="flex shrink-0 items-center gap-1.5 font-bold text-[#101310] dark:text-[#F7F8F4]">
-                    <span>Spots:</span>
+                    <span>{t('Spots:')}</span>
                     <input
                       type="number"
                       min={2}
@@ -1999,7 +2001,7 @@ export default function MotionFeed({
                     type="text"
                     value={lfgNotes}
                     onChange={(e) => setLfgNotes(e.target.value)}
-                    placeholder="Notes (e.g. Need 2 more for doubles)"
+                    placeholder={t('Notes (e.g. Need 2 more for doubles)')}
                     className="min-w-0 flex-1 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 font-medium text-[#101310] dark:text-[#F7F8F4] outline-none"
                   />
                 </div>
@@ -2009,7 +2011,7 @@ export default function MotionFeed({
                   disabled={isPublishingLfg}
                   className="w-full rounded-full bg-[#d8ff3e] py-3 font-black text-[#101310] transition hover:bg-[#cbf528] disabled:opacity-40"
                 >
-                  {isPublishingLfg ? 'Publishing...' : 'Publish LFG Squad'}
+                  {isPublishingLfg ? t('Publishing...') : t('Publish LFG Squad')}
                 </button>
               </form>
             )}

@@ -15,6 +15,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { useLanguage } from '@/components/LanguageProvider';
 
 type TransformState = {
   panX: number;
@@ -319,6 +320,7 @@ export default function ProfilePhotoEditorModal({
   onCancel: () => void;
   onConfirm: (result: { blob: Blob; dataUrl: string }) => Promise<void> | void;
 }) {
+  const { t, tData } = useLanguage();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const workingCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -368,7 +370,7 @@ export default function ProfilePhotoEditorModal({
       const srcW = img.naturalWidth || img.width;
       const srcH = img.naturalHeight || img.height;
       if (!srcW || !srcH) {
-        setLoadError('Could not read image dimensions.');
+        setLoadError(t('Could not read image dimensions.'));
         return;
       }
 
@@ -381,7 +383,7 @@ export default function ProfilePhotoEditorModal({
       canvas.height = workH;
       const ctx = canvas.getContext('2d');
       if (!ctx) {
-        setLoadError('Canvas editing is unavailable in this browser.');
+        setLoadError(t('Canvas editing is unavailable in this browser.'));
         return;
       }
 
@@ -396,7 +398,7 @@ export default function ProfilePhotoEditorModal({
 
     img.onerror = () => {
       if (cancelled) return;
-      setLoadError('Could not open that image. Please try a JPG, PNG, or WebP file.');
+      setLoadError(t('Could not open that image. Please try a JPG, PNG, or WebP file.'));
     };
 
     img.src = objectUrl;
@@ -581,7 +583,7 @@ export default function ProfilePhotoEditorModal({
       exportCanvas.height = EXPORT_SIZE;
       const ctx = exportCanvas.getContext('2d');
       if (!ctx) {
-        throw new Error('Canvas export is unavailable in this browser.');
+        throw new Error(t('Photo editing is not supported in this browser.'));
       }
 
       drawComposedCanvas(ctx, workingCanvas, EXPORT_SIZE, transform, adjustments);
@@ -589,7 +591,7 @@ export default function ProfilePhotoEditorModal({
       const dataUrl = exportCanvas.toDataURL('image/jpeg', 0.88);
       const blob = await new Promise<Blob>((resolve, reject) => {
         exportCanvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('Could not export image.'))),
+          (b) => (b ? resolve(b) : reject(new Error(t('Could not export image.')))),
           'image/jpeg',
           0.88
         );
@@ -598,7 +600,7 @@ export default function ProfilePhotoEditorModal({
       await onConfirm({ blob, dataUrl });
     } catch (err: any) {
       setSubmitError(
-        err?.message || 'Could not apply this photo. Please try again.'
+        err?.message || t('Could not apply this photo. Please try again.')
       );
     } finally {
       setIsApplying(false);
@@ -638,7 +640,7 @@ export default function ProfilePhotoEditorModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Edit profile photo"
+        aria-label={t('Edit profile photo')}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-5 sm:p-6 shadow-2xl"
       >
@@ -646,17 +648,17 @@ export default function ProfilePhotoEditorModal({
         <div className="flex items-center justify-between border-b border-black/10 dark:border-white/10 pb-3">
           <div>
             <h2 className="text-base font-black text-[#101310] dark:text-[#F7F8F4]">
-              Edit Profile Photo
+              {t('Edit Profile Photo')}
             </h2>
             <p className="text-[11px] text-black/50 dark:text-[#F7F8F4]/60">
-              Drag to reposition, scroll or pinch to zoom inside the circle.
+              {t('Drag to reposition, scroll or pinch to zoom inside the circle.')}
             </p>
           </div>
           <button
             type="button"
             disabled={isApplying}
             onClick={onCancel}
-            aria-label="Close photo editor"
+            aria-label={t('Close photo editor')}
             className="rounded-full p-1.5 text-black/50 hover:bg-black/5 hover:text-black dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white disabled:opacity-40"
           >
             <X size={18} />
@@ -677,7 +679,7 @@ export default function ProfilePhotoEditorModal({
           >
             {loadError ? (
               <div className="flex h-full w-full items-center justify-center p-6 text-center text-xs font-bold text-red-400">
-                {loadError}
+                {tData(loadError)}
               </div>
             ) : !imageReady ? (
               <div className="flex h-full w-full items-center justify-center text-white/70">
@@ -703,7 +705,7 @@ export default function ProfilePhotoEditorModal({
                 : 'text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-white'
             }`}
           >
-            <ZoomIn size={14} /> Crop &amp; Rotate
+            <ZoomIn size={14} /> {t('Crop & Rotate')}
           </button>
           <button
             type="button"
@@ -714,7 +716,7 @@ export default function ProfilePhotoEditorModal({
                 : 'text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-white'
             }`}
           >
-            <Sliders size={14} /> Filters &amp; Light
+            <Sliders size={14} /> {t('Filters & Light')}
           </button>
         </div>
 
@@ -724,7 +726,7 @@ export default function ProfilePhotoEditorModal({
             {/* Zoom */}
             <div>
               <div className="flex items-center justify-between text-xs font-bold text-[#101310] dark:text-[#F7F8F4]">
-                <span>Zoom</span>
+                <span>{t('Zoom')}</span>
                 <span className="font-mono text-[11px] text-black/55 dark:text-[#F7F8F4]/65">
                   {transform.zoom.toFixed(2)}×
                 </span>
@@ -739,7 +741,7 @@ export default function ProfilePhotoEditorModal({
                       zoom: Math.max(1, Number((prev.zoom - 0.15).toFixed(2))),
                     }))
                   }
-                  aria-label="Zoom out"
+                  aria-label={t('Zoom out')}
                   className="rounded-lg p-1 text-black/60 hover:bg-black/5 dark:text-white/65 dark:hover:bg-white/10 disabled:opacity-40"
                 >
                   <ZoomOut size={15} />
@@ -769,7 +771,7 @@ export default function ProfilePhotoEditorModal({
                       zoom: Math.min(3, Number((prev.zoom + 0.15).toFixed(2))),
                     }))
                   }
-                  aria-label="Zoom in"
+                  aria-label={t('Zoom in')}
                   className="rounded-lg p-1 text-black/60 hover:bg-black/5 dark:text-white/65 dark:hover:bg-white/10 disabled:opacity-40"
                 >
                   <ZoomIn size={15} />
@@ -780,7 +782,7 @@ export default function ProfilePhotoEditorModal({
             {/* Straighten */}
             <div>
               <div className="flex items-center justify-between text-xs font-bold text-[#101310] dark:text-[#F7F8F4]">
-                <span>Straighten</span>
+                <span>{t('Straighten')}</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -789,7 +791,7 @@ export default function ProfilePhotoEditorModal({
                       straighten: 0,
                     }))
                   }
-                  title="Reset straighten angle"
+                  title={t('Reset straighten angle')}
                   className="font-mono text-[11px] text-black/55 hover:text-[#ff5a36] dark:text-[#F7F8F4]/65"
                 >
                   {transform.straighten > 0
@@ -858,7 +860,7 @@ export default function ProfilePhotoEditorModal({
                     : 'border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10'
                 }`}
               >
-                <FlipHorizontal2 size={14} /> Flip
+                <FlipHorizontal2 size={14} /> {t('Flip')}
               </button>
             </div>
           </div>
@@ -880,7 +882,7 @@ export default function ProfilePhotoEditorModal({
                         : 'border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-black/70 dark:text-[#F7F8F4]/75 hover:border-black/35'
                     }`}
                   >
-                    {preset.label}
+                    {tData(preset.label)}
                   </button>
                 );
               })}
@@ -891,7 +893,7 @@ export default function ProfilePhotoEditorModal({
               <div>
                 <div className="flex items-center justify-between text-xs font-bold text-[#101310] dark:text-[#F7F8F4]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Sun size={13} /> Brightness
+                    <Sun size={13} /> {t('Brightness')}
                   </span>
                   <span className="font-mono text-[11px] text-black/55 dark:text-[#F7F8F4]/65">
                     {adjustments.brightness}
@@ -917,7 +919,7 @@ export default function ProfilePhotoEditorModal({
               <div>
                 <div className="flex items-center justify-between text-xs font-bold text-[#101310] dark:text-[#F7F8F4]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Contrast size={13} /> Contrast
+                    <Contrast size={13} /> {t('Contrast')}
                   </span>
                   <span className="font-mono text-[11px] text-black/55 dark:text-[#F7F8F4]/65">
                     {adjustments.contrast}
@@ -943,7 +945,7 @@ export default function ProfilePhotoEditorModal({
               <div>
                 <div className="flex items-center justify-between text-xs font-bold text-[#101310] dark:text-[#F7F8F4]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Sparkles size={13} /> Saturation
+                    <Sparkles size={13} /> {t('Saturation')}
                   </span>
                   <span className="font-mono text-[11px] text-black/55 dark:text-[#F7F8F4]/65">
                     {adjustments.saturation}
@@ -968,7 +970,7 @@ export default function ProfilePhotoEditorModal({
 
               <div>
                 <div className="flex items-center justify-between text-xs font-bold text-[#101310] dark:text-[#F7F8F4]">
-                  <span>Warmth</span>
+                  <span>{t('Warmth')}</span>
                   <span className="font-mono text-[11px] text-black/55 dark:text-[#F7F8F4]/65">
                     {adjustments.warmth}
                   </span>
@@ -995,7 +997,7 @@ export default function ProfilePhotoEditorModal({
 
         {submitError && (
           <p className="mt-3 text-xs font-bold text-red-600 dark:text-red-400">
-            {submitError}
+            {tData(submitError)}
           </p>
         )}
 
@@ -1007,7 +1009,7 @@ export default function ProfilePhotoEditorModal({
             onClick={resetAll}
             className="text-xs font-bold text-black/55 hover:text-black dark:text-[#F7F8F4]/60 dark:hover:text-white disabled:opacity-35"
           >
-            Reset
+            {t('Reset')}
           </button>
 
           <div className="flex items-center gap-2">
@@ -1017,7 +1019,7 @@ export default function ProfilePhotoEditorModal({
               onClick={onCancel}
               className="rounded-xl border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-2 text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -1027,11 +1029,11 @@ export default function ProfilePhotoEditorModal({
             >
               {isApplying ? (
                 <>
-                  <Loader2 size={14} className="animate-spin" /> Applying...
+                  <Loader2 size={14} className="animate-spin" /> {t('Applying...')}
                 </>
               ) : (
                 <>
-                  <Check size={14} /> Use Photo
+                  <Check size={14} /> {t('Use Photo')}
                 </>
               )}
             </button>

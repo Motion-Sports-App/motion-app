@@ -17,11 +17,16 @@ import {
   type Phrase,
 } from '@/lib/i18n';
 
+export type Translate = (
+  phrase: Phrase,
+  values?: Record<string, string | number>
+) => string;
+
 interface LanguageContextValue {
   language: Language;
   setLanguage: (language: Language) => void;
   /** Translate website text, e.g. t('Sign In') or t('{n} courts', { n: 3 }). */
-  t: (phrase: Phrase, values?: Record<string, string | number>) => string;
+  t: Translate;
   /** Translate a value from the database (sport, area...) if we know it. */
   tData: (text?: string | null) => string;
   /** Translate the "2 Courts" / "3 hrs" parts of a stored booking label. */
@@ -61,7 +66,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<LanguageContextValue>(() => {
     const t: LanguageContextValue['t'] = (phrase, values) =>
       translate(language, phrase, values);
-    const tData = (text?: string | null) => translateText(language, text ?? '');
+    const tData = (text?: string | null) => {
+      const value = text ?? '';
+      const translated = translateText(language, value);
+      if (translated !== value || !value.includes(', ')) return translated;
+      // Lists such as "Badminton, Tennis"
+      return value.split(', ').map((part) => translateText(language, part)).join(', ');
+    };
     const tBooking = (text?: string | null) => {
       const label = tData(text);
       if (language === 'en') return label;

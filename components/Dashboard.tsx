@@ -42,6 +42,7 @@ import { bookingService, type Booking } from '@/lib/services/bookingService';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import type { Venue, OperatingHours } from '@/lib/data';
 import { money, DEFAULT_VENUE_IMAGE, resolveVenueImage } from '@/lib/constants';
+import { useLanguage } from '@/components/LanguageProvider';
 
 type DashboardBooking = Booking & {
   customerName?: string;
@@ -271,6 +272,7 @@ export default function Dashboard({
   onCancel: (id: string) => void;
   onVenueUpdate?: (updatedVenue: Venue) => void;
 }) {
+  const { language, t, tData, tBooking } = useLanguage();
   const [activeRole, setActiveRole] = useState<'venue' | 'coach'>('venue');
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalTodayStr());
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
@@ -396,12 +398,12 @@ export default function Dashboard({
     setVenuePhotoSuccess('');
 
     if (!ALLOWED_VENUE_IMAGE_TYPES.includes(file.type)) {
-      setVenuePhotoError('Please upload a JPG, PNG, or WebP image.');
+      setVenuePhotoError(t('Please upload a JPG, PNG, or WebP image.'));
       return;
     }
 
     if (file.size > MAX_VENUE_PHOTO_BYTES) {
-      setVenuePhotoError('Image must be 5 MB or smaller.');
+      setVenuePhotoError(t('Image must be 5 MB or smaller.'));
       return;
     }
 
@@ -477,11 +479,11 @@ export default function Dashboard({
       };
 
       onVenueUpdate?.(mergedVenue);
-      setVenuePhotoSuccess('Venue photo updated.');
+      setVenuePhotoSuccess(t('Venue photo updated.'));
     } catch (err: any) {
       console.error('Venue photo upload failed:', err);
       setVenuePhotoError(
-        err?.message || 'Could not upload photo. Please try again.'
+        err?.message || t('Could not upload photo. Please try again.')
       );
     } finally {
       setIsUploadingVenuePhoto(false);
@@ -525,11 +527,11 @@ export default function Dashboard({
       };
 
       onVenueUpdate?.(mergedVenue);
-      setVenuePhotoSuccess('Photo removed. Default cover image restored.');
+      setVenuePhotoSuccess(t('Photo removed. Default cover image restored.'));
     } catch (err: any) {
       console.error('Failed to remove venue photo:', err);
       setVenuePhotoError(
-        err?.message || 'Could not remove photo. Please try again.'
+        err?.message || t('Could not remove photo. Please try again.')
       );
     } finally {
       setIsUploadingVenuePhoto(false);
@@ -1286,7 +1288,7 @@ export default function Dashboard({
 
     if (!resolvedUserId) {
       alert(
-        'Please select a coach from the search dropdown or paste their full Motion User ID.'
+        t('Please select a coach from the search dropdown or paste their full Motion User ID.')
       );
       return;
     }
@@ -1301,7 +1303,7 @@ export default function Dashboard({
     );
     setIsAddingVenueCoach(false);
     if (!res.success) {
-      alert(res.error);
+      alert(tData(res.error));
       return;
     }
 
@@ -1329,7 +1331,7 @@ export default function Dashboard({
     );
     setIsApplyingToVenue(false);
     if (!res.success) {
-      alert(res.error);
+      alert(tData(res.error));
       return;
     }
     setApplyTargetVenueId('');
@@ -1410,7 +1412,7 @@ export default function Dashboard({
         if (error) throw error;
         if (!updatedRows || updatedRows.length === 0) {
           throw new Error(
-            'Database permission (RLS) blocked updating one of the bookings.'
+            t('You do not have permission to update one of the bookings.')
           );
         }
       } else {
@@ -1448,7 +1450,7 @@ export default function Dashboard({
         if (updateErr) throw updateErr;
         if (!updatedRows || updatedRows.length === 0) {
           throw new Error(
-            'Database permission (RLS) blocked updating one of the bookings.'
+            t('You do not have permission to update one of the bookings.')
           );
         }
 
@@ -1492,7 +1494,7 @@ export default function Dashboard({
 
     if (source.court === targetCourt && source.time === targetTime) return;
     if (source.time !== targetTime) {
-      alert('Drag and drop across courts within the same timeslot row (e.g. 13:00).');
+      alert(t('Drag and drop across courts within the same timeslot row (e.g. 13:00).'));
       return;
     }
 
@@ -1527,7 +1529,7 @@ export default function Dashboard({
       await fetchVenueBookings();
     } catch (err: any) {
       console.error('Error swapping courts via drag & drop:', err);
-      alert(`Could not swap courts: ${err.message}`);
+      alert(t('Could not swap courts: {error}', { error: String(err.message) }));
     } finally {
       setIsSwapping(false);
     }
@@ -1615,7 +1617,7 @@ export default function Dashboard({
 
       const failed = results.find((r) => !r.success);
       if (failed) {
-        throw new Error(failed.error || 'One or more slots failed to book.');
+        throw new Error(failed.error || t('One or more slots failed to book.'));
       }
 
       await fetchVenueBookings();
@@ -1625,7 +1627,7 @@ export default function Dashboard({
       setIsBookingMode(false);
     } catch (err: any) {
       console.error('Front-desk booking error:', err);
-      alert(`Failed to create booking: ${err.message}`);
+      alert(t('Failed to create booking: {error}', { error: String(err.message) }));
     } finally {
       setIsSubmittingBooking(false);
     }
@@ -1643,7 +1645,7 @@ export default function Dashboard({
     const ok = await bookingService.cancel(targetId);
     if (!ok) {
       alert(
-        'Could not cancel booking in Supabase. Please make sure your bookings UPDATE policy allows venue owners to update bookings.'
+        t('Could not cancel booking in Supabase. Please make sure your bookings UPDATE policy allows venue owners to update bookings.')
       );
       await fetchVenueBookings();
       return;
@@ -1679,7 +1681,7 @@ export default function Dashboard({
 
       if (results.some((ok) => !ok)) {
         alert(
-          'One or more bookings could not be cancelled in Supabase. Check your bookings UPDATE policy.'
+          t('One or more bookings could not be cancelled in Supabase. Check your bookings UPDATE policy.')
         );
       } else if (onCancel) {
         uniqueBookings.forEach((b) => onCancel(b.id));
@@ -1708,7 +1710,7 @@ export default function Dashboard({
       await fetchVenueBookings();
     } catch (err: any) {
       console.error('Error moving bookings:', err);
-      alert(`Could not move booking: ${err.message}`);
+      alert(t('Could not move booking: {error}', { error: String(err.message) }));
     } finally {
       setIsProcessingBookedAction(false);
     }
@@ -1716,7 +1718,7 @@ export default function Dashboard({
 
   const handleSaveConfig = async () => {
     if (!selectedVenue?.id) {
-      alert('No venue selected to update.');
+      alert(t('No venue selected to update.'));
       return;
     }
 
@@ -1806,11 +1808,11 @@ export default function Dashboard({
         }
         setIsEditingConfig(false);
       } else {
-        alert(`Supabase save error: ${res.error}`);
+        alert(t('Supabase save error: {error}', { error: String(res.error) }));
       }
     } catch (err: any) {
       console.error('Failed to update venue configuration:', err);
-      alert(`Save error: ${err.message}`);
+      alert(t('Save error: {error}', { error: String(err.message) }));
     } finally {
       setIsSaving(false);
     }
@@ -1874,7 +1876,7 @@ export default function Dashboard({
       });
 
       if (!res.success) {
-        alert(`Could not add sport: ${res.error}`);
+        alert(t('Could not add sport: {error}', { error: String(res.error) }));
         return;
       }
 
@@ -1923,8 +1925,8 @@ export default function Dashboard({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-black/10 dark:border-white/10 pb-4">
         <p className="text-xs font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">
           {activeRole === 'venue'
-            ? `${selectedVenue?.name || 'Venue'} Control Centre`
-            : 'Coach Control Centre'}
+            ? t('{name} Control Centre', { name: selectedVenue?.name || t('Venue') })
+            : t('Coach Control Centre')}
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -1961,7 +1963,7 @@ export default function Dashboard({
                     : 'text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-[#F7F8F4]'
                 }`}
               >
-                <Building2 size={15} /> Venue Owner
+                <Building2 size={15} /> {t('Venue Owner')}
               </button>
               <button
                 onClick={() => setActiveRole('coach')}
@@ -1971,18 +1973,18 @@ export default function Dashboard({
                     : 'text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-[#F7F8F4]'
                 }`}
               >
-                <UserCheck size={15} /> Coach Portal
+                <UserCheck size={15} /> {t('Coach Portal')}
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-2 rounded-2xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 text-xs font-black text-[#d8ff3e] dark:text-[#101310] shadow-sm">
               {activeRole === 'coach' ? (
                 <>
-                  <UserCheck size={15} /> Coach Portal
+                  <UserCheck size={15} /> {t('Coach Portal')}
                 </>
               ) : (
                 <>
-                  <Building2 size={15} /> Venue Owner
+                  <Building2 size={15} /> {t('Venue Owner')}
                 </>
               )}
             </div>
@@ -2019,10 +2021,10 @@ export default function Dashboard({
 
                   <div className="min-w-0">
                     <h2 className="text-base sm:text-lg font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-                      Venue Cover Photo
+                      {t('Venue Cover Photo')}
                     </h2>
                     <p className="mt-0.5 text-xs text-black/55 dark:text-[#F7F8F4]/60">
-                      Shown on Explore cards and the booking modal. JPG, PNG, or WebP (max 5 MB).
+                      {t('Shown on Explore cards and the booking modal. JPG, PNG, or WebP (max 5 MB).')}
                     </p>
                     {venuePhotoError && (
                       <p className="mt-1.5 text-xs font-bold text-red-600 dark:text-red-400">
@@ -2056,12 +2058,12 @@ export default function Dashboard({
                     {isUploadingVenuePhoto ? (
                       <>
                         <Loader2 size={14} className="animate-spin" />
-                        Uploading...
+                        {t('Uploading...')}
                       </>
                     ) : (
                       <>
                         <Camera size={14} />
-                        {currentVenuePhotoUrl ? 'Replace Photo' : 'Upload Photo'}
+                        {currentVenuePhotoUrl ? t('Replace Photo') : t('Upload Photo')}
                       </>
                     )}
                   </button>
@@ -2074,7 +2076,7 @@ export default function Dashboard({
                       className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-extrabold text-black/70 dark:text-[#F7F8F4]/80 transition hover:border-red-400 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-50"
                     >
                       <Trash2 size={14} />
-                      Remove
+                      {t('Remove')}
                     </button>
                   )}
                 </div>
@@ -2086,16 +2088,14 @@ export default function Dashboard({
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between border-b border-black/10 dark:border-white/10 pb-4">
                 <div>
                   <h2 className="text-xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-                    Court & Timeslot Matrix
+                    {t('Court & Timeslot Matrix')}
                   </h2>
                   <p className="mt-0.5 text-xs text-black/50 dark:text-[#F7F8F4]/60">
                     {isSwapMode
-                      ? `Swapping Mode Active (${selectedMatrixSport}): Drag any red booked slot and drop it onto another court in the same hour to swap or move.`
+                      ? t('Swapping Mode Active ({sport}): Drag any red booked slot and drop it onto another court in the same hour to swap or move.', { sport: tData(selectedMatrixSport) })
                       : isBookingMode
-                      ? `Select one or more open white ${selectedMatrixSport} slots below, then confirm to book.`
-                      : `Showing ${selectedMatrixSport} (${totalCourts} ${
-                          totalCourts === 1 ? 'court' : 'courts'
-                        } · ${money(sportHourlyRate)}/hr) — click red slots to select, move, or cancel.`}
+                      ? t('Select one or more open white {sport} slots below, then confirm to book.', { sport: tData(selectedMatrixSport) })
+                      : t('Showing {sport} ({courts} · {rate}) — click red slots to select, move, or cancel.', { sport: tData(selectedMatrixSport), courts: totalCourts === 1 ? t('1 court') : t('{n} courts', { n: totalCourts }), rate: t('{price}/hr', { price: money(sportHourlyRate) }) })}
                   </p>
                 </div>
 
@@ -2134,11 +2134,11 @@ export default function Dashboard({
                   >
                     {isBookingMode ? (
                       <>
-                        <X size={14} /> Cancel Selection
+                        <X size={14} /> {t('Cancel Selection')}
                       </>
                     ) : (
                       <>
-                        <PlusCircle size={14} /> Book Court
+                        <PlusCircle size={14} /> {t('Book Court')}
                       </>
                     )}
                   </button>
@@ -2166,11 +2166,11 @@ export default function Dashboard({
                   >
                     {isSwapMode ? (
                       <>
-                        <Check size={14} /> Done Swapping
+                        <Check size={14} /> {t('Done Swapping')}
                       </>
                     ) : (
                       <>
-                        <ArrowRightLeft size={14} /> Swap Courts
+                        <ArrowRightLeft size={14} /> {t('Swap Courts')}
                       </>
                     )}
                   </button>
@@ -2201,11 +2201,11 @@ export default function Dashboard({
                       <Loader2 size={14} className="animate-spin" />
                     ) : isEditingConfig ? (
                       <>
-                        <Check size={14} /> Save Config
+                        <Check size={14} /> {t('Save Config')}
                       </>
                     ) : (
                       <>
-                        <Edit2 size={14} /> Edit Settings
+                        <Edit2 size={14} /> {t('Edit Settings')}
                       </>
                     )}
                   </button>
@@ -2236,7 +2236,7 @@ export default function Dashboard({
                         }`}
                       >
                         <Trophy size={13} />
-                        {sport}
+                        {tData(sport)}
                       </button>
                     );
                   })}
@@ -2252,7 +2252,7 @@ export default function Dashboard({
                       }}
                       className="inline-flex items-center gap-1 rounded-xl border border-dashed border-black/25 dark:border-white/20 px-3 py-1.5 text-xs font-extrabold text-black/60 dark:text-[#F7F8F4]/70 transition hover:border-black dark:hover:border-[#d8ff3e] hover:text-[#101310] dark:hover:text-[#d8ff3e]"
                     >
-                      <Plus size={13} /> Add Sport
+                      <Plus size={13} /> {t('Add Sport')}
                     </button>
                   )}
                 </div>
@@ -2265,7 +2265,7 @@ export default function Dashboard({
                   className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-[#81971d]/40 dark:border-[#d8ff3e]/30 bg-[#f0f7db] dark:bg-[#d8ff3e]/10 p-3 text-xs"
                 >
                   <span className="font-black text-[#101310] dark:text-[#F7F8F4]">
-                    Add Sport:
+                    {t('Add Sport:')}
                   </span>
 
                   <select
@@ -2275,13 +2275,13 @@ export default function Dashboard({
                   >
                     {remainingAddableSports.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {tData(s)}
                       </option>
                     ))}
                   </select>
 
                   <label className="flex items-center gap-1.5 font-bold text-[#101310] dark:text-[#F7F8F4]">
-                    <span>Courts:</span>
+                    <span>{t('Courts:')}</span>
                     <input
                       type="number"
                       min={1}
@@ -2295,7 +2295,7 @@ export default function Dashboard({
                   </label>
 
                   <label className="flex items-center gap-1.5 font-bold text-[#101310] dark:text-[#F7F8F4]">
-                    <span>Rate (฿/hr):</span>
+                    <span>{t('Rate (฿/hr):')}</span>
                     <input
                       type="number"
                       min={0}
@@ -2313,14 +2313,14 @@ export default function Dashboard({
                       onClick={() => setShowAddSportModal(false)}
                       className="rounded-lg border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] px-3 py-1.5 font-bold"
                     >
-                      Cancel
+                      {t('Cancel')}
                     </button>
                     <button
                       type="submit"
                       disabled={isAddingSport}
                       className="rounded-lg bg-[#101310] dark:bg-[#d8ff3e] px-3.5 py-1.5 font-black text-[#d8ff3e] dark:text-[#101310] disabled:opacity-50"
                     >
-                      {isAddingSport ? 'Adding...' : 'Save Sport'}
+                      {isAddingSport ? t('Adding...') : t('Save Sport')}
                     </button>
                   </div>
                 </form>
@@ -2333,20 +2333,16 @@ export default function Dashboard({
                     <GripVertical size={15} className="shrink-0 text-amber-700 dark:text-amber-400" />
                     <span>
                       {isSwapping
-                        ? 'Updating court assignment in Supabase...'
+                        ? t('Updating court assignment in Supabase...')
                         : draggedCell
-                        ? `Dragging ${getMatrixBookerLabel(
-                            draggedCell.booking
-                          )} from Court ${draggedCell.court} (${
-                            draggedCell.time
-                          }) — drop onto any court at ${draggedCell.time}`
-                        : 'Drag any booked red cell left or right and drop it onto another court in the same hour to swap or move.'}
+                        ? t('Dragging {name} from Court {court} ({time}) — drop onto any court at {time}', { name: tData(getMatrixBookerLabel(draggedCell.booking)), court: draggedCell.court, time: draggedCell.time })
+                        : t('Drag any booked red cell left or right and drop it onto another court in the same hour to swap or move.')}
                     </span>
                   </div>
 
                   {isSwapping && (
                     <span className="flex items-center gap-1.5 font-black text-amber-800 dark:text-amber-300">
-                      <Loader2 size={14} className="animate-spin" /> Swapping...
+                      <Loader2 size={14} className="animate-spin" /> {t('Swapping...')}
                     </span>
                   )}
                 </div>
@@ -2357,14 +2353,13 @@ export default function Dashboard({
                 <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-red-200 dark:border-red-500/30 bg-red-50/80 dark:bg-red-500/10 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 text-xs">
                     <span className="rounded-lg bg-red-600 px-2.5 py-1 font-black text-white">
-                      {selectedBookedCells.length} Booked{' '}
-                      {selectedBookedCells.length === 1 ? 'Slot' : 'Slots'} Selected
+                      {selectedBookedCells.length === 1 ? t('1 Booked Slot Selected') : t('{n} Booked Slots Selected', { n: selectedBookedCells.length })}
                     </span>
                     <span className="line-clamp-2 font-semibold text-black/70 dark:text-[#F7F8F4]/80">
                       {Array.from(
                         new Set(
                           selectedBookedCells.map((c) => {
-                            const name = getMatrixBookerLabel(c.booking);
+                            const name = tData(getMatrixBookerLabel(c.booking));
                             return c.booking.customerPhone
                               ? `${name} (${c.booking.customerPhone})`
                               : name;
@@ -2377,7 +2372,7 @@ export default function Dashboard({
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <div className="flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-2.5 py-1 text-xs font-bold">
                       <ArrowRightLeft size={13} className="text-black/50 dark:text-[#F7F8F4]/50" />
-                      <span className="text-black/60 dark:text-[#F7F8F4]/60">Move to:</span>
+                      <span className="text-black/60 dark:text-[#F7F8F4]/60">{t('Move to:')}</span>
                       <select
                         value={targetMoveCourt}
                         disabled={
@@ -2395,7 +2390,7 @@ export default function Dashboard({
                               value={cNum}
                               disabled={!canMoveHere}
                             >
-                              Court {cNum} {!canMoveHere ? '(Occupied)' : ''}
+                              {t('Court {n}', { n: cNum })} {!canMoveHere ? t('(Occupied)') : ''}
                             </option>
                           );
                         })}
@@ -2412,7 +2407,7 @@ export default function Dashboard({
                         onClick={handleMoveSelectedToCourt}
                         className="ml-1 rounded-lg bg-[#101310] dark:bg-[#d8ff3e] px-3 py-1 text-[11px] font-black text-[#d8ff3e] dark:text-[#101310] transition hover:bg-black/85 dark:hover:bg-[#c9f02e] disabled:opacity-40"
                       >
-                        {isProcessingBookedAction ? 'Moving...' : 'Move'}
+                        {isProcessingBookedAction ? t('Moving...') : t('Move')}
                       </button>
                     </div>
 
@@ -2427,7 +2422,7 @@ export default function Dashboard({
                       ) : (
                         <XCircle size={13} />
                       )}
-                      Cancel Selected ({selectedBookedCells.length})
+                      {t('Cancel Selected ({n})', { n: selectedBookedCells.length })}
                     </button>
 
                     <button
@@ -2436,7 +2431,7 @@ export default function Dashboard({
                       onClick={() => setSelectedBookedCells([])}
                       className="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-2.5 py-1.5 text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-[#F7F8F4]"
                     >
-                      Clear
+                      {t('Clear')}
                     </button>
                   </div>
                 </div>
@@ -2447,24 +2442,23 @@ export default function Dashboard({
                 <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-[#81971d]/40 dark:border-[#d8ff3e]/30 bg-[#f0f7db] dark:bg-[#d8ff3e]/10 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     <span className="rounded-lg bg-[#101310] dark:bg-[#d8ff3e] px-2.5 py-1 font-black text-[#d8ff3e] dark:text-[#101310]">
-                      {selectedSlots.length} {selectedMatrixSport}{' '}
-                      {selectedSlots.length === 1 ? 'Slot' : 'Slots'} Selected
+                      {selectedSlots.length === 1 ? t('1 {sport} Slot Selected', { sport: tData(selectedMatrixSport) }) : t('{n} {sport} Slots Selected', { n: selectedSlots.length, sport: tData(selectedMatrixSport) })}
                     </span>
                     <span className="font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                      Total: {money(totalSelectedAmount)}
+                      {t('Total: {price}', { price: money(totalSelectedAmount) })}
                     </span>
                     <input
                       type="text"
                       value={walkInName}
                       onChange={(e) => setWalkInName(e.target.value)}
-                      placeholder="Player name (optional)"
+                      placeholder={t('Player name (optional)')}
                       className="rounded-lg border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-3 py-1.5 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none w-44"
                     />
                     <input
                       type="tel"
                       value={walkInPhone}
                       onChange={(e) => setWalkInPhone(e.target.value)}
-                      placeholder="Phone number (optional)"
+                      placeholder={t('Phone number (optional)')}
                       className="rounded-lg border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-3 py-1.5 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none w-44"
                     />
                   </div>
@@ -2477,11 +2471,11 @@ export default function Dashboard({
                   >
                     {isSubmittingBooking ? (
                       <>
-                        <Loader2 size={14} className="animate-spin" /> Booking...
+                        <Loader2 size={14} className="animate-spin" /> {t('Booking...')}
                       </>
                     ) : (
                       <>
-                        <Check size={14} /> Confirm & Book ({selectedSlots.length})
+                        <Check size={14} /> {t('Confirm & Book ({n})', { n: selectedSlots.length })}
                       </>
                     )}
                   </button>
@@ -2499,7 +2493,7 @@ export default function Dashboard({
                 >
                   <div className="flex items-center gap-2">
                     <Sliders size={14} className="text-black/50 dark:text-[#F7F8F4]/50" />
-                    <span>{selectedMatrixSport} Courts:</span>
+                    <span>{t('{sport} Courts:', { sport: tData(selectedMatrixSport) })}</span>
                     <input
                       type="number"
                       min={1}
@@ -2519,7 +2513,7 @@ export default function Dashboard({
 
                   <div className="flex items-center gap-2">
                     <DollarSign size={14} className="text-black/50 dark:text-[#F7F8F4]/50" />
-                    <span>Rate (฿/hr):</span>
+                    <span>{t('Rate (฿/hr):')}</span>
                     <input
                       type="number"
                       min={0}
@@ -2538,7 +2532,7 @@ export default function Dashboard({
 
                   <div className="flex items-center gap-2">
                     <Clock size={14} className="text-black/50 dark:text-[#F7F8F4]/50" />
-                    <span>Operating Hours:</span>
+                    <span>{t('Operating Hours:')}</span>
                     <select
                       disabled={!isEditingConfig}
                       value={openTime}
@@ -2555,7 +2549,7 @@ export default function Dashboard({
                         </option>
                       ))}
                     </select>
-                    <span>to</span>
+                    <span>{t('to')}</span>
                     <select
                       disabled={!isEditingConfig}
                       value={closeTime}
@@ -2586,14 +2580,14 @@ export default function Dashboard({
                   <thead>
                     <tr className="bg-[#101310] text-white text-[11px] font-black uppercase">
                       <th className="px-3 py-2 border-r border-white/10 w-24">
-                        Time
+                        {t('Time')}
                       </th>
                       {Array.from({ length: totalCourts }).map((_, i) => (
                         <th
                           key={i}
                           className="px-2 py-2 text-center border-r border-white/10 last:border-r-0 whitespace-nowrap"
                         >
-                          {matrixColumnSportLabel} {i + 1}
+                          {tData(matrixColumnSportLabel)} {i + 1}
                         </th>
                       ))}
                     </tr>
@@ -2634,8 +2628,7 @@ export default function Dashboard({
                             (s) => s.court === courtNum && s.time === time
                           );
                           const guestName = booking
-                            ? getMatrixBookerLabel(booking)
-                            : 'Walk-in';
+                            ? tData(getMatrixBookerLabel(booking)) : t('Walk-in');
                           const guestTooltip = booking?.customerPhone
                             ? `${guestName} · ${booking.customerPhone}`
                             : guestName;
@@ -2714,19 +2707,19 @@ export default function Dashboard({
                                 title={
                                   isSwapMode
                                     ? isBooked
-                                      ? `Drag ${guestTooltip} (Court ${courtNum}) to swap or move`
+                                      ? t('Drag {name} (Court {court}) to swap or move', { name: guestTooltip, court: courtNum })
                                       : isValidDropTarget
-                                      ? `Drop here to move to Court ${courtNum}`
-                                      : 'Available'
+                                      ? t('Drop here to move to Court {court}', { court: courtNum })
+                                      : t('Available')
                                     : isBooked
                                     ? isBookedSelected
-                                      ? `Selected (${guestTooltip}) — click to unselect`
-                                      : `Booked (${guestTooltip}) — click to select`
+                                      ? t('Selected ({name}) — click to unselect', { name: guestTooltip })
+                                      : t('Booked ({name}) — click to select', { name: guestTooltip })
                                     : isBookingMode
                                     ? isOpenSelected
-                                      ? 'Selected — click to unselect'
-                                      : 'Click to select slot'
-                                    : 'Available (click "Book Court" to book)'
+                                      ? t('Selected — click to unselect')
+                                      : t('Click to select slot')
+                                    : t('Available (click "Book Court" to book)')
                                 }
                                 className={`relative flex h-8 w-full items-center justify-center overflow-visible text-[11px] font-black transition-colors ${bookingPerimeterClasses} ${
                                   isBooked
@@ -2757,7 +2750,7 @@ export default function Dashboard({
                                     }}
                                     className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-1 text-center text-[11px] font-black leading-none tracking-tight text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)] whitespace-nowrap"
                                   >
-                                    {cluster.label}
+                                    {tData(cluster.label)}
                                   </span>
                                 )}
 
@@ -2797,12 +2790,11 @@ export default function Dashboard({
                   <div>
                     <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
                       {showVenueStats
-                        ? 'Hide Venue Statistics'
-                        : 'View More Venue Statistics'}
+                        ? t('Hide Venue Statistics')
+                        : t('View More Venue Statistics')}
                     </p>
                     <p className="text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                      Revenue, bookings breakdown, cancellations & court
-                      utilization
+                      {t('Revenue, bookings breakdown, cancellations & court utilization')}
                     </p>
                   </div>
                 </div>
@@ -2821,7 +2813,7 @@ export default function Dashboard({
                 >
                   <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm">
                     <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                      <span>TOTAL REVENUE</span>
+                      <span>{t('TOTAL REVENUE')}</span>
                       <DollarSign size={18} className="text-[#81971d] dark:text-[#d8ff3e]" />
                     </div>
                     <p className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">
@@ -2831,7 +2823,7 @@ export default function Dashboard({
 
                   <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm">
                     <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                      <span>ACTIVE BOOKINGS</span>
+                      <span>{t('ACTIVE BOOKINGS')}</span>
                       <CheckCircle2 size={18} className="text-green-600 dark:text-green-400" />
                     </div>
                     <p className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">
@@ -2841,7 +2833,7 @@ export default function Dashboard({
 
                   <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm">
                     <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                      <span>CANCELLATIONS</span>
+                      <span>{t('CANCELLATIONS')}</span>
                       <XCircle size={18} className="text-red-500 dark:text-red-400" />
                     </div>
                     <p className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">
@@ -2851,7 +2843,7 @@ export default function Dashboard({
 
                   <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm">
                     <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                      <span>UTILIZATION ({selectedDate})</span>
+                      <span>{t('UTILIZATION ({date})', { date: selectedDate })}</span>
                       <TrendingUp size={18} className="text-[#81971d] dark:text-[#d8ff3e]" />
                     </div>
                     <p className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">
@@ -2862,7 +2854,7 @@ export default function Dashboard({
                   {isSuperAdmin && (
                     <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm">
                       <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                        <span>VENUES LISTED</span>
+                        <span>{t('VENUES LISTED')}</span>
                         <Building2 size={18} className="text-black/50 dark:text-[#F7F8F4]/50" />
                       </div>
                       <p className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">
@@ -2879,10 +2871,10 @@ export default function Dashboard({
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-                    Venue Coaches &amp; Invites
+                    {t('Venue Coaches & Invites')}
                   </h2>
                   <p className="mt-0.5 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                    Search certified coaches by username / nickname or User ID, assign the sport they coach at {selectedVenue.name}, or review incoming requests.
+                    {t('Search certified coaches by username / nickname or User ID, assign the sport they coach at {name}, or review incoming requests.', { name: selectedVenue.name })}
                   </p>
                 </div>
 
@@ -2902,7 +2894,7 @@ export default function Dashboard({
                     }}
                     className="h-4 w-4 accent-[#81971d]"
                   />
-                  Display affiliated coaches on venue listing (coming soon)
+                  {t('Display affiliated coaches on venue listing (coming soon)')}
                 </label>
               </div>
 
@@ -2942,7 +2934,7 @@ export default function Dashboard({
                               )}
                           </p>
                           <p className="truncate font-mono text-[10px] text-black/45 dark:text-[#F7F8F4]/50">
-                            ID: {selectedCoachCandidate.coach_user_id}
+                            {t('ID:')} {selectedCoachCandidate.coach_user_id}
                           </p>
                         </div>
                       </div>
@@ -2954,7 +2946,7 @@ export default function Dashboard({
                           setCoachSearchQuery('');
                           setCoachDropdownOpen(true);
                         }}
-                        title="Clear selected coach"
+                        title={t('Clear selected coach')}
                         className="rounded-lg p-1 text-black/45 hover:text-black dark:text-white/50 dark:hover:text-white"
                       >
                         <X size={14} />
@@ -2974,7 +2966,7 @@ export default function Dashboard({
                           setCoachSearchQuery(e.target.value);
                           setCoachDropdownOpen(true);
                         }}
-                        placeholder="Search coach by username, nickname, or User ID..."
+                        placeholder={t('Search coach by username, nickname, or User ID...')}
                         className="w-full rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] py-2 pl-9 pr-3 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
                       />
                     </div>
@@ -2985,7 +2977,7 @@ export default function Dashboard({
                     <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto rounded-2xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-1.5 shadow-xl">
                       {isSearchingCoaches ? (
                         <div className="flex items-center justify-center gap-2 py-5 text-xs font-bold text-black/50 dark:text-[#F7F8F4]/60">
-                          <Loader2 size={14} className="animate-spin" /> Searching certified coaches...
+                          <Loader2 size={14} className="animate-spin" /> {t('Searching certified coaches...')}
                         </div>
                       ) : coachSearchResults.length > 0 ? (
                         coachSearchResults.map((coach) => {
@@ -3042,7 +3034,7 @@ export default function Dashboard({
                                       )}
                                   </p>
                                   <p className="truncate font-mono text-[10px] text-black/45 dark:text-[#F7F8F4]/50">
-                                    ID: {coach.coach_user_id}
+                                    {t('ID:')} {coach.coach_user_id}
                                   </p>
                                 </div>
                               </div>
@@ -3051,12 +3043,12 @@ export default function Dashboard({
                                 {existingStatus ? (
                                   <span className="rounded-full bg-black/10 dark:bg-white/10 px-2 py-0.5 text-[10px] font-black text-black/60 dark:text-white/70">
                                     {existingStatus === 'approved'
-                                      ? 'Affiliated'
-                                      : 'Pending'}
+                                      ? t('Affiliated')
+                                      : t('Pending')}
                                   </span>
                                 ) : (
                                   <span className="rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-2.5 py-0.5 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
-                                    {coach.primary_sport}
+                                    {tData(coach.primary_sport)}
                                   </span>
                                 )}
                               </div>
@@ -3065,7 +3057,7 @@ export default function Dashboard({
                         })
                       ) : (
                         <div className="py-5 text-center text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/55">
-                          No certified coaches matched &ldquo;{coachSearchQuery}&rdquo;.
+                          {t('No certified coaches matched “{query}”.', { query: coachSearchQuery })}
                         </div>
                       )}
                     </div>
@@ -3075,7 +3067,7 @@ export default function Dashboard({
                 {/* Sport they will coach at this venue */}
                 <div className="flex items-center gap-1.5">
                   <span className="text-[11px] font-bold text-black/55 dark:text-[#F7F8F4]/60">
-                    Sport at venue:
+                    {t('Sport at venue:')}
                   </span>
                   <select
                     value={coachInviteSport}
@@ -3084,7 +3076,7 @@ export default function Dashboard({
                   >
                     {venueSportOptions.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {tData(s)}
                       </option>
                     ))}
                   </select>
@@ -3099,7 +3091,7 @@ export default function Dashboard({
                   }
                   className="rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 font-black text-[#d8ff3e] dark:text-[#101310] disabled:opacity-40"
                 >
-                  {isAddingVenueCoach ? 'Sending Invite...' : 'Send Invite'}
+                  {isAddingVenueCoach ? t('Sending Invite...') : t('Send Invite')}
                 </button>
               </form>
 
@@ -3127,15 +3119,15 @@ export default function Dashboard({
                           </p>
                           {c.coach_user_id && (
                             <span className="rounded-md bg-[#f7f8f4] dark:bg-[#0B0B0C] px-2 py-0.5 font-mono text-[10px] font-bold text-black/50 dark:text-[#F7F8F4]/55 border border-black/10 dark:border-white/10">
-                              ID: {c.coach_user_id.slice(0, 8)}…
+                              {t('ID:')} {c.coach_user_id.slice(0, 8)}…
                             </span>
                           )}
                           <span className="text-[10px] font-bold text-black/35 dark:text-white/35 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-                            Click for details
+                            {t('Click for details')}
                           </span>
                         </div>
                         <p className="text-xs text-black/55 dark:text-[#F7F8F4]/60 mt-0.5">
-                          Coaching <strong className="text-[#101310] dark:text-[#F7F8F4]">{c.sport}</strong> at {selectedVenue.name}
+                          {t('Coaching')} <strong className="text-[#101310] dark:text-[#F7F8F4]">{tData(c.sport)}</strong> {t('at {venue}', { venue: selectedVenue.name })}
                           {c.bio ? ` · "${c.bio}"` : ''}
                         </p>
                       </div>
@@ -3147,7 +3139,7 @@ export default function Dashboard({
                         {c.status === 'pending_venue_approval' ? (
                           <>
                             <span className="rounded-full bg-blue-100 dark:bg-blue-500/20 px-2.5 py-1 text-[10px] font-black text-blue-700 dark:text-blue-300">
-                              Applied to Venue
+                              {t('Applied to Venue')}
                             </span>
                             <button
                               type="button"
@@ -3157,7 +3149,7 @@ export default function Dashboard({
                               }}
                               className="rounded-xl bg-[#d8ff3e] px-3 py-1.5 text-xs font-black text-[#101310] transition active:scale-95"
                             >
-                              Approve
+                              {t('Approve')}
                             </button>
                             <button
                               type="button"
@@ -3167,13 +3159,13 @@ export default function Dashboard({
                               }}
                               className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white transition active:scale-95"
                             >
-                              Decline
+                              {t('Decline')}
                             </button>
                           </>
                         ) : c.status === 'pending_coach_approval' ? (
                           <>
                             <span className="rounded-full bg-amber-100 dark:bg-amber-500/20 px-3 py-1 text-[10px] font-black text-amber-800 dark:text-amber-300">
-                              Invite Sent · Awaiting Coach
+                              {t('Invite Sent · Awaiting Coach')}
                             </span>
                             <button
                               type="button"
@@ -3183,13 +3175,13 @@ export default function Dashboard({
                               }}
                               className="text-xs font-bold text-red-600 dark:text-red-400 underline"
                             >
-                              Cancel Invite
+                              {t('Cancel Invite')}
                             </button>
                           </>
                         ) : (
                           <>
                             <span className="rounded-full bg-[#edf5d2] dark:bg-[#d8ff3e]/20 px-3 py-1 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
-                              Affiliated
+                              {t('Affiliated')}
                             </span>
                             <button
                               type="button"
@@ -3199,7 +3191,7 @@ export default function Dashboard({
                               }}
                               className="text-xs font-bold text-red-600 dark:text-red-400 underline"
                             >
-                              Remove
+                              {t('Remove')}
                             </button>
                           </>
                         )}
@@ -3209,7 +3201,7 @@ export default function Dashboard({
                 </div>
               ) : (
                 <p className="mt-4 text-xs text-black/45 dark:text-[#F7F8F4]/50">
-                  No coaches affiliated or invited yet.
+                  {t('No coaches affiliated or invited yet.')}
                 </p>
               )}
             </div>
@@ -3219,11 +3211,10 @@ export default function Dashboard({
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                 <div>
                   <h2 className="text-2xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-                    Master Reservation List
+                    {t('Master Reservation List')}
                   </h2>
                   <p className="mt-1 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                    Showing {masterTimeTab === 'active' ? 'current & upcoming' : 'past'}{' '}
-                    player bookings for {selectedVenue?.name || 'your venue'}.
+                    {masterTimeTab === 'active' ? t('Showing current & upcoming player bookings for {name}.', { name: selectedVenue?.name || t('your venue') }) : t('Showing past player bookings for {name}.', { name: selectedVenue?.name || t('your venue') })}
                   </p>
                 </div>
 
@@ -3241,7 +3232,7 @@ export default function Dashboard({
                           : 'text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-[#F7F8F4]'
                       }`}
                     >
-                      Current / Active ({activeTimeBookings.length})
+                      {t('Current / Active ({n})', { n: activeTimeBookings.length })}
                     </button>
                     <button
                       type="button"
@@ -3255,7 +3246,7 @@ export default function Dashboard({
                           : 'text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-[#F7F8F4]'
                       }`}
                     >
-                      Past ({pastTimeBookings.length})
+                      {t('Past ({n})', { n: pastTimeBookings.length })}
                     </button>
                   </div>
 
@@ -3270,7 +3261,7 @@ export default function Dashboard({
                       }`}
                     >
                       <List size={14} />
-                      List
+                      {t('List')}
                     </button>
                     <button
                       type="button"
@@ -3282,7 +3273,7 @@ export default function Dashboard({
                       }`}
                     >
                       <LayoutGrid size={14} />
-                      Grid
+                      {t('Grid')}
                     </button>
                   </div>
                 </div>
@@ -3301,7 +3292,7 @@ export default function Dashboard({
                       setMasterSearchQuery(e.target.value);
                       setMasterVisibleCount(10);
                     }}
-                    placeholder="Search by Booking ID (e.g. BK-A03C5A)..."
+                    placeholder={t('Search by Booking ID (e.g. BK-A03C5A)...')}
                     className="w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] py-2 pl-9 pr-8 text-xs font-semibold text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/40 dark:placeholder:text-[#F7F8F4]/40 outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
                   />
                   {masterSearchQuery && (
@@ -3311,7 +3302,7 @@ export default function Dashboard({
                         setMasterSearchQuery('');
                         setMasterVisibleCount(10);
                       }}
-                      aria-label="Clear booking ID search"
+                      aria-label={t('Clear booking ID search')}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-black/45 dark:text-[#F7F8F4]/50 hover:text-black dark:hover:text-[#F7F8F4]"
                     >
                       <X size={13} />
@@ -3321,7 +3312,7 @@ export default function Dashboard({
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="mr-1 text-[11px] font-bold text-black/50 dark:text-[#F7F8F4]/50">
-                    Sport:
+                    {t('Sport:')}
                   </span>
                   <button
                     type="button"
@@ -3335,7 +3326,7 @@ export default function Dashboard({
                         : 'border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-black/65 dark:text-[#F7F8F4]/75 hover:border-black/30 dark:hover:border-white/25'
                     }`}
                   >
-                    All ({baseTabBookings.length})
+                    {t('All ({n})', { n: baseTabBookings.length })}
                   </button>
 
                   {availableMasterSports.map((sport) => {
@@ -3357,7 +3348,7 @@ export default function Dashboard({
                             : 'border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-black/65 dark:text-[#F7F8F4]/75 hover:border-black/30 dark:hover:border-white/25'
                         }`}
                       >
-                        {sport} ({countInTab})
+                        {language === 'en' ? sport : tData(formatSportLabel(sport))} ({countInTab})
                       </button>
                     );
                   })}
@@ -3383,10 +3374,10 @@ export default function Dashboard({
                     >
                       <div>
                         <span className="text-[10px] font-black uppercase text-[#81971d] dark:text-[#d8ff3e]">
-                          {b.sport} · Ref: <span className="font-mono">{b.id}</span>
+                          {tData(b.sport)} · {t('Ref:')} <span className="font-mono">{b.id}</span>
                         </span>
                         <p className="font-extrabold text-base text-[#101310] dark:text-[#F7F8F4] mt-0.5">
-                          {b.venue}{' '}
+                          {tBooking(b.venue)}{' '}
                           {(b.customerName || b.customerEmail) && (
                             <span className="text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/60">
                               ({b.customerName || b.customerEmail}
@@ -3395,7 +3386,7 @@ export default function Dashboard({
                           )}
                         </p>
                         <p className="text-xs text-black/50 dark:text-[#F7F8F4]/60 mt-0.5">
-                          {b.date} · {b.time}
+                          {b.date} · {tBooking(b.time)}
                         </p>
                       </div>
 
@@ -3413,7 +3404,7 @@ export default function Dashboard({
                               : 'bg-[#edf5d2] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
                           }`}
                         >
-                          {b.status}
+                          {tData(b.status)}
                         </span>
 
                         <div className="flex items-center gap-3">
@@ -3425,7 +3416,7 @@ export default function Dashboard({
                               onClick={() => handleCancelReservation(b)}
                               className="text-xs font-bold text-red-600 dark:text-red-400 underline hover:text-red-800 dark:hover:text-red-300 transition"
                             >
-                              Cancel
+                              {t('Cancel')}
                             </button>
                           )}
                         </div>
@@ -3435,16 +3426,14 @@ export default function Dashboard({
                 </div>
               ) : (
                 <div className="mt-6 rounded-2xl border border-black/10 dark:border-white/10 p-8 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
-                  No {masterTimeTab === 'active' ? 'current or active' : 'past'}{' '}
-                  reservations found matching your filters.
+                  {masterTimeTab === 'active' ? t('No current or active reservations found matching your filters.') : t('No past reservations found matching your filters.')}
                 </div>
               )}
 
               {filteredMasterBookings.length > 0 && (
                 <div className="mt-6 flex flex-col items-center gap-2.5">
                   <p className="text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/55">
-                    Showing {visibleMasterBookings.length} of{' '}
-                    {filteredMasterBookings.length} bookings
+                    {t('Showing {shown} of {total} bookings', { shown: visibleMasterBookings.length, total: filteredMasterBookings.length })}
                   </p>
 
                   {hasMoreMasterBookings && (
@@ -3453,7 +3442,7 @@ export default function Dashboard({
                       onClick={() => setMasterVisibleCount((prev) => prev + 10)}
                       className="rounded-xl border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-5 py-2 text-xs font-black text-[#101310] dark:text-[#F7F8F4] transition hover:border-black/35 dark:hover:border-white/30 hover:bg-[#eef7cf] dark:hover:bg-white/10"
                     >
-                      Load More
+                      {t('Load More')}
                     </button>
                   )}
                 </div>
@@ -3462,9 +3451,9 @@ export default function Dashboard({
           </>
         ) : (
           <div className="mt-8 rounded-3xl border border-dashed border-black/20 dark:border-white/15 bg-white dark:bg-[#16171A] p-12 text-center">
-            <h2 className="text-xl font-black text-[#101310] dark:text-[#F7F8F4]">No active venue found</h2>
+            <h2 className="text-xl font-black text-[#101310] dark:text-[#F7F8F4]">{t('No active venue found')}</h2>
             <p className="mt-2 text-xs text-black/55 dark:text-[#F7F8F4]/60">
-              This account is no longer linked to an active venue listing.
+              {t('This account is no longer linked to an active venue listing.')}
             </p>
           </div>
         ))}
@@ -3474,7 +3463,7 @@ export default function Dashboard({
           <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
             <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm">
               <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                <span>COACHING REVENUE</span>
+                <span>{t('COACHING REVENUE')}</span>
                 <DollarSign size={18} className="text-[#81971d] dark:text-[#d8ff3e]" />
               </div>
               <p className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">{money(0)}</p>
@@ -3482,7 +3471,7 @@ export default function Dashboard({
 
             <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm">
               <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                <span>CLIENT SESSIONS</span>
+                <span>{t('CLIENT SESSIONS')}</span>
                 <CheckCircle2 size={18} className="text-green-600 dark:text-green-400" />
               </div>
               <p className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">0</p>
@@ -3490,7 +3479,7 @@ export default function Dashboard({
 
             <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 shadow-sm">
               <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                <span>CANCELLATIONS</span>
+                <span>{t('CANCELLATIONS')}</span>
                 <XCircle size={18} className="text-red-500 dark:text-red-400" />
               </div>
               <p className="mt-2 text-3xl font-black text-[#101310] dark:text-[#F7F8F4]">0</p>
@@ -3500,10 +3489,10 @@ export default function Dashboard({
           {/* VENUE AFFILIATIONS (APPLY TO VENUES OR ACCEPT INVITES) */}
           <div className="mt-8 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:p-8 shadow-sm">
             <h2 className="text-2xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-              Venue Affiliations &amp; Invites
+              {t('Venue Affiliations & Invites')}
             </h2>
             <p className="mt-1 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-              Accept affiliation invites from partner venues or apply to teach at specific venues.
+              {t('Accept affiliation invites from partner venues or apply to teach at specific venues.')}
             </p>
 
             <form
@@ -3522,7 +3511,7 @@ export default function Dashboard({
                 }}
                 className="flex-1 min-w-[220px] rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
               >
-                <option value="">Select a venue to apply to...</option>
+                <option value="">{t('Select a venue to apply to...')}</option>
                 {venues
                   .filter(
                     (v) =>
@@ -3538,7 +3527,7 @@ export default function Dashboard({
                   )
                   .map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.name} ({v.area} · {v.sport})
+                      {v.name} ({tData(v.area)} · {tData(v.sport)})
                     </option>
                   ))}
               </select>
@@ -3551,7 +3540,7 @@ export default function Dashboard({
                 >
                   {applyVenueSports.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {tData(s)}
                     </option>
                   ))}
                 </select>
@@ -3562,7 +3551,7 @@ export default function Dashboard({
                 disabled={isApplyingToVenue || !applyTargetVenueId}
                 className="rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-5 py-2 font-black text-[#d8ff3e] dark:text-[#101310] disabled:opacity-40"
               >
-                {isApplyingToVenue ? 'Sending Request...' : 'Apply to Venue'}
+                {isApplyingToVenue ? t('Sending Request...') : t('Apply to Venue')}
               </button>
             </form>
 
@@ -3579,10 +3568,10 @@ export default function Dashboard({
                       >
                         <div>
                           <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
-                            {matchedVenue?.name || link.venue_name || 'Partner Venue'}
+                            {matchedVenue?.name || link.venue_name || t('Partner Venue')}
                           </p>
                           <p className="text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                            {matchedVenue?.area || ''} · Coaching {link.sport}
+                            {tData(matchedVenue?.area)} · {t('Coaching {sport}', { sport: tData(link.sport) })}
                           </p>
                         </div>
 
@@ -3590,7 +3579,7 @@ export default function Dashboard({
                           {link.status === 'pending_coach_approval' ? (
                             <>
                               <span className="rounded-full bg-amber-100 dark:bg-amber-500/20 px-3 py-1 text-[10px] font-black text-amber-800 dark:text-amber-300">
-                                Invited by Venue
+                                {t('Invited by Venue')}
                               </span>
                               <button
                                 type="button"
@@ -3605,7 +3594,7 @@ export default function Dashboard({
                                     );
                                   if (!res.success) {
                                     alert(
-                                      res.error || 'Could not accept invite.'
+                                      tData(res.error) || t('Could not accept invite.')
                                     );
                                   }
                                   await loadCoachAffiliations();
@@ -3615,8 +3604,8 @@ export default function Dashboard({
                                 className="rounded-xl bg-[#d8ff3e] px-3.5 py-1.5 text-xs font-black text-[#101310] hover:bg-[#cbf528] disabled:opacity-50"
                               >
                                 {respondingAffiliationId === link.id
-                                  ? 'Accepting...'
-                                  : 'Accept Invite'}
+                                  ? t('Accepting...')
+                                  : t('Accept Invite')}
                               </button>
                               <button
                                 type="button"
@@ -3631,7 +3620,7 @@ export default function Dashboard({
                                     );
                                   if (!res.success) {
                                     alert(
-                                      res.error || 'Could not decline invite.'
+                                      tData(res.error) || t('Could not decline invite.')
                                     );
                                   }
                                   await loadCoachAffiliations();
@@ -3641,8 +3630,8 @@ export default function Dashboard({
                                 className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-black text-white hover:bg-red-700 disabled:opacity-50"
                               >
                                 {respondingAffiliationId === link.id
-                                  ? 'Declining...'
-                                  : 'Decline'}
+                                  ? t('Declining...')
+                                  : t('Decline')}
                               </button>
                             </>
                           ) : (
@@ -3657,10 +3646,10 @@ export default function Dashboard({
                                 }`}
                               >
                                 {link.status === 'approved'
-                                  ? 'Affiliated'
+                                  ? t('Affiliated')
                                   : link.status === 'rejected'
-                                  ? 'Declined'
-                                  : 'Pending Venue Approval'}
+                                  ? t('Declined')
+                                  : t('Pending Venue Approval')}
                               </span>
 
                               <button
@@ -3671,7 +3660,7 @@ export default function Dashboard({
                                 }}
                                 className="text-xs font-bold text-red-600 dark:text-red-400 underline"
                               >
-                                {link.status === 'approved' ? 'Leave' : 'Withdraw'}
+                                {link.status === 'approved' ? t('Leave') : t('Withdraw')}
                               </button>
                             </>
                           )}
@@ -3682,20 +3671,20 @@ export default function Dashboard({
               </div>
             ) : (
               <p className="mt-4 text-xs text-black/45 dark:text-[#F7F8F4]/50">
-                You are not affiliated with any venues yet. Apply above or accept an invite from a partner venue.
+                {t('You are not affiliated with any venues yet. Apply above or accept an invite from a partner venue.')}
               </p>
             )}
           </div>
 
           <div className="mt-8 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:p-8 shadow-sm">
             <h2 className="text-2xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-              Coaching Sessions
+              {t('Coaching Sessions')}
             </h2>
             <p className="mt-1 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-              Your upcoming and past player coaching sessions.
+              {t('Your upcoming and past player coaching sessions.')}
             </p>
             <div className="mt-6 rounded-2xl border border-black/10 dark:border-white/10 p-8 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
-              No coaching sessions booked yet.
+              {t('No coaching sessions booked yet.')}
             </div>
           </div>
         </>
@@ -3764,7 +3753,7 @@ export default function Dashboard({
               <button
                 type="button"
                 onClick={closeCoachDetailsModal}
-                aria-label="Close coach modal"
+                aria-label={t('Close coach modal')}
                 className="absolute right-3.5 top-3.5 grid h-8 w-8 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md transition hover:scale-105 hover:bg-black/70 active:scale-95"
               >
                 <X size={15} />
@@ -3790,12 +3779,12 @@ export default function Dashboard({
 
                 <div className="flex flex-wrap items-center gap-1.5 pb-1">
                   <span className="rounded-full bg-[#edf5d2] dark:bg-[#d8ff3e]/20 px-3 py-1 text-[11px] font-black text-[#5d7112] dark:text-[#d8ff3e]">
-                    {activeCoachModal.sport} Coach
+                    {t('{sport} Coach', { sport: tData(activeCoachModal.sport) })}
                   </span>
                   {coachModalProfile?.hourlyRate != null &&
                     coachModalProfile.hourlyRate > 0 && (
                       <span className="rounded-full border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-2.5 py-1 text-[11px] font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                        {money(coachModalProfile.hourlyRate)}/hr
+                        {t('{price}/hr', { price: money(coachModalProfile.hourlyRate) })}
                       </span>
                     )}
                 </div>
@@ -3838,16 +3827,16 @@ export default function Dashboard({
                         setCopiedCoachId(true);
                         setTimeout(() => setCopiedCoachId(false), 1800);
                       }}
-                      title="Copy User ID"
+                      title={t('Copy User ID')}
                       className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-black text-[#5d7112] dark:text-[#d8ff3e] transition hover:bg-black/5 dark:hover:bg-white/10 active:scale-95"
                     >
                       {copiedCoachId ? (
                         <>
-                          <Check size={11} /> Copied
+                          <Check size={11} /> {t('Copied')}
                         </>
                       ) : (
                         <>
-                          <Copy size={11} /> Copy
+                          <Copy size={11} /> {t('Copy')}
                         </>
                       )}
                     </button>
@@ -3859,7 +3848,7 @@ export default function Dashboard({
               <div className="mt-4 rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4]/80 dark:bg-[#0B0B0C]/80 p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
-                    Coach Bio
+                    {t('Coach Bio')}
                   </p>
                   {coachModalProfile?.experience && (
                     <span className="text-[11px] font-bold text-[#5d7112] dark:text-[#d8ff3e]">
@@ -3870,9 +3859,7 @@ export default function Dashboard({
                 <p className="mt-1.5 text-xs leading-relaxed text-black/75 dark:text-[#F7F8F4]/80">
                   {coachModalProfile?.bio?.trim()
                     ? coachModalProfile.bio
-                    : `Certified ${activeCoachModal.sport} coach affiliated with ${
-                        selectedVenue?.name || 'this venue'
-                      }.`}
+                    : t('Certified {sport} coach affiliated with {name}.', { sport: tData(activeCoachModal.sport), name: selectedVenue?.name || t('this venue') })}
                 </p>
               </div>
 
@@ -3880,7 +3867,7 @@ export default function Dashboard({
               <div className="mt-5">
                 <div className="flex items-center justify-between">
                   <h4 className="text-[11px] font-black uppercase tracking-wider text-black/55 dark:text-[#F7F8F4]/65">
-                    Current Bookings with {selectedVenue?.name || 'Venue'}
+                    {t('Current Bookings with {name}', { name: selectedVenue?.name || t('Venue') })}
                   </h4>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-black ${
@@ -3889,7 +3876,7 @@ export default function Dashboard({
                         : 'bg-[#f2f3ee] dark:bg-white/10 text-black/55 dark:text-[#F7F8F4]/65'
                     }`}
                   >
-                    {selectedCoachVenueBookings.length} Active
+                    {t('{n} Active', { n: selectedCoachVenueBookings.length })}
                   </span>
                 </div>
 
@@ -3902,11 +3889,11 @@ export default function Dashboard({
                       >
                         <div className="min-w-0">
                           <p className="font-black text-[#101310] dark:text-[#F7F8F4]">
-                            {b.sport} ·{' '}
+                            {tData(b.sport)} ·{' '}
                             <span className="font-mono text-[11px]">{b.id}</span>
                           </p>
                           <p className="mt-0.5 text-[11px] text-black/60 dark:text-[#F7F8F4]/65">
-                            {b.date} · {b.time}
+                            {b.date} · {tBooking(b.time)}
                           </p>
                         </div>
                         <span className="shrink-0 font-black text-[#101310] dark:text-[#d8ff3e]">
@@ -3917,8 +3904,7 @@ export default function Dashboard({
                   </div>
                 ) : (
                   <div className="mt-2.5 rounded-2xl border border-dashed border-black/15 dark:border-white/15 bg-[#f7f8f4]/50 dark:bg-[#0B0B0C]/50 px-4 py-4 text-center text-xs font-semibold text-black/45 dark:text-[#F7F8F4]/50">
-                    No active or upcoming court bookings with{' '}
-                    {selectedVenue?.name || 'this venue'}.
+                    {t('No active or upcoming court bookings with {name}.', { name: selectedVenue?.name || t('this venue') })}
                   </div>
                 )}
               </div>

@@ -28,6 +28,7 @@ import {
   type CoachVenueAffiliation,
 } from '@/lib/services/partnerService';
 import ProfilePhotoEditorModal from '@/components/ProfilePhotoEditorModal';
+import { useLanguage } from '@/components/LanguageProvider';
 
 const SPORT_OPTIONS = [
   'Badminton',
@@ -81,6 +82,7 @@ export default function ProfileView({
   onApplyCoachOpen?: () => void;
   onOpenCoachPortal?: () => void;
 }) {
+  const { t, tData } = useLanguage();
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pendingPhotoSource, setPendingPhotoSource] = useState<File | Blob | null>(null);
@@ -191,11 +193,11 @@ export default function ProfileView({
   const openPhotoEditor = (source: File | Blob) => {
     setPhotoError('');
     if (source.size > MAX_AVATAR_INPUT_BYTES) {
-      setPhotoError('Please choose an image smaller than 10 MB.');
+      setPhotoError(t('Please choose an image smaller than 10 MB.'));
       return;
     }
     if (source.type && !ALLOWED_AVATAR_TYPES.includes(source.type)) {
-      setPhotoError('Please choose a JPG, PNG, or WebP image.');
+      setPhotoError(t('Please choose a JPG, PNG, or WebP image.'));
       return;
     }
     setPendingPhotoSource(source);
@@ -263,7 +265,7 @@ export default function ProfileView({
       }, 50);
     } catch {
       alert(
-        'Camera access was blocked or unavailable on this device. Please choose a photo from your gallery instead.'
+        t('Camera access was blocked or unavailable on this device. Please choose a photo from your gallery instead.')
       );
     }
   };
@@ -277,7 +279,7 @@ export default function ProfileView({
   const captureFromCamera = () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) {
-      setPhotoError('Camera is still starting up. Please try again.');
+      setPhotoError(t('Camera is still starting up. Please try again.'));
       return;
     }
 
@@ -378,7 +380,7 @@ export default function ProfileView({
 
       if (incompleteExp) {
         alert(
-          'Please complete the company/venue, dates, and description for each coaching experience entry (or remove unused entries).'
+          t('Please complete the company/venue, dates, and description for each coaching experience entry (or remove unused entries).')
         );
         return;
       }
@@ -403,7 +405,7 @@ export default function ProfileView({
 
     if (error) {
       setSaving(false);
-      alert(`Could not save profile: ${error}`);
+      alert(t('Could not save profile: {error}', { error: String(error) }));
       return;
     }
 
@@ -422,7 +424,7 @@ export default function ProfileView({
 
       if (!coachRes.success) {
         setSaving(false);
-        alert(`Player profile saved, but coach details failed: ${coachRes.error}`);
+        alert(t('Player profile saved, but coach details failed: {error}', { error: String(coachRes.error) }));
         return;
       }
       if (coachRes.data) {
@@ -445,11 +447,11 @@ export default function ProfileView({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-black/10 dark:border-white/10 pb-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <p className="text-xs font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">
-            {isCoach ? 'Player & Coach Profile' : 'Player Profile'}
+            {isCoach ? t('Player & Coach Profile') : t('Player Profile')}
           </p>
           {isCoach && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#d8ff3e] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#101310]">
-              <Award size={12} /> Certified Coach · {coachSport}
+              <Award size={12} /> {t('Certified Coach')} · {tData(coachSport)}
             </span>
           )}
         </div>
@@ -476,7 +478,7 @@ export default function ProfileView({
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center border-b border-black/10 dark:border-white/10 pb-6">
             <div
               onClick={() => galleryInputRef.current?.click()}
-              title="Click or drop an image to change profile picture"
+              title={t('Click or drop an image to change profile picture')}
               className="group relative h-24 w-24 shrink-0 cursor-pointer overflow-hidden rounded-full border-2 border-black/15 dark:border-white/15 bg-[#9E9E9E]"
             >
               {uploadingPhoto ? (
@@ -486,7 +488,7 @@ export default function ProfileView({
               ) : avatarUrl && !avatarLoadError ? (
                 <img
                   src={avatarUrl}
-                  alt="Profile avatar"
+                  alt={t('Profile avatar')}
                   referrerPolicy="no-referrer"
                   onError={() => setAvatarLoadError(true)}
                   className="h-full w-full object-cover"
@@ -502,10 +504,10 @@ export default function ProfileView({
 
             <div className="flex-1">
               <h1 className="text-xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-                Customize Your Profile
+                {t('Customize Your Profile')}
               </h1>
               <p className="mt-0.5 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                Take a photo with your camera, pick from your gallery, or drag &amp; drop an image anywhere here.
+                {t('Take a photo with your camera, pick from your gallery, or drag & drop an image anywhere here.')}
               </p>
 
               <input
@@ -522,7 +524,7 @@ export default function ProfileView({
                   onClick={openCamera}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-3.5 py-2 text-xs font-black text-[#d8ff3e] dark:text-[#101310] transition hover:opacity-90"
                 >
-                  <Camera size={14} /> Take Photo
+                  <Camera size={14} /> {t('Take Photo')}
                 </button>
 
                 <button
@@ -530,7 +532,7 @@ export default function ProfileView({
                   onClick={() => galleryInputRef.current?.click()}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/10"
                 >
-                  <ImagePlus size={14} /> Choose from Gallery
+                  <ImagePlus size={14} /> {t('Choose from Gallery')}
                 </button>
 
                 {avatarUrl && (
@@ -543,7 +545,7 @@ export default function ProfileView({
                     }}
                     className="inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
                   >
-                    <Trash2 size={13} /> Reset to Default
+                    <Trash2 size={13} /> {t('Reset to Default')}
                   </button>
                 )}
 
@@ -559,7 +561,7 @@ export default function ProfileView({
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Display Name (shown on court matrix)
+                {t('Display Name (shown on court matrix)')}
               </label>
               <input
                 type="text"
@@ -567,40 +569,40 @@ export default function ProfileView({
                 maxLength={24}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g. ming"
+                placeholder={t('e.g. ming')}
                 className="mt-1.5 w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
               />
             </div>
 
             <div>
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Full Name
+                {t('Full Name')}
               </label>
               <input
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your full name"
+                placeholder={t('Your full name')}
                 className="mt-1.5 w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
               />
             </div>
 
             <div>
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Phone Number
+                {t('Phone Number')}
               </label>
               <input
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="e.g. 081-234-5678"
+                placeholder={t('e.g. 081-234-5678')}
                 className="mt-1.5 w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
               />
             </div>
 
             <div className="sm:col-span-3">
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Player Bio / Description
+                {t('Player Bio / Description')}
               </label>
               <textarea
                 rows={2}
@@ -621,11 +623,11 @@ export default function ProfileView({
                 <div className="flex items-center gap-2">
                   <Award size={18} className="text-[#81971d] dark:text-[#d8ff3e]" />
                   <h2 className="text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
-                    Coach Profile &amp; Credentials
+                    {t('Coach Profile & Credentials')}
                   </h2>
                 </div>
                 <p className="mt-0.5 text-xs text-black/55 dark:text-[#F7F8F4]/60">
-                  Manage your public coaching pitch, primary sport, and LinkedIn-style coaching career timeline.
+                  {t('Manage your public coaching pitch, primary sport, and LinkedIn-style coaching career timeline.')}
                 </p>
               </div>
 
@@ -635,7 +637,7 @@ export default function ProfileView({
                   onClick={onOpenCoachPortal}
                   className="inline-flex items-center gap-1.5 self-start rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 text-xs font-black text-[#d8ff3e] dark:text-[#101310] transition hover:opacity-90"
                 >
-                  Open Coach Portal
+                  {t('Open Coach Portal')}
                 </button>
               )}
             </div>
@@ -644,7 +646,7 @@ export default function ProfileView({
             <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4">
               <div className="flex items-center gap-1.5 text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
                 <Building2 size={14} className="text-[#81971d] dark:text-[#d8ff3e]" />
-                Affiliated Partner Venues ({affiliatedVenues.length})
+                {t('Affiliated Partner Venues ({n})', { n: affiliatedVenues.length })}
               </div>
               {affiliatedVenues.length > 0 ? (
                 <div className="mt-2.5 flex flex-wrap gap-2">
@@ -653,13 +655,13 @@ export default function ProfileView({
                       key={v.id}
                       className="inline-flex items-center gap-1.5 rounded-full bg-[#edf5d2] dark:bg-[#d8ff3e]/20 px-3 py-1 text-xs font-black text-[#5d7112] dark:text-[#d8ff3e]"
                     >
-                      ✓ {v.venue_name || 'Partner Venue'} ({v.sport})
+                      ✓ {v.venue_name || t('Partner Venue')} ({tData(v.sport)})
                     </span>
                   ))}
                 </div>
               ) : (
                 <p className="mt-1 text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
-                  Not affiliated with any venues yet — accept a venue invite or apply inside your Coach Portal.
+                  {t('Not affiliated with any venues yet — accept a venue invite or apply inside your Coach Portal.')}
                 </p>
               )}
             </div>
@@ -667,7 +669,7 @@ export default function ProfileView({
             {/* Primary Coaching Sport */}
             <div>
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Primary Coaching Sport
+                {t('Primary Coaching Sport')}
               </label>
               <select
                 value={coachSport}
@@ -676,7 +678,7 @@ export default function ProfileView({
               >
                 {COACH_SPORT_OPTIONS.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {tData(s)}
                   </option>
                 ))}
               </select>
@@ -685,13 +687,13 @@ export default function ProfileView({
             {/* Why should people hire you */}
             <div>
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Why should people hire you
+                {t('Why should people hire you')}
               </label>
               <textarea
                 rows={3}
                 value={whyHireYou}
                 onChange={(e) => setWhyHireYou(e.target.value)}
-                placeholder="Share your coaching philosophy, certifications, tournament achievements, and what students gain from training with you..."
+                placeholder={t('Share your coaching philosophy, certifications, tournament achievements, and what students gain from training with you...')}
                 className="mt-1.5 w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
               />
             </div>
@@ -702,10 +704,10 @@ export default function ProfileView({
                 <div>
                   <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
                     <Briefcase size={14} className="text-[#81971d] dark:text-[#d8ff3e]" />
-                    Coaching Experience
+                    {t('Coaching Experience')}
                   </label>
                   <p className="mt-0.5 text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
-                    Clubs, academies, or venues you have coached at, tenure dates, and what you did.
+                    {t('Clubs, academies, or venues you have coached at, tenure dates, and what you did.')}
                   </p>
                 </div>
 
@@ -714,21 +716,21 @@ export default function ProfileView({
                   onClick={handleAddCoachExperience}
                   className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-1.5 text-xs font-black text-[#101310] dark:text-[#F7F8F4] transition hover:border-black/40 dark:hover:border-[#d8ff3e]"
                 >
-                  <Plus size={14} /> Add experience
+                  <Plus size={14} /> {t('Add experience')}
                 </button>
               </div>
 
               {coachExperiences.length === 0 ? (
                 <div className="mt-3 rounded-2xl border border-dashed border-black/15 dark:border-white/15 bg-[#f7f8f4]/60 dark:bg-[#0B0B0C]/60 p-5 text-center">
                   <p className="text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                    No coaching experience listed yet.
+                    {t('No coaching experience listed yet.')}
                   </p>
                   <button
                     type="button"
                     onClick={handleAddCoachExperience}
                     className="mt-2 inline-flex items-center gap-1 text-xs font-black text-[#586c12] dark:text-[#d8ff3e] hover:underline"
                   >
-                    <Plus size={14} /> Add coaching experience
+                    <Plus size={14} /> {t('Add coaching experience')}
                   </button>
                 </div>
               ) : (
@@ -740,21 +742,21 @@ export default function ProfileView({
                     >
                       <div className="flex items-center justify-between border-b border-black/5 dark:border-white/5 pb-2">
                         <span className="text-[11px] font-black uppercase tracking-wider text-black/50 dark:text-[#F7F8F4]/60">
-                          Position #{idx + 1}
+                          {t('Position #{n}', { n: idx + 1 })}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleRemoveCoachExperience(exp.id)}
                           className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline"
                         >
-                          <Trash2 size={13} /> Remove
+                          <Trash2 size={13} /> {t('Remove')}
                         </button>
                       </div>
 
                       <div className="grid sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
-                            Company / Venue *
+                            {t('Company / Venue *')}
                           </label>
                           <input
                             type="text"
@@ -766,14 +768,14 @@ export default function ProfileView({
                                 e.target.value
                               )
                             }
-                            placeholder="e.g. Smash Arena Bangkok"
+                            placeholder={t('e.g. Smash Arena Bangkok')}
                             className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
                           />
                         </div>
 
                         <div>
                           <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
-                            Role / Title
+                            {t('Role / Title')}
                           </label>
                           <input
                             type="text"
@@ -781,7 +783,7 @@ export default function ProfileView({
                             onChange={(e) =>
                               handleUpdateCoachExperience(exp.id, 'role', e.target.value)
                             }
-                            placeholder="e.g. Head Coach"
+                            placeholder={t('e.g. Head Coach')}
                             className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
                           />
                         </div>
@@ -790,7 +792,7 @@ export default function ProfileView({
                       <div className="grid sm:grid-cols-2 gap-3 items-end">
                         <div>
                           <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
-                            Start Date *
+                            {t('Start Date *')}
                           </label>
                           <input
                             type="month"
@@ -809,7 +811,7 @@ export default function ProfileView({
                         <div>
                           <div className="flex items-center justify-between">
                             <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
-                              End Date {!exp.isCurrent && '*'}
+                              {t('End Date')} {!exp.isCurrent && '*'}
                             </label>
                             <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-black/65 dark:text-[#F7F8F4]/75 cursor-pointer">
                               <input
@@ -824,7 +826,7 @@ export default function ProfileView({
                                 }
                                 className="h-3.5 w-3.5 accent-[#81971d]"
                               />
-                              Currently coaching here
+                              {t('Currently coaching here')}
                             </label>
                           </div>
                           <input
@@ -845,7 +847,7 @@ export default function ProfileView({
 
                       <div>
                         <label className="block text-[11px] font-bold text-black/60 dark:text-[#F7F8F4]/70 uppercase">
-                          What you did *
+                          {t('What you did *')}
                         </label>
                         <textarea
                           rows={2}
@@ -857,7 +859,7 @@ export default function ProfileView({
                               e.target.value
                             )
                           }
-                          placeholder="Describe your training programs, player levels, or results..."
+                          placeholder={t('Describe your training programs, player levels, or results...')}
                           className="mt-1 w-full rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-2.5 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
                         />
                       </div>
@@ -872,13 +874,13 @@ export default function ProfileView({
             <div className="flex flex-col gap-3 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:flex-row sm:items-center sm:justify-between shadow-sm">
               <div>
                 <p className="text-xs font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                  COACHING ON MOTION
+                  {t('COACHING ON MOTION')}
                 </p>
                 <h2 className="mt-0.5 text-base font-black text-[#101310] dark:text-[#F7F8F4]">
-                  Are you a sports coach?
+                  {t('Are you a sports coach?')}
                 </h2>
                 <p className="mt-0.5 text-xs text-black/55 dark:text-[#F7F8F4]/60">
-                  Register as a certified coach to unlock your specialized coach profile and accept invites from partner venues.
+                  {t('Register as a certified coach to unlock your specialized coach profile and accept invites from partner venues.')}
                 </p>
               </div>
               <button
@@ -886,7 +888,7 @@ export default function ProfileView({
                 onClick={onApplyCoachOpen}
                 className="shrink-0 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-5 py-2.5 text-xs font-black text-[#d8ff3e] dark:text-[#101310] transition hover:opacity-90"
               >
-                Register as a Coach
+                {t('Register as a Coach')}
               </button>
             </div>
           )
@@ -897,11 +899,11 @@ export default function ProfileView({
           <div className="flex items-center gap-2">
             <Trophy size={16} className="text-[#81971d] dark:text-[#d8ff3e]" />
             <h2 className="text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
-              Sports I Play &amp; Skill Level
+              {t('Sports I Play & Skill Level')}
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-            Select your sports and set your current level for each.
+            {t('Select your sports and set your current level for each.')}
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2">
@@ -918,7 +920,7 @@ export default function ProfileView({
                       : 'border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-black/70 dark:text-[#F7F8F4]/75 hover:border-black/30'
                   }`}
                 >
-                  {active ? `✓ ${sport}` : `+ ${sport}`}
+                  {active ? `✓ ${tData(sport)}` : `+ ${tData(sport)}`}
                 </button>
               );
             })}
@@ -932,7 +934,7 @@ export default function ProfileView({
                   className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <span className="text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
-                    {entry.sport}
+                    {tData(entry.sport)}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {SKILL_LEVELS.map((lvl) => (
@@ -946,7 +948,7 @@ export default function ProfileView({
                             : 'bg-white dark:bg-[#16171A] text-black/60 dark:text-[#F7F8F4]/60 border border-black/10 dark:border-white/10'
                         }`}
                       >
-                        {lvl}
+                        {tData(lvl)}
                       </button>
                     ))}
                   </div>
@@ -958,7 +960,7 @@ export default function ProfileView({
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Dominant Hand
+                {t('Dominant Hand')}
               </label>
               <select
                 value={handedness}
@@ -967,7 +969,7 @@ export default function ProfileView({
               >
                 {HANDEDNESS_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
-                    {opt}
+                    {tData(opt)}
                   </option>
                 ))}
               </select>
@@ -975,7 +977,7 @@ export default function ProfileView({
 
             <div>
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Preferred Format
+                {t('Preferred Format')}
               </label>
               <select
                 value={preferredFormat}
@@ -984,7 +986,7 @@ export default function ProfileView({
               >
                 {FORMAT_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
-                    {opt}
+                    {tData(opt)}
                   </option>
                 ))}
               </select>
@@ -992,13 +994,13 @@ export default function ProfileView({
 
             <div>
               <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                Home Area / Neighborhood
+                {t('Home Area / Neighborhood')}
               </label>
               <input
                 type="text"
                 value={homeArea}
                 onChange={(e) => setHomeArea(e.target.value)}
-                placeholder="e.g. Thonglor / Rama IX"
+                placeholder={t('e.g. Thonglor / Rama IX')}
                 className="mt-1.5 w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
               />
             </div>
@@ -1007,10 +1009,10 @@ export default function ProfileView({
           <label className="mt-4 flex cursor-pointer items-center justify-between rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-3">
             <div>
               <p className="text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
-                Open to Hitting Partners &amp; Open Games
+                {t('Open to Hitting Partners & Open Games')}
               </p>
               <p className="text-[11px] text-black/55 dark:text-[#F7F8F4]/60">
-                Let other players know you are up for casual rallies or fill-in spots.
+                {t('Let other players know you are up for casual rallies or fill-in spots.')}
               </p>
             </div>
             <input
@@ -1027,11 +1029,11 @@ export default function ProfileView({
           <div className="flex items-center gap-2">
             <Sparkles size={16} className="text-[#81971d] dark:text-[#d8ff3e]" />
             <h2 className="text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
-              Gear I Use
+              {t('Gear I Use')}
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-            Add your rackets, paddles, shoes, or string tension setups.
+            {t('Add your rackets, paddles, shoes, or string tension setups.')}
           </p>
 
           <div className="mt-4 flex gap-2">
@@ -1045,7 +1047,7 @@ export default function ProfileView({
                   handleAddGear();
                 }
               }}
-              placeholder="e.g. Yonex Astrox 88D Pro · BG80 @ 27 lbs"
+              placeholder={t('e.g. Yonex Astrox 88D Pro · BG80 @ 27 lbs')}
               className="flex-1 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
             />
             <button
@@ -1053,7 +1055,7 @@ export default function ProfileView({
               onClick={handleAddGear}
               className="inline-flex items-center gap-1 rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 text-xs font-black text-[#d8ff3e] dark:text-[#101310] transition hover:opacity-90"
             >
-              <Plus size={14} /> Add
+              <Plus size={14} /> {t('Add')}
             </button>
           </div>
 
@@ -1084,7 +1086,7 @@ export default function ProfileView({
         <div className="flex items-center justify-end gap-3 pt-1">
           {savedToast && (
             <span className="inline-flex items-center gap-1.5 text-xs font-black text-green-600 dark:text-[#d8ff3e]">
-              <ShieldCheck size={15} /> Profile saved!
+              <ShieldCheck size={15} /> {t('Profile saved!')}
             </span>
           )}
 
@@ -1095,11 +1097,11 @@ export default function ProfileView({
           >
             {saving ? (
               <>
-                <Loader2 size={14} className="animate-spin" /> Saving...
+                <Loader2 size={14} className="animate-spin" /> {t('Saving...')}
               </>
             ) : (
               <>
-                <Check size={14} /> Save Profile
+                <Check size={14} /> {t('Save Profile')}
               </>
             )}
           </button>
@@ -1118,7 +1120,7 @@ export default function ProfileView({
           >
             <div className="flex items-center justify-between pb-3">
               <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
-                Take Profile Photo
+                {t('Take Profile Photo')}
               </p>
               <button
                 type="button"
@@ -1145,14 +1147,14 @@ export default function ProfileView({
                 onClick={closeCamera}
                 className="flex-1 rounded-xl border border-black/15 dark:border-white/15 py-2.5 text-xs font-bold text-[#101310] dark:text-[#F7F8F4]"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 type="button"
                 onClick={captureFromCamera}
                 className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#d8ff3e] py-2.5 text-xs font-black text-[#101310]"
               >
-                <Camera size={14} /> Capture
+                <Camera size={14} /> {t('Capture')}
               </button>
             </div>
           </div>
