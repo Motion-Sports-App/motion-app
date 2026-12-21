@@ -55,7 +55,7 @@ export default function LanguageSwitcher({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-3 w-44 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-2 shadow-xl animate-modal-panel">
+        <div className="absolute right-0 top-full z-50 mt-3 w-36 sm:w-44 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-2 shadow-xl animate-modal-panel">
           {LANGUAGES.map((l) => {
             const active = l.code === language;
             return (
