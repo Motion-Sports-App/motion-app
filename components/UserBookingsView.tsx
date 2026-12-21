@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { ArrowLeft, CalendarDays, CheckCircle2, History, ChevronDown } from 'lucide-react';
+import { useLanguage } from '@/components/LanguageProvider';
 import type { Booking } from '@/lib/services/bookingService';
 
 const money = (n: number) => `฿${n.toLocaleString('en-US')}`;
@@ -41,6 +42,7 @@ export default function UserBookingsView({
   onBack: () => void;
   onCancel: (id: string) => void;
 }) {
+  const { t, tData, tBooking } = useLanguage();
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
   
   // State to track visible past bookings (starts at 5)
@@ -80,18 +82,18 @@ export default function UserBookingsView({
         onClick={onBack}
         className="mb-7 flex items-center gap-2 text-sm font-bold text-black/55 dark:text-[#F7F8F4]/60 hover:text-black dark:hover:text-[#F7F8F4] transition"
       >
-        <ArrowLeft size={17} /> Back to discovery
+        <ArrowLeft size={17} /> {t('Back to discovery')}
       </button>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-xs font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">PLAYER ACCOUNT</p>
-          <h1 className="mt-1 text-4xl font-black tracking-[-.06em] text-[#101310] dark:text-[#F7F8F4]">My Bookings</h1>
-          <p className="mt-1 text-sm text-black/55 dark:text-[#F7F8F4]/60">Manage your active reservations and game history.</p>
+          <p className="text-xs font-black uppercase tracking-[.2em] text-[#81971d] dark:text-[#d8ff3e]">{t('PLAYER ACCOUNT')}</p>
+          <h1 className="mt-1 text-4xl font-black tracking-[-.06em] text-[#101310] dark:text-[#F7F8F4]">{t('My Bookings')}</h1>
+          <p className="mt-1 text-sm text-black/55 dark:text-[#F7F8F4]/60">{t('Manage your active reservations and game history.')}</p>
         </div>
         {user && (
           <span className="self-start sm:self-auto rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-4 py-2 text-xs font-black text-[#586c12] dark:text-[#d8ff3e] border border-[#d2e896] dark:border-[#d8ff3e]/30">
-            ⚡ Points: {totalPoints} PTS
+            ⚡ {t('Points: {n} PTS', { n: totalPoints })}
           </span>
         )}
       </div>
@@ -107,7 +109,7 @@ export default function UserBookingsView({
           }`}
         >
           <CheckCircle2 size={15} />
-          Upcoming & Ongoing ({upcomingBookings.length})
+          {t('Upcoming & Ongoing ({n})', { n: upcomingBookings.length })}
         </button>
 
         <button
@@ -122,7 +124,7 @@ export default function UserBookingsView({
           }`}
         >
           <History size={15} />
-          Past & Cancelled
+          {t('Past & Cancelled')}
         </button>
       </div>
 
@@ -140,17 +142,17 @@ export default function UserBookingsView({
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                          {b.sport}
+                          {tData(b.sport)}
                         </span>
                         {isPast && !isCancelled && (
                           <span className="rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-[9px] font-bold text-gray-500 dark:text-[#F7F8F4]/60">
-                            Completed
+                            {t('Completed')}
                           </span>
                         )}
                       </div>
-                      <p className="font-extrabold text-base text-[#101310] dark:text-[#F7F8F4] mt-0.5">{b.venue}</p>
+                      <p className="font-extrabold text-base text-[#101310] dark:text-[#F7F8F4] mt-0.5">{tBooking(b.venue)}</p>
                       <p className="mt-1 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                        {b.date} · {b.time} · Ref: <span className="font-mono">{b.id}</span>
+                        {b.date} · {tBooking(b.time)} · {t('Ref:')} <span className="font-mono">{b.id}</span>
                       </p>
                     </div>
 
@@ -164,7 +166,7 @@ export default function UserBookingsView({
                             : 'bg-[#edf5d2] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
                         }`}
                       >
-                        {isCancelled ? 'Cancelled' : isPast ? 'Completed' : 'Confirmed'}
+                        {isCancelled ? t('Cancelled') : isPast ? t('Completed') : t('Confirmed')}
                       </span>
                       <b className="text-sm text-[#101310] dark:text-[#F7F8F4]">{money(b.price)}</b>
 
@@ -173,7 +175,7 @@ export default function UserBookingsView({
                           onClick={() => onCancel(b.id)}
                           className="text-xs font-bold text-red-600 dark:text-red-400 underline ml-2 hover:text-red-800 dark:hover:text-red-300 transition"
                         >
-                          Cancel
+                          {t('Cancel')}
                         </button>
                       )}
                     </div>
@@ -189,7 +191,7 @@ export default function UserBookingsView({
                   onClick={() => setPastLimit((prev) => prev + 5)}
                   className="inline-flex items-center gap-2 rounded-full border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-5 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/10"
                 >
-                  Load More <ChevronDown size={14} />
+                  {t('Load More')} <ChevronDown size={14} />
                 </button>
               </div>
             )}
@@ -198,19 +200,19 @@ export default function UserBookingsView({
           <div className="p-12 text-center">
             <CalendarDays className="mx-auto text-black/25 dark:text-[#F7F8F4]/30" size={32} />
             <p className="mt-3 font-extrabold text-lg text-[#101310] dark:text-[#F7F8F4]">
-              {activeTab === 'upcoming' ? 'No upcoming bookings' : 'No past bookings'}
+              {activeTab === 'upcoming' ? t('No upcoming bookings') : t('No past bookings')}
             </p>
             <p className="mt-1 text-sm text-black/45 dark:text-[#F7F8F4]/60">
               {activeTab === 'upcoming'
-                ? 'Explore available courts and lock in your next session!'
-                : 'Your completed or cancelled reservations will show up here.'}
+                ? t('Explore available courts and lock in your next session!')
+                : t('Your completed or cancelled reservations will show up here.')}
             </p>
             {activeTab === 'upcoming' && (
               <button
                 onClick={onBack}
                 className="mt-5 rounded-full bg-[#101310] dark:bg-[#d8ff3e] px-6 py-3 text-xs font-bold text-white dark:text-[#101310] hover:bg-[#30372a] dark:hover:bg-[#c9f02e] transition"
               >
-                Find a court
+                {t('Find a court')}
               </button>
             )}
           </div>

@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   LogOut,
 } from 'lucide-react';
+import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
 import { partnerService } from '@/lib/services/partnerService';
 import DefaultAvatar from '@/components/DefaultAvatar';
@@ -40,6 +41,7 @@ export default function AccountDropdown({
   onVenueAdminOpen: () => void;
   onMotionAdminOpen: () => void;
 }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [hasActiveVenue, setHasActiveVenue] = useState(false);
   const [hasActiveCoach, setHasActiveCoach] = useState(Boolean(hasActiveCoachProp));
@@ -111,7 +113,7 @@ export default function AccountDropdown({
     dbDisplayName ||
     user?.user_metadata?.full_name ||
     user?.email?.split('@')[0] ||
-    'Player';
+    t('Player');
 
   return (
     <div className="relative">
@@ -119,7 +121,7 @@ export default function AccountDropdown({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label="Account menu"
+        aria-label={t('Account menu')}
         className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-0.5 transition hover:ring-2 hover:ring-[#81971d]/40 dark:hover:ring-[#d8ff3e]/40"
       >
         <div className="h-full w-full overflow-hidden rounded-full bg-[#9E9E9E]">
@@ -161,7 +163,7 @@ export default function AccountDropdown({
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
               >
-                <User size={15} /> Profile
+                <User size={15} /> {t('Profile')}
               </button>
 
               <button
@@ -172,7 +174,7 @@ export default function AccountDropdown({
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
               >
-                <Calendar size={15} /> My Bookings
+                <Calendar size={15} /> {t('My Bookings')}
               </button>
 
               {/* Dashboard (shown for certified coaches, venue owners, or Motion HQ admins) */}
@@ -185,7 +187,7 @@ export default function AccountDropdown({
                   }}
                   className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
                 >
-                  <LayoutDashboard size={15} /> Dashboard
+                  <LayoutDashboard size={15} /> {t('Dashboard')}
                 </button>
               )}
 
@@ -199,7 +201,7 @@ export default function AccountDropdown({
                   }}
                   className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
                 >
-                  <Building2 size={15} /> Apply to a Venue
+                  <Building2 size={15} /> {t('Apply to a Venue')}
                 </button>
               )}
 
@@ -212,7 +214,7 @@ export default function AccountDropdown({
                   }}
                   className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-black text-[#5d7112] dark:text-[#d8ff3e] hover:bg-black/5 dark:hover:bg-white/10"
                 >
-                  <ShieldCheck size={15} /> Motion HQ Control Center
+                  <ShieldCheck size={15} /> {t('Motion HQ Control Center')}
                 </button>
               )}
             </div>
@@ -226,7 +228,7 @@ export default function AccountDropdown({
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
               >
-                <LogOut size={15} /> Sign Out
+                <LogOut size={15} /> {t('Sign Out')}
               </button>
             </div>
           </div>

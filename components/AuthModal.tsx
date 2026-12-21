@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
 import { X } from 'lucide-react';
 
@@ -11,6 +12,7 @@ export default function AuthModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const { t, tData } = useLanguage();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -96,17 +98,17 @@ export default function AuthModal({
         <button
           type="button"
           onClick={triggerClose}
-          aria-label="Close modal"
+          aria-label={t('Close modal')}
           className="btn-text-bounce absolute right-4 top-4 text-black/50 dark:text-white/50 hover:text-black dark:hover:text-white"
         >
           <X size={20} />
         </button>
 
         <h2 className="text-2xl font-black text-[#0B0B0C] dark:text-white">
-          {isSignUp ? 'Create an account' : 'Welcome back'}
+          {isSignUp ? t('Create an account') : t('Welcome back')}
         </h2>
         <p className="mt-1 text-xs text-black/55 dark:text-white/60">
-          Save your details for instant 1-click booking.
+          {t('Save your details for instant 1-click booking.')}
         </p>
 
         {/* Google Sign-In Button */}
@@ -133,7 +135,7 @@ export default function AuthModal({
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
             />
           </svg>
-          Continue with Google
+          {t('Continue with Google')}
         </button>
 
         <div className="relative my-4 text-center">
@@ -141,14 +143,14 @@ export default function AuthModal({
             <div className="w-full border-t border-black/10 dark:border-white/10"></div>
           </div>
           <span className="relative bg-white dark:bg-[#141416] px-3 text-[11px] font-bold text-black/40 dark:text-white/40">
-            OR
+            {t('OR')}
           </span>
         </div>
 
         <form onSubmit={handleAuth} className="space-y-3">
           {isSignUp && (
             <label className="block text-xs font-bold text-black/65 dark:text-white/70">
-              Full Name
+              {t('Full Name')}
               <input
                 type="text"
                 required
@@ -160,7 +162,7 @@ export default function AuthModal({
             </label>
           )}
           <label className="block text-xs font-bold text-black/65 dark:text-white/70">
-            Email
+            {t('Email')}
             <input
               type="email"
               required
@@ -171,7 +173,7 @@ export default function AuthModal({
             />
           </label>
           <label className="block text-xs font-bold text-black/65 dark:text-white/70">
-            Password
+            {t('Password')}
             <input
               type="password"
               required
@@ -183,7 +185,7 @@ export default function AuthModal({
           </label>
 
           {errorMsg && (
-            <p className="text-xs font-bold text-red-600 dark:text-red-400">{errorMsg}</p>
+            <p className="text-xs font-bold text-red-600 dark:text-red-400">{tData(errorMsg)}</p>
           )}
 
           <button
@@ -191,7 +193,7 @@ export default function AuthModal({
             disabled={loading}
             className="w-full rounded-full bg-[#FF5A36] py-3 text-sm font-black text-white shadow-md shadow-[#FF5A36]/25 transition hover:bg-[#E54724] disabled:opacity-50"
           >
-            {loading ? 'Processing...' : isSignUp ? 'Sign Up' : 'Sign In'}
+            {loading ? t('Processing...') : isSignUp ? t('Sign Up') : t('Sign In')}
           </button>
         </form>
 
@@ -202,8 +204,8 @@ export default function AuthModal({
             className="btn-text-bounce text-xs font-semibold text-black/60 dark:text-white/60 underline hover:text-[#FF5A36]"
           >
             {isSignUp
-              ? 'Already have an account? Sign In'
-              : "Don't have an account? Sign Up"}
+              ? t('Already have an account? Sign In')
+              : t("Don't have an account? Sign Up")}
           </button>
         </div>
       </div>

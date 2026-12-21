@@ -1,0 +1,85 @@
+'use client';
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  LANGUAGES,
+  isLanguage,
+  translate,
+  translateText,
+  type Language,
+  type Phrase,
+} from '@/lib/i18n';
+
+interface LanguageContextValue {
+  language: Language;
+  setLanguage: (language: Language) => void;
+  /** Translate website text, e.g. t('Sign In') or t('{n} courts', { n: 3 }). */
+  t: (phrase: Phrase, values?: Record<string, string | number>) => string;
+  /** Translate a value from the database (sport, area...) if we know it. */
+  tData: (text?: string | null) => string;
+  /** Translate the "2 Courts" / "3 hrs" parts of a stored booking label. */
+  tBooking: (text?: string | null) => string;
+}
+
+const STORAGE_KEY = 'motion-language';
+
+const LanguageContext = createContext<LanguageContextValue | null>(null);
+
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const [language, setLanguageState] = useState<Language>('en');
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (isLanguage(stored)) setLanguageState(stored);
+    } catch {
+      // storage unavailable: stay in English
+    }
+  }, []);
+
+  useEffect(() => {
+    const match = LANGUAGES.find((l) => l.code === language);
+    document.documentElement.lang = match?.htmlLang ?? 'en';
+  }, [language]);
+
+  const setLanguage = useCallback((next: Language) => {
+    setLanguageState(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // storage unavailable: the choice lasts until the page is reloaded
+    }
+  }, []);
+
+  const value = useMemo<LanguageContextValue>(() => {
+    const t: LanguageContextValue['t'] = (phrase, values) =>
+      translate(language, phrase, values);
+    const tData = (text?: string | null) => translateText(language, text ?? '');
+    const tBooking = (text?: string | null) => {
+      const label = tData(text);
+      if (language === 'en') return label;
+      return label
+        .replace(/\((\d+) Courts?\)/g, (_, n) => `(${t('{n} courts', { n })})`)
+        .replace(/\((\d+) hrs?\)/g, (_, n) => `(${t('{n} hrs', { n })})`)
+        .replace(/· Courts? (\d+(?:, \d+)*)/g, (_, n) => `· ${t('Court {n}', { n })}`);
+    };
+    return { language, setLanguage, t, tData, tBooking };
+  }, [language, setLanguage]);
+
+  return (
+    <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
+  );
+}
+
+export function useLanguage() {
+  const context = useContext(LanguageContext);
+  if (!context) throw new Error('useLanguage must be used inside LanguageProvider');
+  return context;
+}

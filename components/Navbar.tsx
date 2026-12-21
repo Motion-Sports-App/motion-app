@@ -12,7 +12,9 @@ import {
   Zap,
 } from 'lucide-react';
 import AccountDropdown from '@/components/AccountDropdown';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useTheme } from '@/components/ThemeProvider';
+import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
 import type { UserProfile } from '@/lib/services/profileService';
 
@@ -53,6 +55,7 @@ export default function Navbar({
   onMotionAdminOpen: () => void;
   onAuthModalOpen: () => void;
 }) {
+  const { t } = useLanguage();
   const [mobileMenu, setMobileMenu] = useState(false);
   const [workMenuOpen, setWorkMenuOpen] = useState(false);
   const workDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -153,24 +156,24 @@ export default function Navbar({
             setMobileMenu(false);
             setWorkMenuOpen(false);
           }}
-          aria-label="Motion home"
+          aria-label={t('Motion home')}
         >
           <span className="grid h-8 w-8 place-items-center rounded-full bg-[#FF5A36] text-white shadow-sm shadow-[#FF5A36]/30">
             <Zap size={17} fill="currentColor" strokeWidth={2.5} />
           </span>
-          <span className="text-[22px] font-black tracking-[-.06em] text-[#0B0B0C] dark:text-white">
+          <span lang="en" className="text-[22px] font-black tracking-[-.06em] text-[#0B0B0C] dark:text-white">
             motion<span className="text-[#FF5A36]">.</span>
           </span>
         </button>
 
         {/* Center Nav Links */}
-        <nav className="hidden items-center gap-7 text-[13px] font-semibold text-[#0B0B0C]/80 dark:text-white/80 md:flex">
+        <nav className="hidden items-center gap-4 text-[13px] font-semibold text-[#0B0B0C]/80 dark:text-white/80 lg:flex xl:gap-7">
           <button
             type="button"
             onClick={() => onNavigate('explore')}
             className="btn-text-bounce hover:text-[#FF5A36] transition"
           >
-            Explore Courts
+            {t('Explore Courts')}
           </button>
 
           <button
@@ -182,7 +185,7 @@ export default function Navbar({
                 : 'hover:text-[#FF5A36]'
             }`}
           >
-            Find Coaches
+            {t('Find Coaches')}
           </button>
 
           <button
@@ -194,7 +197,7 @@ export default function Navbar({
                 : 'hover:text-[#FF5A36]'
             }`}
           >
-            Motion Feed
+            {t('Motion Feed')}
           </button>
 
           {/* WORK WITH MOTION DROPDOWN */}
@@ -209,7 +212,7 @@ export default function Navbar({
                   : 'hover:text-[#FF5A36]'
               }`}
             >
-              <span>Work with Motion</span>
+              <span>{t('Work with Motion')}</span>
               <ChevronDown
                 size={14}
                 className={`transition-transform duration-150 ${
@@ -238,10 +241,10 @@ export default function Navbar({
                   </span>
                   <div>
                     <p className="text-xs font-black text-[#0B0B0C] dark:text-white">
-                      For Venues ↗
+                      {t('For Venues')} ↗
                     </p>
                     <p className="mt-0.5 text-[11px] font-normal text-black/55 dark:text-white/60">
-                      List your courts &amp; manage bookings
+                      {t('List your courts & manage bookings')}
                     </p>
                   </div>
                 </button>
@@ -264,10 +267,10 @@ export default function Navbar({
                   </span>
                   <div>
                     <p className="text-xs font-black text-[#0B0B0C] dark:text-white">
-                      For Coaches ↗
+                      {t('For Coaches')} ↗
                     </p>
                     <p className="mt-0.5 text-[11px] font-normal text-black/55 dark:text-white/60">
-                      Apply to teach &amp; connect with venues
+                      {t('Apply to teach & connect with venues')}
                     </p>
                   </div>
                 </button>
@@ -278,11 +281,13 @@ export default function Navbar({
 
         {/* Right Actions: Theme Switcher + Outlined Sign In / Register + Reddish-Orange Book a Court */}
         <div className="flex items-center gap-2.5">
+          <LanguageSwitcher className="hidden lg:flex" />
+
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={isDark ? t('Switch to light mode') : t('Switch to dark mode')}
+            title={isDark ? t('Switch to light mode') : t('Switch to dark mode')}
             className="grid h-9 w-9 place-items-center rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] text-[#0B0B0C] dark:text-white transition hover:bg-black/5 dark:hover:bg-white/10"
           >
             {isDark ? (
@@ -313,7 +318,7 @@ export default function Navbar({
               onClick={onAuthModalOpen}
               className="rounded-full border border-black/20 dark:border-white/25 bg-white dark:bg-transparent px-4 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white transition hover:border-black dark:hover:border-white hover:bg-black/[0.03] dark:hover:bg-white/10"
             >
-              Sign In / Register
+              {t('Sign In / Register')}
             </button>
           )}
 
@@ -321,13 +326,13 @@ export default function Navbar({
             onClick={() => onNavigate('explore')}
             className="hidden sm:inline-flex items-center justify-center rounded-full bg-[#FF5A36] px-5 py-2 text-xs font-extrabold text-white shadow-sm shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
           >
-            Book a Court
+            {t('Book a Court')}
           </button>
 
           <button
-            className="btn-text-bounce md:hidden ml-1 p-1 text-[#0B0B0C] dark:text-white"
+            className="btn-text-bounce lg:hidden ml-1 p-1 text-[#0B0B0C] dark:text-white"
             onClick={() => setMobileMenu(!mobileMenu)}
-            aria-label="Toggle menu"
+            aria-label={t('Toggle menu')}
           >
             {mobileMenu ? <X size={24} /> : <Menu size={24} />}
           </button>
@@ -338,11 +343,12 @@ export default function Navbar({
       {mobileMenu && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-transparent md:hidden"
+            className="fixed inset-0 z-40 bg-transparent lg:hidden"
             onClick={() => setMobileMenu(false)}
           />
 
-          <div className="absolute top-full left-0 right-0 z-50 border-b border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-6 py-5 md:hidden shadow-xl animate-modal-panel space-y-3">
+          <div className="absolute top-full left-0 right-0 z-50 border-b border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-6 py-5 lg:hidden shadow-xl animate-modal-panel space-y-3">
+            <LanguageSwitcher className="w-full" />
             <button
               className="btn-text-bounce block w-full text-left py-2 text-sm font-bold text-[#0B0B0C] dark:text-white hover:text-[#FF5A36] transition"
               onClick={() => {
@@ -350,7 +356,7 @@ export default function Navbar({
                 setMobileMenu(false);
               }}
             >
-              Explore Courts
+              {t('Explore Courts')}
             </button>
             <button
               className={`btn-text-bounce block w-full text-left py-2 text-sm font-bold transition ${
@@ -363,7 +369,7 @@ export default function Navbar({
                 setMobileMenu(false);
               }}
             >
-              Find Coaches
+              {t('Find Coaches')}
             </button>
             <button
               className={`btn-text-bounce block w-full text-left py-2 text-sm font-bold transition ${
@@ -376,12 +382,12 @@ export default function Navbar({
                 setMobileMenu(false);
               }}
             >
-              Motion Feed
+              {t('Motion Feed')}
             </button>
 
             <div className="border-t border-black/10 dark:border-white/10 pt-2.5 space-y-1.5">
               <p className="text-[11px] font-black uppercase tracking-wider text-black/45 dark:text-white/50">
-                Work with Motion
+                {t('Work with Motion')}
               </p>
               <button
                 className="btn-text-bounce flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#0B0B0C] dark:text-white hover:text-[#FF5A36] transition"
@@ -391,7 +397,7 @@ export default function Navbar({
                 }}
               >
                 <Building2 size={15} className="text-[#FF5A36]" />
-                For Venues ↗
+                {t('For Venues')} ↗
               </button>
               <button
                 className="btn-text-bounce flex w-full items-center gap-2.5 py-2 text-left text-sm font-bold text-[#0B0B0C] dark:text-white hover:text-[#FF5A36] transition"
@@ -401,7 +407,7 @@ export default function Navbar({
                 }}
               >
                 <UserCheck size={15} className="text-[#FF5A36]" />
-                For Coaches ↗
+                {t('For Coaches')} ↗
               </button>
             </div>
 
@@ -414,7 +420,7 @@ export default function Navbar({
                   }}
                   className="w-full rounded-full border border-black/20 dark:border-white/20 py-2.5 text-center text-xs font-extrabold text-[#0B0B0C] dark:text-white"
                 >
-                  Sign In / Register
+                  {t('Sign In / Register')}
                 </button>
                 <button
                   onClick={() => {
@@ -423,7 +429,7 @@ export default function Navbar({
                   }}
                   className="w-full rounded-full bg-[#FF5A36] py-3 text-center text-xs font-extrabold text-white"
                 >
-                  Book a Court
+                  {t('Book a Court')}
                 </button>
               </div>
             )}

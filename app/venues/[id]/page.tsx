@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, MapPin, ShieldCheck, Star, Zap } from 'lucide-react';
 import { type Venue } from '@/lib/data';
+import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
 import { DEFAULT_VENUE_IMAGE, resolveVenueImage } from '@/lib/constants';
 
@@ -14,6 +15,7 @@ const dateLabel = (d: Date) => d.toLocaleDateString('en-CA');
 type Booking = { id: string; venue: string; sport: string; date: string; time: string; price: number };
 
 export default function VenueDetailPage() {
+  const { t, tData } = useLanguage();
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -74,7 +76,7 @@ export default function VenueDetailPage() {
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f7f8f4]">
-        <p className="text-sm font-bold text-black/50">Loading venue details...</p>
+        <p className="text-sm font-bold text-black/50">{t('Loading venue details...')}</p>
       </main>
     );
   }
@@ -82,13 +84,13 @@ export default function VenueDetailPage() {
   if (!venue) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center bg-[#f7f8f4] p-5">
-        <h1 className="text-2xl font-black">Court not found</h1>
-        <p className="mt-2 text-sm text-black/50">The venue you are looking for does not exist or was removed.</p>
+        <h1 className="text-2xl font-black">{t('Court not found')}</h1>
+        <p className="mt-2 text-sm text-black/50">{t('The venue you are looking for does not exist or was removed.')}</p>
         <button
           onClick={() => router.push('/')}
           className="mt-6 rounded-full bg-[#101310] px-6 py-3 text-sm font-bold text-white"
         >
-          Back to discovery
+          {t('Back to discovery')}
         </button>
       </main>
     );
@@ -103,13 +105,13 @@ export default function VenueDetailPage() {
             onClick={() => router.push('/')}
             className="flex items-center gap-2 text-sm font-bold text-black/60 hover:text-black"
           >
-            <ArrowLeft size={18} /> Back to discovery
+            <ArrowLeft size={18} /> {t('Back to discovery')}
           </button>
           <div className="flex items-center gap-2">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-[#101310] text-[#d8ff3e]">
               <Zap size={18} fill="currentColor" />
             </span>
-            <span className="text-xl font-black tracking-[-.08em]">motion.</span>
+            <span lang="en" className="text-xl font-black tracking-[-.08em]">motion.</span>
           </div>
         </div>
       </header>
@@ -125,7 +127,7 @@ export default function VenueDetailPage() {
               className="h-full w-full object-cover"
             />
             <span className="absolute bottom-5 left-5 rounded-full bg-[#d8ff3e] px-4 py-2 text-xs font-black tracking-widest">
-              {venue.sport.toUpperCase()}
+              {tData(venue.sport).toUpperCase()}
             </span>
           </div>
 
@@ -134,30 +136,30 @@ export default function VenueDetailPage() {
             {/* Left: Info */}
             <div>
               <p className="flex items-center gap-1.5 text-xs font-bold text-black/50">
-                <MapPin size={15} /> {venue.area}
+                <MapPin size={15} /> {tData(venue.area)}
               </p>
               <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">{venue.name}</h1>
               
               <div className="mt-3 flex items-center gap-2 text-sm font-extrabold">
                 <Star size={16} fill="#d6a927" stroke="#d6a927" />
-                <span>{venue.rating || 'New'}</span>
-                <span className="font-medium text-black/40">({venue.reviews || 0} reviews)</span>
+                <span>{venue.rating || t('New')}</span>
+                <span className="font-medium text-black/40">{t('({n} reviews)', { n: venue.reviews || 0 })}</span>
               </div>
 
               <p className="mt-6 text-sm leading-7 text-black/65">
-                {venue.description || 'No description provided for this venue.'}
+                {venue.description || t('No description provided for this venue.')}
               </p>
 
               {venue.facilities.length > 0 && (
                 <>
-                  <h3 className="mt-8 font-extrabold text-sm uppercase tracking-wider text-black/50">Court Facilities</h3>
+                  <h3 className="mt-8 font-extrabold text-sm uppercase tracking-wider text-black/50">{t('Court Facilities')}</h3>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {venue.facilities.map((facility) => (
                       <span
                         key={facility}
                         className="rounded-full bg-[#f2f4ed] px-3.5 py-2 text-xs font-semibold"
                       >
-                        {facility}
+                        {tData(facility)}
                       </span>
                     ))}
                   </div>
@@ -166,22 +168,22 @@ export default function VenueDetailPage() {
 
               <div className="mt-8 flex items-start gap-2.5 rounded-2xl border border-[#e2e9c8] bg-[#f8fbeF] p-4 text-xs leading-5 text-black/60">
                 <ShieldCheck size={18} className="shrink-0 text-[#72871b]" />
-                Live Supabase listing. Session bookings created here are for testing purposes.
+                {t('Live Supabase listing. Session bookings created here are for testing purposes.')}
               </div>
             </div>
 
             {/* Right: Booking Form */}
             <div className="rounded-2xl border border-black/10 bg-[#f7f8f4] p-6">
               <div className="flex items-end justify-between border-b border-black/10 pb-4">
-                <h2 className="text-lg font-black">Book a court</h2>
+                <h2 className="text-lg font-black">{t('Book a court')}</h2>
                 <p>
                   <b className="text-2xl font-black">{money(venue.price)}</b>
-                  <span className="text-xs text-black/45"> / hour</span>
+                  <span className="text-xs text-black/45"> {t('/ hour')}</span>
                 </p>
               </div>
 
               <label className="mt-5 block text-xs font-black uppercase tracking-wider text-black/55">
-                Select Date
+                {t('Select Date')}
                 <input
                   type="date"
                   value={selectedDate}
@@ -191,7 +193,7 @@ export default function VenueDetailPage() {
                 />
               </label>
 
-              <p className="mt-5 text-xs font-black uppercase tracking-wider text-black/55">Available Slots</p>
+              <p className="mt-5 text-xs font-black uppercase tracking-wider text-black/55">{t('Available Slots')}</p>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 {venue.slots.map((slot) => (
                   <button
@@ -209,7 +211,7 @@ export default function VenueDetailPage() {
               </div>
 
               <div className="mt-6 flex items-center justify-between border-t border-black/10 pt-4 text-sm">
-                <span className="text-black/55">1 hour total</span>
+                <span className="text-black/55">{t('1 hour total')}</span>
                 <b className="text-xl font-black">{money(venue.price)}</b>
               </div>
 
@@ -218,11 +220,11 @@ export default function VenueDetailPage() {
                 disabled={!selectedDate || selectedDate < dateLabel(today) || !venue.slots.includes(selectedTime)}
                 className="mt-5 w-full rounded-full bg-[#d8ff3e] px-5 py-4 text-sm font-black transition hover:bg-[#c9f02e] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Confirm Booking <ArrowRight className="ml-2 inline" size={17} />
+                {t('Confirm Booking')} <ArrowRight className="ml-2 inline" size={17} />
               </button>
 
               <p className="mt-3 text-center text-[10px] text-black/40">
-                Instant confirmation. No deposit required.
+                {t('Instant confirmation. No deposit required.')}
               </p>
             </div>
           </div>
@@ -236,32 +238,32 @@ export default function VenueDetailPage() {
             <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#d8ff3e]">
               <Check size={30} strokeWidth={3} />
             </div>
-            <p className="mt-6 text-xs font-black uppercase tracking-[.2em] text-[#81971d]">BOOKING CREATED</p>
-            <h2 className="mt-2 text-3xl font-black tracking-tight">You're in. Game on!</h2>
-            <p className="mt-2 text-sm leading-6 text-black/55">Your court time is confirmed for this demo session.</p>
+            <p className="mt-6 text-xs font-black uppercase tracking-[.2em] text-[#81971d]">{t('BOOKING CREATED')}</p>
+            <h2 className="mt-2 text-3xl font-black tracking-tight">{t('You\'re in. Game on!')}</h2>
+            <p className="mt-2 text-sm leading-6 text-black/55">{t('Your court time is confirmed for this demo session.')}</p>
 
             <div className="mt-6 rounded-2xl bg-[#f7f8f4] p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-extrabold">{confirmed.venue}</p>
-                  <p className="mt-1 text-sm text-black/50">{confirmed.sport}</p>
+                  <p className="mt-1 text-sm text-black/50">{tData(confirmed.sport)}</p>
                 </div>
                 <span className="rounded-full bg-[#e7f3bc] px-3 py-1 text-[10px] font-black">{confirmed.id}</span>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <p className="text-xs text-black/45">Date</p>
+                  <p className="text-xs text-black/45">{t('Date')}</p>
                   <p className="mt-1 font-bold">{confirmed.date}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-black/45">Time</p>
+                  <p className="text-xs text-black/45">{t('Time')}</p>
                   <p className="mt-1 font-bold">
                     {confirmed.time}–{String(Number(confirmed.time.slice(0, 2)) + 1).padStart(2, '0')}:00
                   </p>
                 </div>
               </div>
               <div className="mt-4 flex justify-between border-t border-black/10 pt-3 text-sm">
-                <span className="text-black/50">Total</span>
+                <span className="text-black/50">{t('Total')}</span>
                 <span className="font-black">{money(confirmed.price)}</span>
               </div>
             </div>
@@ -271,13 +273,13 @@ export default function VenueDetailPage() {
                 onClick={() => router.push('/')}
                 className="flex-1 rounded-full bg-[#101310] px-4 py-3 text-sm font-bold text-white"
               >
-                Back to Home
+                {t('Back to Home')}
               </button>
               <button
                 onClick={() => setConfirmed(null)}
                 className="rounded-full border border-black/15 px-4 py-3 text-sm font-bold"
               >
-                Done
+                {t('Done')}
               </button>
             </div>
           </div>

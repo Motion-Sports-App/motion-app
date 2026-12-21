@@ -15,6 +15,7 @@ import {
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import { ALL_BOOKING_SLOTS, DEFAULT_VENUE_IMAGE, money, resolveVenueImage } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
+import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
 
 const today = new Date();
@@ -42,6 +43,7 @@ export default function VenueModal({
   onClose: () => void;
   onBookSuccess: (booking: Booking) => void;
 }) {
+  const { t, tData } = useLanguage();
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -363,7 +365,7 @@ export default function VenueModal({
           <button
             type="button"
             onClick={handleAnimatedClose}
-            aria-label="Close venue modal"
+            aria-label={t('Close venue modal')}
             className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-black/15 dark:border-white/20 bg-white dark:bg-[#1C1C20] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] hover:text-[#FF5A36] shadow-md transition"
           >
             <X size={19} />
@@ -372,7 +374,7 @@ export default function VenueModal({
           <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <span className="inline-block rounded-full bg-[#FF5A36] px-3 py-1 text-[10px] font-black tracking-widest text-white shadow-md">
-                {venue.sport.toUpperCase()}
+                {tData(venue.sport).toUpperCase()}
               </span>
               <h2 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-white drop-shadow-xs">
                 {venue.name}
@@ -381,9 +383,9 @@ export default function VenueModal({
 
             <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
               <Star size={14} fill="#FF5A36" stroke="#FF5A36" />
-              <span>{venue.rating || 'New'}</span>
+              <span>{venue.rating || t('New')}</span>
               <span className="text-white/75">
-                ({venue.reviews || 0} reviews) · {venue.area}
+                {t('({n} reviews)', { n: venue.reviews || 0 })} · {tData(venue.area)}
               </span>
             </div>
           </div>
@@ -397,11 +399,11 @@ export default function VenueModal({
               <div className="min-w-0">
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-black/55 dark:text-white/60">
                   <MapPin size={13} className="text-[#FF5A36]" />
-                  Address · {venue.area || 'Bangkok'}
+                  {t('Address')} · {tData(venue.area || 'Bangkok')}
                 </span>
                 <p className="mt-1 text-xs sm:text-sm font-bold text-[#0B0B0C] dark:text-white leading-relaxed">
                   {venue.address ||
-                    `${venue.name}, ${venue.area || 'Bangkok'}, Thailand`}
+                    `${venue.name}, ${tData(venue.area || 'Bangkok')}, ${t('Thailand')}`}
                 </p>
                 {venue.description && (
                   <p className="mt-1.5 text-xs text-black/60 dark:text-white/65">
@@ -416,7 +418,7 @@ export default function VenueModal({
                 rel="noopener noreferrer"
                 className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start sm:self-center rounded-xl border border-[#FF5A36]/40 bg-[#FFF2EF] dark:bg-[#FF5A36]/15 px-4 py-2.5 text-xs font-extrabold text-[#D93814] dark:text-[#FF785A] transition hover:bg-[#FF5A36] hover:text-white"
               >
-                Open in Google Maps
+                {t('Open in Google Maps')}
                 <ExternalLink size={13} />
               </a>
             </div>
@@ -425,7 +427,7 @@ export default function VenueModal({
           {/* 2. FACILITIES */}
           <div>
             <h3 className="text-[11px] font-black uppercase tracking-wider text-black/60 dark:text-white/65">
-              Facilities
+              {t('Facilities')}
             </h3>
             {facilities.length > 0 ? (
               <div className="mt-2.5 flex flex-wrap gap-2">
@@ -435,13 +437,13 @@ export default function VenueModal({
                     className="inline-flex items-center gap-1.5 rounded-full border border-black/12 dark:border-white/15 bg-[#FAFAFA] dark:bg-[#1C1C20] px-3 py-1.5 text-xs font-semibold text-[#0B0B0C] dark:text-white"
                   >
                     <Check size={12} className="text-[#FF5A36]" />
-                    {f}
+                    {tData(f)}
                   </span>
                 ))}
               </div>
             ) : (
               <p className="mt-1.5 text-xs text-black/55 dark:text-white/60">
-                Standard court amenities included.
+                {t('Standard court amenities included.')}
               </p>
             )}
           </div>
@@ -455,10 +457,10 @@ export default function VenueModal({
             <div className="flex flex-col gap-3 border-b border-black/10 dark:border-white/12 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-lg font-black tracking-tight text-[#0B0B0C] dark:text-white">
-                  Select Slots
+                  {t('Select Slots')}
                 </h3>
                 <p className="text-xs text-black/55 dark:text-white/60">
-                  Tap one or multiple hourly slots below
+                  {t('Tap one or multiple hourly slots below')}
                 </p>
               </div>
 
@@ -479,7 +481,7 @@ export default function VenueModal({
                     {money(venue.price)}
                   </b>
                   <span className="text-[11px] font-semibold text-black/55 dark:text-white/60">
-                    /hr/court
+                    {t('/hr/court')}
                   </span>
                 </div>
               </div>
@@ -489,15 +491,15 @@ export default function VenueModal({
             <div>
               <div className="flex items-center justify-between mb-2.5">
                 <span className="text-[11px] font-black uppercase tracking-wider text-black/60 dark:text-white/65">
-                  Time Slot(s)
+                  {t('Time Slot(s)')}
                 </span>
                 {loadingAvailability ? (
                   <span className="text-[11px] font-semibold text-black/50 dark:text-white/55">
-                    Checking availability...
+                    {t('Checking availability...')}
                   </span>
                 ) : (
                   <span className="rounded-full border border-[#FF5A36]/30 bg-[#FFF2EF] dark:bg-[#FF5A36]/15 px-2.5 py-0.5 text-[10px] font-extrabold text-[#D93814] dark:text-[#FF785A]">
-                    Multi-select active
+                    {t('Multi-select active')}
                   </span>
                 )}
               </div>
@@ -534,15 +536,17 @@ export default function VenueModal({
                         }`}
                       >
                         {isFull
-                          ? 'Full'
-                          : `${remaining} court${remaining === 1 ? '' : 's'} left`}
+                          ? t('Full')
+                          : remaining === 1
+                          ? t('1 court left')
+                          : t('{n} courts left', { n: remaining })}
                       </span>
                     </button>
                   );
                 })}
               </div>
               <p className="mt-1.5 text-[10px] font-medium text-black/50 dark:text-white/55 sm:hidden">
-                Swipe horizontally to view all time slots →
+                {t('Swipe horizontally to view all time slots →')}
               </p>
             </div>
 
@@ -552,10 +556,10 @@ export default function VenueModal({
               <div className="flex items-center justify-between rounded-2xl border border-black/12 dark:border-white/15 bg-white dark:bg-[#1C1C20] p-4">
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wider text-[#0B0B0C] dark:text-white">
-                    Number of Courts
+                    {t('Number of Courts')}
                   </label>
                   <span className="mt-0.5 block text-[11px] font-medium text-black/55 dark:text-white/60">
-                    Max {maxAvailableCourts} available
+                    {t('Max {n} available', { n: maxAvailableCourts })}
                   </span>
                 </div>
 
@@ -564,7 +568,7 @@ export default function VenueModal({
                     type="button"
                     disabled={courtCount <= 1}
                     onClick={() => setCourtCount((prev) => Math.max(1, prev - 1))}
-                    aria-label="Decrease courts"
+                    aria-label={t('Decrease courts')}
                     className="grid h-9 w-9 place-items-center rounded-xl border border-black/20 dark:border-white/25 bg-[#FAFAFA] dark:bg-[#141416] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] hover:text-[#FF5A36] disabled:opacity-35 transition"
                   >
                     <Minus size={14} strokeWidth={2.5} />
@@ -582,7 +586,7 @@ export default function VenueModal({
                         Math.min(maxAvailableCourts, prev + 1)
                       )
                     }
-                    aria-label="Increase courts"
+                    aria-label={t('Increase courts')}
                     className="grid h-9 w-9 place-items-center rounded-xl border border-black/20 dark:border-white/25 bg-[#FAFAFA] dark:bg-[#141416] text-[#0B0B0C] dark:text-white hover:border-[#FF5A36] hover:text-[#FF5A36] disabled:opacity-35 transition"
                   >
                     <Plus size={14} strokeWidth={2.5} />
@@ -596,7 +600,7 @@ export default function VenueModal({
                   <div className="flex h-full items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#FF5A36]">
-                        <Sparkles size={11} /> Fast Booking · Account Linked
+                        <Sparkles size={11} /> {t('Fast Booking · Account Linked')}
                       </p>
                       <p className="mt-1 truncate text-sm font-extrabold text-[#0B0B0C] dark:text-white">
                         {user.user_metadata?.full_name ||
@@ -607,19 +611,19 @@ export default function VenueModal({
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-[#FF5A36] px-3 py-1 text-[11px] font-black text-white">
-                      ✓ Ready
+                      ✓ {t('Ready')}
                     </span>
                   </div>
                 ) : (
                   <div>
                     <p className="text-[11px] font-black uppercase tracking-wider text-[#0B0B0C] dark:text-white">
-                      Guest Information
+                      {t('Guest Information')}
                     </p>
                     <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
                       <input
                         type="text"
                         required
-                        placeholder="Full name *"
+                        placeholder={t('Full name *')}
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         className="w-full rounded-xl border border-black/20 dark:border-white/20 bg-[#FAFAFA] dark:bg-[#141416] px-3.5 py-2.5 text-xs font-semibold text-[#0B0B0C] dark:text-white placeholder:text-black/45 dark:placeholder:text-white/45 outline-none focus:border-[#FF5A36]"
@@ -627,7 +631,7 @@ export default function VenueModal({
                       <input
                         type="email"
                         required
-                        placeholder="Email address *"
+                        placeholder={t('Email address *')}
                         value={customerEmail}
                         onChange={(e) => setCustomerEmail(e.target.value)}
                         className="w-full rounded-xl border border-black/20 dark:border-white/20 bg-[#FAFAFA] dark:bg-[#141416] px-3.5 py-2.5 text-xs font-semibold text-[#0B0B0C] dark:text-white placeholder:text-black/45 dark:placeholder:text-white/45 outline-none focus:border-[#FF5A36]"
@@ -640,7 +644,7 @@ export default function VenueModal({
 
             {errorMsg && (
               <p className="text-xs font-bold text-red-600 dark:text-red-400">
-                {errorMsg}
+                {tData(errorMsg)}
               </p>
             )}
 
@@ -648,12 +652,13 @@ export default function VenueModal({
             <div className="flex flex-col gap-3 rounded-2xl border border-black/12 dark:border-[#FF5A36]/35 bg-[#FFF2EF] dark:bg-[#1C1C20] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-semibold text-black/70 dark:text-white/75">
-                  {totalHours} hr{totalHours > 1 ? 's' : ''} × {courtCount} court
-                  {courtCount > 1 ? 's' : ''} · {money(venue.price)}/hr
+                  {totalHours === 1 ? t('1 hr') : t('{n} hrs', { n: totalHours })} ×{' '}
+                  {courtCount === 1 ? t('1 court') : t('{n} courts', { n: courtCount })} ·{' '}
+                  {t('{price}/hr', { price: money(venue.price) })}
                 </p>
                 <div className="mt-0.5 flex items-baseline gap-2">
                   <span className="text-sm font-black text-[#0B0B0C] dark:text-white">
-                    Total Fee:
+                    {t('Total Fee:')}
                   </span>
                   <span className="text-xl font-black text-[#D93814] dark:text-[#FF6B4A]">
                     {money(totalPrice)}
@@ -667,10 +672,10 @@ export default function VenueModal({
                 className="w-full sm:w-auto rounded-xl bg-[#FF5A36] px-7 py-3.5 text-xs sm:text-sm font-black text-white shadow-lg shadow-[#FF5A36]/25 transition hover:bg-[#E54724] disabled:bg-black/15 disabled:text-black/50 dark:disabled:bg-white/12 dark:disabled:text-white/55 disabled:shadow-none disabled:cursor-not-allowed"
               >
                 {submitting
-                  ? 'Processing...'
+                  ? t('Processing...')
                   : !isFormValid && !user
-                  ? `Enter Name & Email to Book (${money(totalPrice)})`
-                  : `Confirm Booking (${money(totalPrice)})`}
+                  ? t('Enter Name & Email to Book ({price})', { price: money(totalPrice) })
+                  : t('Confirm Booking ({price})', { price: money(totalPrice) })}
               </button>
             </div>
           </form>

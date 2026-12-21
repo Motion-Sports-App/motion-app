@@ -31,6 +31,7 @@ import {
   Wind,
   Zap,
 } from 'lucide-react';
+import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
 import { venueService } from '@/lib/services/venueService';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
@@ -69,6 +70,17 @@ const dateLabel = (d: Date) => {
   const day = String(d.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
+
+// Filter values stay in English to match the database; only the labels are translated.
+const AREAS = [
+  'Phaya Thai',
+  'Sukhumvit',
+  'Chatuchak',
+  'Rama 9',
+  'Bang Na',
+  'Thong Lo',
+  'Salaya',
+] as const;
 
 type ActiveView =
   | 'home'
@@ -114,6 +126,7 @@ function getInitialPartnerMode(): 'venue_form' | 'coach_form' | 'apply_venue' {
 }
 
 export default function Home() {
+  const { t, tData, tBooking } = useLanguage();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -427,7 +440,9 @@ export default function Home() {
       const haystack =
         `${v.name || ''} ${v.sport || ''} ${v.area || ''} ${facilitiesList}`.toLowerCase();
 
-      const queryMatch = !q || haystack.includes(q);
+      // Let people search in the displayed language as well as English
+      const localized = `${tData(v.sport)} ${tData(v.area)}`.toLowerCase();
+      const queryMatch = !q || haystack.includes(q) || localized.includes(q);
       const areaMatch =
         area === 'Anywhere in Bangkok' ||
         (v.area && v.area.toLowerCase().includes(area.toLowerCase()));
@@ -461,7 +476,7 @@ export default function Home() {
       return [...matches].sort((a, b) => (b.price || 0) - (a.price || 0));
     }
     return matches;
-  }, [venues, activeSport, query, area, maxPrice, quickTag, favoriteVenueIds, sortBy]);
+  }, [venues, activeSport, query, area, maxPrice, quickTag, favoriteVenueIds, sortBy, tData]);
 
   // Attach exact resolved coordinates (falling back immediately to DB/URL/area coords)
   const mappedVenues = useMemo(() => {
@@ -594,8 +609,8 @@ export default function Home() {
       zIndexOffset: 900,
     })
       .addTo(map)
-      .bindTooltip('You are here', { direction: 'top', offset: [0, -8] });
-  }, [mapReady, deviceCoords]);
+      .bindTooltip(t('You are here'), { direction: 'top', offset: [0, -8] });
+  }, [mapReady, deviceCoords, t]);
 
   // Render venue price pins and pinpoint the selected venue
   useEffect(() => {
@@ -802,15 +817,15 @@ export default function Home() {
       <div className="sticky top-0 z-40 transition-colors">
         {/* DARK TOP ANNOUNCEMENT BAR */}
         <div className="bg-[#0B0B0C] text-white px-4 py-2 text-center text-[10px] sm:text-[11px] font-bold uppercase tracking-[.16em] border-b border-white/10">
-          <span>FIND YOUR COURT. BOOK YOUR COACH.</span>
+          <span>{t('FIND YOUR COURT. BOOK YOUR COACH.')}</span>
           <span className="mx-2 text-[#FF5A36]">✳</span>
-          <span>120+ VENUES ACROSS BANGKOK</span>
+          <span>{t('120+ VENUES ACROSS BANGKOK')}</span>
           <button
             type="button"
             onClick={() => handleNavigate('explore')}
             className="btn-text-bounce ml-2.5 inline-flex items-center gap-0.5 font-extrabold text-[#FF5A36] hover:text-[#ff7b5e]"
           >
-            Explore the city <ArrowUpRight size={12} />
+            {t('Explore the city')} <ArrowUpRight size={12} />
           </button>
         </div>
 
@@ -858,7 +873,7 @@ export default function Home() {
       ) : activeView === 'profile' ? (
         authLoading ? (
           <div className="mx-auto min-h-[70vh] max-w-4xl px-5 py-16 text-center text-sm font-bold text-black/50 dark:text-white/60">
-            Loading profile...
+            {t('Loading profile...')}
           </div>
         ) : user ? (
           <ProfileView
@@ -943,7 +958,7 @@ export default function Home() {
           <section className="relative overflow-hidden bg-[#0B0B0C] text-white">
             <img
               src={DEFAULT_VENUE_IMAGE}
-              alt="Badminton player on court"
+              alt={t('Badminton player on court')}
               className="absolute inset-0 h-full w-full object-cover object-right opacity-55"
             />
             <div
@@ -958,18 +973,17 @@ export default function Home() {
             <div className="relative z-10 mx-auto max-w-7xl px-5 pb-12 pt-12 sm:pt-16 lg:px-8 lg:pb-16 lg:pt-20">
               <div className="max-w-2xl">
                 <p className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-[.22em] text-[#FF5A36]">
-                  <Sparkles size={13} /> ONE HOME FOR EVERY RALLY
+                  <Sparkles size={13} /> {t('ONE HOME FOR EVERY RALLY')}
                 </p>
 
                 <h1 className="mt-4 text-[clamp(2.8rem,6.5vw,5.1rem)] font-black uppercase leading-[.93] tracking-[-.04em] text-white">
-                  FIND YOUR COURT.
+                  {t('FIND YOUR COURT.')}
                   <br />
-                  LOCK YOUR SESSION.
+                  {t('LOCK YOUR SESSION.')}
                 </h1>
 
                 <p className="mt-5 max-w-lg text-sm leading-6 text-white/75 sm:text-base">
-                  Real-time court availability, verified coaches, and instant PromptPay
-                  booking across Bangkok.
+                  {t('Real-time court availability, verified coaches, and instant PromptPay booking across Bangkok.')}
                 </p>
 
                 <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -978,14 +992,14 @@ export default function Home() {
                     onClick={() => handleNavigate('explore')}
                     className="rounded-xl bg-[#FF5A36] px-6 py-3.5 text-xs font-extrabold text-white shadow-lg shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
                   >
-                    Book a court
+                    {t('Book a court')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleNavigate('explore')}
                     className="rounded-xl border border-white/25 bg-black/35 px-6 py-3.5 text-xs font-extrabold text-white backdrop-blur-sm transition hover:border-white hover:bg-white/10"
                   >
-                    Explore courts
+                    {t('Explore courts')}
                   </button>
                 </div>
               </div>
@@ -998,7 +1012,7 @@ export default function Home() {
                       <Activity size={16} className="shrink-0 text-[#FF5A36]" />
                       <div className="min-w-0 flex-1">
                         <span className="block text-[9px] font-black uppercase tracking-wider text-black/45">
-                          SPORT
+                          {t('SPORT')}
                         </span>
                         <select
                           value={activeSport}
@@ -1007,7 +1021,7 @@ export default function Home() {
                         >
                           {SPORTS_LIST.map((s) => (
                             <option key={s.name} value={s.name}>
-                              {s.name}
+                              {tData(s.name)}
                             </option>
                           ))}
                         </select>
@@ -1018,21 +1032,19 @@ export default function Home() {
                       <MapPin size={16} className="shrink-0 text-black/45" />
                       <div className="min-w-0 flex-1">
                         <span className="block text-[9px] font-black uppercase tracking-wider text-black/45">
-                          AREA
+                          {t('AREA')}
                         </span>
                         <select
                           value={area}
                           onChange={(e) => setArea(e.target.value)}
                           className="w-full bg-transparent text-xs font-extrabold text-[#0B0B0C] outline-none"
                         >
-                          <option value="Anywhere in Bangkok">All Bangkok</option>
-                          <option>Phaya Thai</option>
-                          <option>Sukhumvit</option>
-                          <option>Chatuchak</option>
-                          <option>Rama 9</option>
-                          <option>Bang Na</option>
-                          <option>Thong Lo</option>
-                          <option>Salaya</option>
+                          <option value="Anywhere in Bangkok">{t('All Bangkok')}</option>
+                          {AREAS.map((a) => (
+                            <option key={a} value={a}>
+                              {t(a)}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </label>
@@ -1041,17 +1053,17 @@ export default function Home() {
                       <Calendar size={16} className="shrink-0 text-black/45" />
                       <div className="min-w-0 flex-1">
                         <span className="block text-[9px] font-black uppercase tracking-wider text-black/45">
-                          DATE &amp; TIME
+                          {t('DATE & TIME')}
                         </span>
                         <select
                           value={heroTimeWindow}
                           onChange={(e) => setHeroTimeWindow(e.target.value)}
                           className="w-full bg-transparent text-xs font-extrabold text-[#0B0B0C] outline-none"
                         >
-                          <option value="18:00 - 20:00">Today · 18:00 - 20:00</option>
-                          <option value="20:00 - 22:00">Today · 20:00 - 22:00</option>
-                          <option value="09:00 - 12:00">Tomorrow · Morning</option>
-                          <option value="17:00 - 21:00">Tomorrow · Evening</option>
+                          <option value="18:00 - 20:00">{t('Today')} · 18:00 - 20:00</option>
+                          <option value="20:00 - 22:00">{t('Today')} · 20:00 - 22:00</option>
+                          <option value="09:00 - 12:00">{t('Tomorrow')} · {t('Morning')}</option>
+                          <option value="17:00 - 21:00">{t('Tomorrow')} · {t('Evening')}</option>
                         </select>
                       </div>
                     </label>
@@ -1059,7 +1071,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => handleNavigate('explore')}
-                      aria-label="Search courts"
+                      aria-label={t('Search courts')}
                       className="grid h-11 w-full sm:w-11 place-items-center rounded-xl bg-[#FF5A36] text-white shadow-md shadow-[#FF5A36]/30 transition hover:bg-[#E54724]"
                     >
                       <Search size={18} strokeWidth={2.5} />
@@ -1069,11 +1081,11 @@ export default function Home() {
                   <div className="mt-3 flex flex-wrap items-center gap-5 text-[11px] font-semibold text-white/70">
                     <span className="inline-flex items-center gap-1.5">
                       <ShieldCheck size={14} className="text-[#FF5A36]" />
-                      Secure PromptPay
+                      {t('Secure PromptPay')}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <Zap size={14} className="text-[#FF5A36]" />
-                      Instant confirmation. Zero hassle.
+                      {t('Instant confirmation. Zero hassle.')}
                     </span>
                   </div>
                 </div>
@@ -1088,11 +1100,11 @@ export default function Home() {
                       <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#FF5A36] shadow-[0_0_8px_#FF5A36]" />
                       <div>
                         <p className="text-xs font-extrabold text-white">
-                          Available Now at {featuredVenue.name} •{' '}
-                          {money(featuredVenue.price)}/hr
+                          {t('Available Now at {name}', { name: featuredVenue.name })} •{' '}
+                          {t('{price}/hr', { price: money(featuredVenue.price) })}
                         </p>
                         <p className="mt-0.5 text-[11px] text-white/60">
-                          Your next rally is one booking away.
+                          {t('Your next rally is one booking away.')}
                         </p>
                       </div>
                     </div>
@@ -1115,17 +1127,18 @@ export default function Home() {
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
                 <div>
                   <h2 className="text-3xl font-black tracking-[-.04em] text-[#0B0B0C] dark:text-white sm:text-4xl">
-                    Your city. Your court.
+                    {t('Your city. Your court.')}
                   </h2>
                   <p className="mt-1 text-xs font-medium text-black/50 dark:text-white/60">
-                    {mappedVenues.length} courts available today in Bangkok · Find your
-                    next favourite.
+                    {t('{n} courts available today in Bangkok · Find your next favourite.', {
+                      n: mappedVenues.length,
+                    })}
                   </p>
                 </div>
 
                 <div className="inline-flex items-center gap-2 self-start sm:self-auto text-xs font-semibold text-black/60 dark:text-white/65">
                   <span className="h-2 w-2 rounded-full bg-[#FF5A36]" />
-                  Availability updated live
+                  {t('Availability updated live')}
                 </div>
               </div>
 
@@ -1139,7 +1152,7 @@ export default function Home() {
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search venues or neighborhoods"
+                    placeholder={t('Search venues or neighborhoods')}
                     className="min-w-0 flex-1 bg-transparent text-xs font-medium text-[#0B0B0C] dark:text-white placeholder:text-black/40 dark:placeholder:text-white/40 outline-none"
                   />
                 </label>
@@ -1153,7 +1166,7 @@ export default function Home() {
                   >
                     {SPORTS_LIST.map((s) => (
                       <option key={s.name} value={s.name}>
-                        {s.name}
+                        {tData(s.name)}
                       </option>
                     ))}
                   </select>
@@ -1166,10 +1179,10 @@ export default function Home() {
                     onChange={(e) => setHeroTimeWindow(e.target.value)}
                     className="bg-transparent outline-none"
                   >
-                    <option value="18:00 - 20:00">Today · 18:00–20:00</option>
-                    <option value="20:00 - 22:00">Today · 20:00–22:00</option>
-                    <option value="09:00 - 12:00">Tomorrow · 09:00–12:00</option>
-                    <option value="17:00 - 21:00">Tomorrow · 17:00–21:00</option>
+                    <option value="18:00 - 20:00">{t('Today')} · 18:00–20:00</option>
+                    <option value="20:00 - 22:00">{t('Today')} · 20:00–22:00</option>
+                    <option value="09:00 - 12:00">{t('Tomorrow')} · 09:00–12:00</option>
+                    <option value="17:00 - 21:00">{t('Tomorrow')} · 17:00–21:00</option>
                   </select>
                 </label>
 
@@ -1183,7 +1196,7 @@ export default function Home() {
                   }`}
                 >
                   <SlidersHorizontal size={14} />
-                  All filters
+                  {t('All filters')}
                   <ChevronDown
                     size={13}
                     className={`transition-transform ${showFilters ? 'rotate-180' : ''}`}
@@ -1195,7 +1208,7 @@ export default function Home() {
                   onClick={() => handleNavigate('explore')}
                   className="rounded-xl bg-[#0B0B0C] dark:bg-[#FF5A36] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-black/85 dark:hover:bg-[#E54724]"
                 >
-                  Search
+                  {t('Search')}
                 </button>
               </div>
 
@@ -1222,7 +1235,7 @@ export default function Home() {
                         }`}
                       >
                         <Icon size={12} />
-                        {label}
+                        {tData(label)}
                       </button>
                     );
                   })}
@@ -1233,7 +1246,7 @@ export default function Home() {
                       onClick={handleResetFilters}
                       className="btn-text-bounce ml-1 text-[11px] font-bold text-[#FF5A36] underline"
                     >
-                      Clear all
+                      {t('Clear all')}
                     </button>
                   )}
                 </div>
@@ -1248,9 +1261,9 @@ export default function Home() {
                     }
                     className="bg-transparent outline-none"
                   >
-                    <option value="price-asc">Price: low to high</option>
-                    <option value="price-desc">Price: high to low</option>
-                    <option value="recommended">Recommended</option>
+                    <option value="price-asc">{t('Price: low to high')}</option>
+                    <option value="price-desc">{t('Price: high to low')}</option>
+                    <option value="recommended">{t('Recommended')}</option>
                   </select>
                 </label>
               </div>
@@ -1266,14 +1279,12 @@ export default function Home() {
                         onChange={(e) => setArea(e.target.value)}
                         className="w-full bg-transparent font-bold text-[#0B0B0C] dark:text-white outline-none"
                       >
-                        <option>Anywhere in Bangkok</option>
-                        <option>Phaya Thai</option>
-                        <option>Sukhumvit</option>
-                        <option>Chatuchak</option>
-                        <option>Rama 9</option>
-                        <option>Bang Na</option>
-                        <option>Thong Lo</option>
-                        <option>Salaya</option>
+                        <option value="Anywhere in Bangkok">{t('Anywhere in Bangkok')}</option>
+                        {AREAS.map((a) => (
+                          <option key={a} value={a}>
+                            {t(a)}
+                          </option>
+                        ))}
                       </select>
                     </label>
 
@@ -1284,10 +1295,10 @@ export default function Home() {
                         onChange={(e) => setMaxPrice(e.target.value)}
                         className="w-full bg-transparent font-bold text-[#0B0B0C] dark:text-white outline-none"
                       >
-                        <option>Any price</option>
-                        <option value="250">Up to ฿250 / hr</option>
-                        <option value="500">Up to ฿500 / hr</option>
-                        <option value="1000">Up to ฿1,000 / hr</option>
+                        <option value="Any price">{t('Any price')}</option>
+                        <option value="250">{t('Up to {price} / hr', { price: '฿250' })}</option>
+                        <option value="500">{t('Up to {price} / hr', { price: '฿500' })}</option>
+                        <option value="1000">{t('Up to {price} / hr', { price: '฿1,000' })}</option>
                       </select>
                     </label>
                   </div>
@@ -1303,7 +1314,7 @@ export default function Home() {
                             : 'bg-white dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white border border-black/15 dark:border-white/15 hover:border-[#FF5A36]'
                         }`}
                       >
-                        {s.icon} {s.name}
+                        {s.icon} {tData(s.name)}
                       </button>
                     ))}
                   </div>
@@ -1313,7 +1324,7 @@ export default function Home() {
               {/* SPLIT-SCREEN FIGMA LAYOUT: VENUES LIST (LEFT) + INTERACTIVE MAP (RIGHT) */}
               {loading ? (
                 <div className="mt-12 text-center text-sm font-bold text-black/50 dark:text-white/60">
-                  Loading courts from database...
+                  {t('Loading courts from database...')}
                 </div>
               ) : (
                 <div
@@ -1329,10 +1340,10 @@ export default function Home() {
                       <div className="flex items-baseline justify-between">
                         <div>
                           <h3 className="text-base font-black tracking-tight text-[#0B0B0C] dark:text-white">
-                            Venues in this area
+                            {t('Venues in this area')}
                           </h3>
                           <p className="mt-0.5 text-[11px] font-medium text-black/50 dark:text-white/55">
-                            {mappedVenues.length} venues shown · Hourly rates in THB
+                            {t('{n} venues shown · Hourly rates in THB', { n: mappedVenues.length })}
                           </p>
                         </div>
 
@@ -1342,7 +1353,7 @@ export default function Home() {
                             onClick={() => setMapBoundsFilter(null)}
                             className="btn-text-bounce text-[11px] font-bold text-[#FF5A36] underline"
                           >
-                            Show all areas
+                            {t('Show all areas')}
                           </button>
                         )}
                       </div>
@@ -1351,14 +1362,14 @@ export default function Home() {
                         <div className="mt-4 rounded-2xl border border-dashed border-black/20 dark:border-white/15 bg-white dark:bg-[#141416] p-10 text-center">
                           <p className="text-2xl">🔎</p>
                           <h4 className="mt-2 text-base font-black text-[#0B0B0C] dark:text-white">
-                            No courts found
+                            {t('No courts found')}
                           </h4>
                           <button
                             type="button"
                             onClick={handleResetFilters}
                             className="mt-4 rounded-full bg-[#FF5A36] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#E54724]"
                           >
-                            Reset filters
+                            {t('Reset filters')}
                           </button>
                         </div>
                       ) : (
@@ -1372,8 +1383,8 @@ export default function Home() {
                               (venue as any).reviews || (venue as any).reviewCount || 128;
                             const facilitiesSnippet =
                               Array.isArray(venue.facilities) && venue.facilities.length > 0
-                                ? venue.facilities.slice(0, 2).join(' · ')
-                                : 'A/C · Instant Booking';
+                                ? venue.facilities.slice(0, 2).map(tData).join(' · ')
+                                : t('A/C · Instant Booking');
 
                             return (
                               <div
@@ -1413,8 +1424,8 @@ export default function Home() {
                                       type="button"
                                       aria-label={
                                         isFav
-                                          ? 'Remove from favourites'
-                                          : 'Save to favourites'
+                                          ? t('Remove from favourites')
+                                          : t('Save to favourites')
                                       }
                                       onClick={(e) => {
                                         e.stopPropagation();
@@ -1439,12 +1450,12 @@ export default function Home() {
                                       {rating}
                                     </span>
                                     <span className="text-black/45 dark:text-white/45">
-                                      ({reviewCount} reviews) · {venue.area || 'Bangkok'}
+                                      {t('({n} reviews)', { n: reviewCount })} · {tData(venue.area || 'Bangkok')}
                                     </span>
                                   </p>
 
                                   <p className="mt-0.5 truncate text-[11px] text-black/50 dark:text-white/55">
-                                    {venue.sport} · {facilitiesSnippet}
+                                    {tData(venue.sport)} · {facilitiesSnippet}
                                   </p>
 
                                   <div className="mt-2.5 flex items-center justify-between gap-2">
@@ -1452,7 +1463,7 @@ export default function Home() {
                                       {money(venue.price)}
                                       <span className="text-[11px] font-medium text-black/45 dark:text-white/45">
                                         {' '}
-                                        / hr
+                                        {t('/ hr')}
                                       </span>
                                     </p>
 
@@ -1468,7 +1479,7 @@ export default function Home() {
                                           : 'border border-black/15 dark:border-white/20 bg-white dark:bg-[#0B0B0C] text-[#0B0B0C] dark:text-white hover:border-[#0B0B0C] dark:hover:border-[#FF5A36]'
                                       }`}
                                     >
-                                      Book court
+                                      {t('Book court')}
                                     </button>
                                   </div>
                                 </div>
@@ -1493,8 +1504,8 @@ export default function Home() {
                       >
                         <Search size={13} className="text-[#FF5A36]" />
                         {mapMoved || !mapBoundsFilter
-                          ? 'Search this area'
-                          : 'Area updated'}
+                          ? t('Search this area')
+                          : t('Area updated')}
                       </button>
                     </div>
 
@@ -1503,8 +1514,8 @@ export default function Home() {
                       <button
                         type="button"
                         onClick={() => setMapExpanded((prev) => !prev)}
-                        title={mapExpanded ? 'Show venue list' : 'Expand map'}
-                        aria-label={mapExpanded ? 'Show venue list' : 'Expand map'}
+                        title={mapExpanded ? t('Show venue list') : t('Expand map')}
+                        aria-label={mapExpanded ? t('Show venue list') : t('Expand map')}
                         className="grid h-9 w-9 place-items-center rounded-xl border border-black/12 bg-white text-[#0B0B0C] shadow-md transition hover:bg-black/5"
                       >
                         {mapExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
@@ -1514,7 +1525,7 @@ export default function Home() {
                         <button
                           type="button"
                           onClick={() => mapInstanceRef.current?.zoomIn()}
-                          aria-label="Zoom in"
+                          aria-label={t('Zoom in')}
                           className="grid h-9 w-9 place-items-center border-b border-black/10 text-[#0B0B0C] hover:bg-black/5"
                         >
                           <Plus size={15} />
@@ -1522,7 +1533,7 @@ export default function Home() {
                         <button
                           type="button"
                           onClick={() => mapInstanceRef.current?.zoomOut()}
-                          aria-label="Zoom out"
+                          aria-label={t('Zoom out')}
                           className="grid h-9 w-9 place-items-center border-b border-black/10 text-[#0B0B0C] hover:bg-black/5"
                         >
                           <Minus size={15} />
@@ -1530,8 +1541,8 @@ export default function Home() {
                         <button
                           type="button"
                           onClick={handleRecenterDevice}
-                          title="Center on my current device location"
-                          aria-label="Center on my current device location"
+                          title={t('Center on my current device location')}
+                          aria-label={t('Center on my current device location')}
                           className="grid h-9 w-9 place-items-center text-[#FF5A36] hover:bg-black/5"
                         >
                           <Crosshair size={15} />
@@ -1553,10 +1564,11 @@ export default function Home() {
                           <p className="mt-0.5 text-[11px] font-medium text-black/55">
                             <span className="text-[#FF5A36]">★</span>{' '}
                             {(focusedItem.venue as any).rating || '4.9'} ·{' '}
-                            {focusedItem.venue.area || 'Bangkok'}
+                            {tData(focusedItem.venue.area || 'Bangkok')}
                           </p>
                           <p className="mt-1 text-[11px] font-extrabold text-[#FF5A36]">
-                            {money(focusedItem.venue.price)}/hr · Available today
+                            {t('{price}/hr', { price: money(focusedItem.venue.price) })} ·{' '}
+                            {t('Available today')}
                           </p>
                         </div>
                         <ArrowUpRight
@@ -1576,10 +1588,10 @@ export default function Home() {
             <div className="mx-auto max-w-7xl px-5 lg:px-8">
               <div className="max-w-xl">
                 <p className="text-[11px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
-                  HOW MOTION WORKS
+                  {t('HOW MOTION WORKS')}
                 </p>
                 <h2 className="mt-2 text-3xl font-black tracking-[-.04em] text-[#0B0B0C] dark:text-white sm:text-4xl">
-                  From idea to first serve in 30 seconds.
+                  {t('From idea to first serve in 30 seconds.')}
                 </h2>
               </div>
 
@@ -1587,18 +1599,18 @@ export default function Home() {
                 {[
                   {
                     step: '01',
-                    title: 'Search & Compare',
-                    desc: 'Filter Bangkok venues by sport, area, hourly rate, air conditioning, and live court availability.',
+                    title: t('Search & Compare'),
+                    desc: t('Filter Bangkok venues by sport, area, hourly rate, air conditioning, and live court availability.'),
                   },
                   {
                     step: '02',
-                    title: 'Pick Your Slot',
-                    desc: 'Choose your date, multi-hour time window, and number of courts with real-time slot locking.',
+                    title: t('Pick Your Slot'),
+                    desc: t('Choose your date, multi-hour time window, and number of courts with real-time slot locking.'),
                   },
                   {
                     step: '03',
-                    title: 'Play & Earn',
-                    desc: 'Confirm in seconds with PromptPay, invite teammates on Motion Feed, and earn reward points.',
+                    title: t('Play & Earn'),
+                    desc: t('Confirm in seconds with PromptPay, invite teammates on Motion Feed, and earn reward points.'),
                   },
                 ].map((item) => (
                   <div
@@ -1622,10 +1634,10 @@ export default function Home() {
               <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-black/10 dark:border-white/10 bg-[#0B0B0C] px-6 py-6 text-white sm:flex-row sm:items-center sm:px-8">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
-                    OWN A COURT IN BANGKOK?
+                    {t('OWN A COURT IN BANGKOK?')}
                   </p>
                   <h3 className="mt-1 text-xl font-black tracking-tight text-white">
-                    Fill off-peak hours and automate every booking.
+                    {t('Fill off-peak hours and automate every booking.')}
                   </h3>
                 </div>
                 <button
@@ -1633,7 +1645,7 @@ export default function Home() {
                   onClick={handleForVenuesOpen}
                   className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#FF5A36] px-5 py-3 text-xs font-extrabold text-white shadow-md shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
                 >
-                  Grow your venue <ArrowRight size={14} />
+                  {t('Grow your venue')} <ArrowRight size={14} />
                 </button>
               </div>
             </div>
@@ -1644,10 +1656,10 @@ export default function Home() {
             <div className="mx-auto max-w-7xl px-5 lg:px-8">
               <div className="max-w-xl">
                 <p className="text-[11px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
-                  WHY MOTION
+                  {t('WHY MOTION')}
                 </p>
                 <h2 className="mt-2 text-3xl font-black tracking-[-.04em] text-white sm:text-4xl">
-                  Built for the way Bangkok plays.
+                  {t('Built for the way Bangkok plays.')}
                 </h2>
               </div>
 
@@ -1655,33 +1667,33 @@ export default function Home() {
                 {[
                   {
                     icon: Clock,
-                    title: 'Live Availability',
-                    desc: 'See exact open courts by the hour. No more waiting for LINE replies or double bookings.',
+                    title: t('Live Availability'),
+                    desc: t('See exact open courts by the hour. No more waiting for LINE replies or double bookings.'),
                   },
                   {
                     icon: ShieldCheck,
-                    title: 'Instant PromptPay',
-                    desc: 'Fast, transparent THB pricing with instant confirmation and clear cancellation records.',
+                    title: t('Instant PromptPay'),
+                    desc: t('Fast, transparent THB pricing with instant confirmation and clear cancellation records.'),
                   },
                   {
                     icon: MapPin,
-                    title: 'Verified Venues',
-                    desc: 'Curated indoor A/C and outdoor courts across Sukhumvit, Ari, Bang Na, Rama 9, and Salaya.',
+                    title: t('Verified Venues'),
+                    desc: t('Curated indoor A/C and outdoor courts across Sukhumvit, Ari, Bang Na, Rama 9, and Salaya.'),
                   },
                   {
                     icon: Users,
-                    title: 'Find Players Fast',
-                    desc: 'Short a partner for doubles? Post your booked court to Motion Feed and fill spots in minutes.',
+                    title: t('Find Players Fast'),
+                    desc: t('Short a partner for doubles? Post your booked court to Motion Feed and fill spots in minutes.'),
                   },
                   {
                     icon: Award,
-                    title: 'Certified Coaches',
-                    desc: 'Browse verified Bangkok coaches by sport, level, and location to level up your rally.',
+                    title: t('Certified Coaches'),
+                    desc: t('Browse verified Bangkok coaches by sport, level, and location to level up your rally.'),
                   },
                   {
                     icon: Trophy,
-                    title: 'Motion Points',
-                    desc: 'Earn points automatically on every confirmed court booking and track your game history.',
+                    title: t('Motion Points'),
+                    desc: t('Earn points automatically on every confirmed court booking and track your game history.'),
                   },
                 ].map(({ icon: Icon, title, desc }) => (
                   <div
@@ -1704,14 +1716,13 @@ export default function Home() {
             <div className="mx-auto max-w-7xl px-5 lg:px-8">
               <div className="max-w-2xl">
                 <p className="text-[11px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
-                  FOR VENUES &amp; COACHES
+                  {t('FOR VENUES & COACHES')}
                 </p>
                 <h2 className="mt-2 text-3xl font-black tracking-[-.04em] text-white sm:text-4xl">
-                  Built for the people who run the game.
+                  {t('Built for the people who run the game.')}
                 </h2>
                 <p className="mt-3 text-sm leading-6 text-white/65">
-                  Zero upfront fees. Manage courts, fill off-peak slots, and connect with
-                  Bangkok&apos;s most active players — all from one clean dashboard.
+                  {t('Zero upfront fees. Manage courts, fill off-peak slots, and connect with Bangkok\'s most active players — all from one clean dashboard.')}
                 </p>
               </div>
 
@@ -1724,16 +1735,15 @@ export default function Home() {
                         <Building2 size={18} />
                       </span>
                       <span className="text-[11px] font-black uppercase tracking-[.18em] text-[#FF5A36]">
-                        PARTNER VENUES
+                        {t('PARTNER VENUES')}
                       </span>
                     </div>
 
                     <h3 className="mt-5 text-2xl font-black tracking-tight text-white">
-                      List your courts on Motion
+                      {t('List your courts on Motion')}
                     </h3>
                     <p className="mt-2 text-xs leading-5 text-white/65">
-                      Stop losing bookings to missed LINE messages. Fill empty afternoon
-                      hours, accept instant PromptPay, and get paid out automatically.
+                      {t('Stop losing bookings to missed LINE messages. Fill empty afternoon hours, accept instant PromptPay, and get paid out automatically.')}
                     </p>
 
                     <ul className="mt-5 space-y-2.5 text-xs font-semibold text-white/80">
@@ -1747,7 +1757,7 @@ export default function Home() {
                           <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[#FF5A36]/20 text-[#FF5A36]">
                             <Check size={11} strokeWidth={3} />
                           </span>
-                          {item}
+                          {tData(item)}
                         </li>
                       ))}
                     </ul>
@@ -1758,7 +1768,7 @@ export default function Home() {
                     onClick={handleForVenuesOpen}
                     className="mt-7 inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#FF5A36] px-6 py-3.5 text-xs font-extrabold text-white shadow-lg shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
                   >
-                    Register your venue <ArrowRight size={14} />
+                    {t('Register your venue')} <ArrowRight size={14} />
                   </button>
                 </div>
 
@@ -1770,17 +1780,15 @@ export default function Home() {
                         <UserCheck size={18} />
                       </span>
                       <span className="text-[11px] font-black uppercase tracking-[.18em] text-white/70">
-                        COACHING PARTNERS
+                        {t('COACHING PARTNERS')}
                       </span>
                     </div>
 
                     <h3 className="mt-5 text-2xl font-black tracking-tight text-white">
-                      Grow your coaching business
+                      {t('Grow your coaching business')}
                     </h3>
                     <p className="mt-2 text-xs leading-5 text-white/65">
-                      Get discovered by players actively booking courts across Bangkok.
-                      Publish your profile, set your rates, and manage private or group
-                      sessions.
+                      {t('Get discovered by players actively booking courts across Bangkok. Publish your profile, set your rates, and manage private or group sessions.')}
                     </p>
 
                     <ul className="mt-5 space-y-2.5 text-xs font-semibold text-white/80">
@@ -1794,7 +1802,7 @@ export default function Home() {
                           <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/15 text-white">
                             <Check size={11} strokeWidth={3} />
                           </span>
-                          {item}
+                          {tData(item)}
                         </li>
                       ))}
                     </ul>
@@ -1805,7 +1813,7 @@ export default function Home() {
                     onClick={handleForCoachesOpen}
                     className="mt-7 inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-white/25 bg-transparent px-6 py-3.5 text-xs font-extrabold text-white transition hover:border-white hover:bg-white/10"
                   >
-                    Join as a coach <ArrowRight size={14} />
+                    {t('Join as a coach')} <ArrowRight size={14} />
                   </button>
                 </div>
               </div>
@@ -1823,14 +1831,13 @@ export default function Home() {
             />
             <div className="relative z-10 mx-auto max-w-3xl px-5">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF5A36]/40 bg-[#FF5A36]/15 px-3.5 py-1 text-[10px] font-black uppercase tracking-[.2em] text-[#FF5A36]">
-                READY TO PLAY?
+                {t('READY TO PLAY?')}
               </span>
               <h2 className="mt-5 text-[clamp(2.4rem,6vw,4.4rem)] font-black uppercase leading-[.95] tracking-[-.04em] text-white">
-                YOUR COURT IS WAITING.
+                {t('YOUR COURT IS WAITING.')}
               </h2>
               <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-white/65">
-                Pick your sport, choose a Bangkok venue, and lock in your slot in under
-                30 seconds.
+                {t('Pick your sport, choose a Bangkok venue, and lock in your slot in under 30 seconds.')}
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <button
@@ -1838,14 +1845,14 @@ export default function Home() {
                   onClick={() => handleNavigate('explore')}
                   className="inline-flex items-center gap-2 rounded-xl bg-[#FF5A36] px-6 py-3.5 text-xs font-extrabold text-white shadow-lg shadow-[#FF5A36]/30 transition hover:bg-[#E54724]"
                 >
-                  Book a court <ArrowRight size={14} />
+                  {t('Book a court')} <ArrowRight size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={handleFindPlayersOpen}
                   className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/5 px-6 py-3.5 text-xs font-extrabold text-white transition hover:border-white hover:bg-white/10"
                 >
-                  Find players
+                  {t('Find players')}
                 </button>
               </div>
             </div>
@@ -1866,19 +1873,18 @@ export default function Home() {
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-[#FF5A36] text-white">
                   <Zap size={16} fill="currentColor" />
                 </span>
-                <span className="text-xl font-black tracking-[-.06em] text-white">
+                <span lang="en" className="text-xl font-black tracking-[-.06em] text-white">
                   motion<span className="text-[#FF5A36]">.</span>
                 </span>
               </button>
               <p className="mt-3 max-w-xs text-xs leading-5 text-white/55">
-                Bangkok&apos;s home for booking courts, finding verified coaches, and
-                locking in your next rally.
+                {t('Bangkok\'s home for booking courts, finding verified coaches, and locking in your next rally.')}
               </p>
             </div>
 
             <div>
               <p className="text-[10px] font-black uppercase tracking-[.18em] text-white/45">
-                PLAY
+                {t('PLAY')}
               </p>
               <ul className="mt-3 space-y-2 text-xs font-semibold text-white/75">
                 <li>
@@ -1887,7 +1893,7 @@ export default function Home() {
                     onClick={() => handleNavigate('explore')}
                     className="hover:text-[#FF5A36] transition"
                   >
-                    Explore courts
+                    {t('Explore courts')}
                   </button>
                 </li>
                 <li>
@@ -1896,7 +1902,7 @@ export default function Home() {
                     onClick={handleFindPlayersOpen}
                     className="hover:text-[#FF5A36] transition"
                   >
-                    Find players
+                    {t('Find players')}
                   </button>
                 </li>
                 <li>
@@ -1905,7 +1911,7 @@ export default function Home() {
                     onClick={handleCoachesOpen}
                     className="hover:text-[#FF5A36] transition"
                   >
-                    Coaches
+                    {t('Coaches')}
                   </button>
                 </li>
                 <li>
@@ -1914,7 +1920,7 @@ export default function Home() {
                     onClick={handleBookingsOpen}
                     className="hover:text-[#FF5A36] transition"
                   >
-                    My bookings
+                    {t('My bookings')}
                   </button>
                 </li>
               </ul>
@@ -1922,7 +1928,7 @@ export default function Home() {
 
             <div>
               <p className="text-[10px] font-black uppercase tracking-[.18em] text-white/45">
-                PARTNERS
+                {t('PARTNERS')}
               </p>
               <ul className="mt-3 space-y-2 text-xs font-semibold text-white/75">
                 <li>
@@ -1931,7 +1937,7 @@ export default function Home() {
                     onClick={handleForVenuesOpen}
                     className="hover:text-[#FF5A36] transition"
                   >
-                    List your venue
+                    {t('List your venue')}
                   </button>
                 </li>
                 <li>
@@ -1940,7 +1946,7 @@ export default function Home() {
                     onClick={handleForCoachesOpen}
                     className="hover:text-[#FF5A36] transition"
                   >
-                    Become a coach
+                    {t('Become a coach')}
                   </button>
                 </li>
                 <li>
@@ -1949,7 +1955,7 @@ export default function Home() {
                     onClick={handleVenueAdminAccess}
                     className="hover:text-[#FF5A36] transition"
                   >
-                    Venue dashboard
+                    {t('Venue dashboard')}
                   </button>
                 </li>
               </ul>
@@ -1957,7 +1963,7 @@ export default function Home() {
 
             <div>
               <p className="text-[10px] font-black uppercase tracking-[.18em] text-white/45">
-                SPORTS
+                {t('SPORTS')}
               </p>
               <ul className="mt-3 space-y-2 text-xs font-semibold text-white/75">
                 {SPORTS_LIST.filter((s) => s.name !== 'All sports')
@@ -1972,7 +1978,7 @@ export default function Home() {
                         }}
                         className="hover:text-[#FF5A36] transition"
                       >
-                        {s.name}
+                        {tData(s.name)}
                       </button>
                     </li>
                   ))}
@@ -1981,8 +1987,8 @@ export default function Home() {
           </div>
 
           <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row">
-            <p>© 2026 Motion. Built for the love of the game.</p>
-            <p>Bangkok, Thailand</p>
+            <p>{t('© 2026 Motion. Built for the love of the game.')}</p>
+            <p>{t('Bangkok, Thailand')}</p>
           </div>
         </div>
       </footer>
@@ -2032,17 +2038,17 @@ export default function Home() {
             </div>
 
             <h2 className="mt-4 text-3xl font-black tracking-tight text-[#0B0B0C] dark:text-white">
-              You&apos;re in. Game on!
+              {t('You\'re in. Game on!')}
             </h2>
 
             <div className="mt-4 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0B0B0C] p-4 text-sm space-y-2">
               <div className="flex justify-between items-start">
                 <div>
                   <p className="font-extrabold text-[#0B0B0C] dark:text-white">
-                    {confirmed.venue}
+                    {tBooking(confirmed.venue)}
                   </p>
                   <p className="text-xs text-black/50 dark:text-white/60 mt-0.5">
-                    {confirmed.date} · {confirmed.time}
+                    {confirmed.date} · {tBooking(confirmed.time)}
                   </p>
                 </div>
                 <p className="font-black text-[#0B0B0C] dark:text-white">
@@ -2052,9 +2058,11 @@ export default function Home() {
 
               {(user || (confirmed.pointsEarned && confirmed.pointsEarned > 0)) && (
                 <div className="flex items-center justify-between border-t border-black/10 dark:border-white/10 pt-2 text-xs font-bold text-[#FF5A36]">
-                  <span>⚡ Points Earned:</span>
+                  <span>⚡ {t('Points Earned:')}</span>
                   <span className="rounded-full bg-[#FF5A36] px-2.5 py-0.5 font-black text-white">
-                    +{confirmed.pointsEarned || Math.floor(confirmed.price / 10)} PTS
+                    {t('+{n} PTS', {
+                      n: confirmed.pointsEarned || Math.floor(confirmed.price / 10),
+                    })}
                   </span>
                 </div>
               )}
@@ -2079,7 +2087,7 @@ export default function Home() {
                 }}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-3 text-sm font-black text-white transition hover:bg-[#E54724]"
               >
-                <Users size={16} /> Post to Find Players to fill spots
+                <Users size={16} /> {t('Post to Find Players to fill spots')}
               </button>
 
               <button
@@ -2089,14 +2097,14 @@ export default function Home() {
                 }}
                 className="w-full rounded-full border border-black/15 dark:border-white/20 bg-[#0B0B0C] dark:bg-white py-3 text-sm font-extrabold text-white dark:text-[#0B0B0C] transition hover:opacity-90"
               >
-                View my bookings
+                {t('View my bookings')}
               </button>
 
               <button
                 onClick={closeConfirmedModal}
                 className="w-full rounded-full border border-black/15 dark:border-white/15 bg-transparent py-2.5 text-xs font-bold text-black/65 dark:text-white/70 transition hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-white"
               >
-                Done
+                {t('Done')}
               </button>
             </div>
           </div>
