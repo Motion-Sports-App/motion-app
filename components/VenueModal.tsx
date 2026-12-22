@@ -13,18 +13,12 @@ import {
   X,
 } from 'lucide-react';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
-import { ALL_BOOKING_SLOTS, DEFAULT_VENUE_IMAGE, money, resolveVenueImage } from '@/lib/constants';
+import { DEFAULT_VENUE_IMAGE, money, resolveVenueImage } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
+import { addDays, bangkokNow, formatSlots, getVenueSlots, hasSlotStarted } from '@/lib/slots';
+import { useBangkokNow } from '@/hooks/useBangkokNow';
 import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
-
-const today = new Date();
-const dateLabel = (d: Date) => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 export default function VenueModal({
   venue,
@@ -32,6 +26,7 @@ export default function VenueModal({
   setDate,
   user,
   initialCoords: _initialCoords,
+  preferredSlots,
   onClose,
   onBookSuccess,
 }: {
@@ -40,10 +35,13 @@ export default function VenueModal({
   setDate: (v: string) => void;
   user?: any;
   initialCoords?: any;
+  /** Hours to pre-select if they are free, from the homepage time filter. */
+  preferredSlots?: string[];
   onClose: () => void;
   onBookSuccess: (booking: Booking) => void;
 }) {
   const { t, tData, tError } = useLanguage();
+  const now = useBangkokNow();
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -103,71 +101,20 @@ export default function VenueModal({
     };
   }, [venue.id]);
 
-  const [selectedSlots, setSelectedSlots] = useState<string[]>(['14:00 - 15:00']);
+  const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [courtCount, setCourtCount] = useState<number>(1);
 
   const totalCourts = liveVenueData?.total_courts || venue.total_courts || 4;
 
-  const availableSlots = useMemo(() => {
-    const rawHours =
-      liveVenueData?.operating_hours ?? (venue as any).operating_hours;
-
-    let openStr = (venue as any).open_time || '08:00';
-    let closeStr = (venue as any).close_time || '22:00';
-
-    if (typeof rawHours === 'string') {
-      const trimmed = rawHours.trim();
-      if (trimmed.startsWith('{')) {
-        try {
-          const parsed = JSON.parse(trimmed);
-          openStr =
-            parsed.open_time ||
-            parsed.open ||
-            parsed.start ||
-            parsed.openTime ||
-            openStr;
-          closeStr =
-            parsed.close_time ||
-            parsed.close ||
-            parsed.end ||
-            parsed.closeTime ||
-            closeStr;
-        } catch {
-          // ignore malformed JSON
-        }
-      } else {
-        const times = trimmed.match(/\d{1,2}:\d{2}/g);
-        if (times && times.length >= 2) {
-          openStr = times[0];
-          closeStr = times[1];
-        }
-      }
-    } else if (rawHours && typeof rawHours === 'object') {
-      openStr =
-        rawHours.open_time ||
-        rawHours.open ||
-        rawHours.start ||
-        rawHours.openTime ||
-        openStr;
-      closeStr =
-        rawHours.close_time ||
-        rawHours.close ||
-        rawHours.end ||
-        rawHours.closeTime ||
-        closeStr;
-    }
-
-    const openHour = parseInt(String(openStr).split(':')[0], 10);
-    const closeHour = parseInt(String(closeStr).split(':')[0], 10);
-
-    const safeOpen = isNaN(openHour) ? 8 : openHour;
-    const safeClose = isNaN(closeHour) ? 22 : closeHour === 0 ? 24 : closeHour;
-
-    return ALL_BOOKING_SLOTS.filter((slot) => {
-      const slotStartHour = parseInt(slot.split(':')[0], 10);
-      return slotStartHour >= safeOpen && slotStartHour < safeClose;
-    });
-  }, [liveVenueData?.operating_hours, venue]);
+  const openSlots = useMemo(
+    () => getVenueSlots({ ...venue, ...liveVenueData }),
+    [liveVenueData, venue]
+  );
+  // Hours that have already started in Bangkok can't be booked
+  const availableSlots = useMemo(
+    () => openSlots.filter((slot) => !hasSlotStarted(date, slot, now)),
+    [openSlots, date, now]
+  );
 
   const mapSearchQuery = encodeURIComponent(
     `${venue.name} ${venue.address || venue.area || 'Bangkok'}`
@@ -213,18 +160,26 @@ export default function VenueModal({
     return isFinite(calculatedMin) ? calculatedMin : totalCourts;
   }, [selectedSlots, slotBookings, totalCourts]);
 
+  // Keep the selection bookable: drop hours that are full, closed or already started
   useEffect(() => {
-    if (selectedSlots.length === 0) return;
-    const firstSelectedBooked = slotBookings[selectedSlots[0]] || 0;
-    if (firstSelectedBooked >= totalCourts) {
-      const firstOpen = availableSlots.find(
-        (s) => (slotBookings[s] || 0) < totalCourts
-      );
-      if (firstOpen) {
-        setSelectedSlots([firstOpen]);
-      }
+    if (loadingAvailability) return;
+    const bookable = availableSlots.filter((s) => (slotBookings[s] || 0) < totalCourts);
+    const kept = selectedSlots.filter((s) => bookable.includes(s));
+    if (kept.length > 0 && kept.length === selectedSlots.length) return;
+    if (kept.length > 0) {
+      setSelectedSlots(kept);
+      return;
     }
-  }, [slotBookings, totalCourts, availableSlots, selectedSlots]);
+    const next = bookable.find((s) => preferredSlots?.includes(s)) ?? bookable[0];
+    if (next || selectedSlots.length > 0) setSelectedSlots(next ? [next] : []);
+  }, [
+    loadingAvailability,
+    slotBookings,
+    totalCourts,
+    availableSlots,
+    selectedSlots,
+    preferredSlots,
+  ]);
 
   useEffect(() => {
     if (courtCount > maxAvailableCourts && maxAvailableCourts > 0) {
@@ -252,8 +207,8 @@ export default function VenueModal({
 
   const isFormValid =
     date &&
-    date >= dateLabel(today) &&
     selectedSlots.length > 0 &&
+    selectedSlots.every((slot) => !hasSlotStarted(date, slot, now)) &&
     maxAvailableCourts > 0 &&
     courtCount <= maxAvailableCourts &&
     (user ||
@@ -262,18 +217,16 @@ export default function VenueModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!isFormValid || submitting) return;
+    // The page may have been open a while, so check the clock again
+    if (selectedSlots.some((slot) => hasSlotStarted(date, slot, bangkokNow()))) {
+      setErrorMsg('That time is no longer available. Please choose another.');
+      return;
+    }
 
     setSubmitting(true);
     setErrorMsg('');
 
-    const sortedSlots = [...selectedSlots].sort();
-    const startRange = sortedSlots[0].split(' - ')[0];
-    const endRange = sortedSlots[sortedSlots.length - 1].split(' - ')[1];
-
-    const formattedTimeString =
-      sortedSlots.length === 1
-        ? sortedSlots[0]
-        : `${startRange} – ${endRange} (${sortedSlots.length} hrs)`;
+    const formattedTimeString = formatSlots(selectedSlots);
 
     const timeSummary = selectedSlots.join(', ');
 
@@ -470,7 +423,7 @@ export default function VenueModal({
                   <input
                     type="date"
                     value={date}
-                    min={dateLabel(today)}
+                    min={now.date}
                     onChange={(e) => setDate(e.target.value)}
                     className="bg-transparent text-xs font-extrabold text-[#0B0B0C] dark:text-white outline-none [color-scheme:light] dark:[color-scheme:dark]"
                   />
@@ -545,6 +498,18 @@ export default function VenueModal({
                   );
                 })}
               </div>
+              {availableSlots.length === 0 && (
+                <div className="rounded-xl border border-dashed border-black/20 dark:border-white/20 p-5 text-center text-xs font-semibold text-black/60 dark:text-white/65">
+                  <p>{t('No times left on this day.')}</p>
+                  <button
+                    type="button"
+                    onClick={() => setDate(addDays(now.date, 1))}
+                    className="mt-2 font-extrabold text-[#FF5A36] underline"
+                  >
+                    {t('See tomorrow')}
+                  </button>
+                </div>
+              )}
               <p className="mt-1.5 text-[10px] font-medium text-black/50 dark:text-white/55 sm:hidden">
                 {t('Swipe horizontally to view all time slots →')}
               </p>
@@ -673,6 +638,8 @@ export default function VenueModal({
               >
                 {submitting
                   ? t('Processing...')
+                  : selectedSlots.length === 0
+                  ? t('Choose a time')
                   : !isFormValid && !user
                   ? t('Enter Name & Email to Book ({price})', { price: money(totalPrice) })
                   : t('Confirm Booking ({price})', { price: money(totalPrice) })}

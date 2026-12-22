@@ -2,8 +2,10 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { LanguageProvider } from '@/components/LanguageProvider';
 import { ThemeProvider } from '@/components/ThemeProvider';
+import { SITE_URL } from '@/lib/constants';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'Motion — Find your court',
   description: 'One place to find and book courts for the sports you love.',
 };

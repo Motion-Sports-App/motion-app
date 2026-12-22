@@ -63,6 +63,28 @@ const extractSlotStartTimes = (rawSlot: string): Set<string> => {
   return starts;
 };
 
+const countOccupiedSlots = (bookings: any[]): Record<string, number> => {
+  const counts: Record<string, number> = {};
+  bookings.forEach((b: any) => {
+    const rawSlotStr = String(b.time_slot || b.booking_time || '');
+    const explicitCourts = extractExplicitCourts(rawSlotStr);
+    const bookedQty =
+      explicitCourts.length > 0
+        ? explicitCourts.length
+        : Math.max(1, Number(b.court_count || 1));
+
+    const bookedStartTimes = extractSlotStartTimes(rawSlotStr);
+
+    ALL_BOOKING_SLOTS.forEach((fullSlot) => {
+      const slotStartTime = fullSlot.split(' - ')[0].trim();
+      if (bookedStartTimes.has(slotStartTime)) {
+        counts[fullSlot] = (counts[fullSlot] || 0) + bookedQty;
+      }
+    });
+  });
+  return counts;
+};
+
 export const bookingService = {
   async getByUserEmail(email: string): Promise<Booking[]> {
     const { data, error } = await supabase
@@ -110,26 +132,31 @@ export const bookingService = {
       return {};
     }
 
-    const counts: Record<string, number> = {};
+    return countOccupiedSlots(data || []);
+  },
+
+  /** Booked courts per slot for every venue on one day, keyed by venue id. */
+  async getOccupiedSlotsByVenue(
+    date: string
+  ): Promise<Record<string, Record<string, number>>> {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select('venue_id, booking_time, time_slot, court_count, status')
+      .eq('booking_date', sanitizeDateStr(date))
+      .not('status', 'ilike', 'cancelled');
+
+    if (error) {
+      console.error('Error fetching availability for all venues:', error);
+      return {};
+    }
+
+    const byVenue: Record<string, any[]> = {};
     (data || []).forEach((b: any) => {
-      const rawSlotStr = String(b.time_slot || b.booking_time || '');
-      const explicitCourts = extractExplicitCourts(rawSlotStr);
-      const bookedQty =
-        explicitCourts.length > 0
-          ? explicitCourts.length
-          : Math.max(1, Number(b.court_count || 1));
-
-      const bookedStartTimes = extractSlotStartTimes(rawSlotStr);
-
-      ALL_BOOKING_SLOTS.forEach((fullSlot) => {
-        const slotStartTime = fullSlot.split(' - ')[0].trim();
-        if (bookedStartTimes.has(slotStartTime)) {
-          counts[fullSlot] = (counts[fullSlot] || 0) + bookedQty;
-        }
-      });
+      (byVenue[String(b.venue_id)] ??= []).push(b);
     });
-
-    return counts;
+    return Object.fromEntries(
+      Object.entries(byVenue).map(([id, rows]) => [id, countOccupiedSlots(rows)])
+    );
   },
 
   async createViaRPC(input: CreateBookingInput) {

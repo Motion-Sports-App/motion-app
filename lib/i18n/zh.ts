@@ -163,7 +163,6 @@ const zh: Translations = {
   "Available Now at {name}": "{name} 现有空场",
   "Your next rally is one booking away.": "只需一次预订，即可开启下一场。",
   "Your city. Your court.": "你的城市，你的球场。",
-  "{n} courts available today in Bangkok · Find your next favourite.": "曼谷今日有 {n} 个球场可订 · 发现你的下一个最爱。",
   "Availability updated live": "空场信息实时更新",
   "Search venues or neighborhoods": "搜索场馆或街区",
   "All filters": "全部筛选",
@@ -727,6 +726,12 @@ const zh: Translations = {
   "This file type is not supported.": "不支持此文件类型。",
   "This has already been saved.": "该内容已保存过。",
   "Something went wrong. Please try again.": "出了点问题，请重试。",
+  "Any time": "不限时间",
+  "{n} venues in Bangkok · Find your next favourite.": "曼谷共 {n} 家场馆 · 找到你的下一个最爱。",
+  "{n} venues free at this time": "该时段有 {n} 家场馆可预订",
+  "No times left on this day.": "当天已没有可预订的时段。",
+  "See tomorrow": "查看明天",
+  "Choose a time": "选择时段",
 };
 
 export default zh;

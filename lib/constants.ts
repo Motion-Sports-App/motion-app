@@ -1,5 +1,8 @@
 import type { Sport } from '@/lib/data';
 
+// The public address of the live site. Change it here when Motion gets its own domain.
+export const SITE_URL = 'https://motion-starter-two.vercel.app';
+
 export const DEFAULT_VENUE_IMAGE = '/images/default-venue.jpg';
 export function resolveVenueImage(rawUrl?: string | null): string {
   const url = rawUrl?.trim();

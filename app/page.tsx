@@ -37,6 +37,15 @@ import { venueService } from '@/lib/services/venueService';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import { profileService, type UserProfile } from '@/lib/services/profileService';
 import { SPORTS_LIST, DEFAULT_VENUE_IMAGE, resolveVenueImage } from '@/lib/constants';
+import {
+  TIME_WINDOWS,
+  bangkokNow,
+  getVenueSlots,
+  getWindowSlots,
+  venueHasSport,
+  type TimeWindow,
+} from '@/lib/slots';
+import { useBangkokNow } from '@/hooks/useBangkokNow';
 import { useBrowserHistorySync } from '@/hooks/useBrowserHistoryState';
 import type { Sport, Venue } from '@/lib/data';
 import {
@@ -62,13 +71,6 @@ import { partnerService } from '@/lib/services/partnerService';
 const money = (n?: number | null) => {
   const val = Number(n);
   return `฿${isNaN(val) ? 0 : val.toLocaleString('en-US')}`;
-};
-const today = new Date();
-const dateLabel = (d: Date) => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 };
 
 // Filter values stay in English to match the database; only the labels are translated.
@@ -139,7 +141,11 @@ export default function Home() {
   const [query, setQuery] = useState('');
   const [area, setArea] = useState('Anywhere in Bangkok');
   const [maxPrice, setMaxPrice] = useState('Any price');
-  const [heroTimeWindow, setHeroTimeWindow] = useState('18:00 - 20:00');
+  const [timeWindow, setTimeWindow] = useState<TimeWindow>('any');
+  const [windowBookings, setWindowBookings] = useState<Record<string, Record<string, number>>>({});
+  const now = useBangkokNow();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [quickTag, setQuickTag] = useState<string | null>(null);
   const [favoriteVenueIds, setFavoriteVenueIds] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<'recommended' | 'price-asc' | 'price-desc'>(
@@ -166,7 +172,7 @@ export default function Home() {
   const userMarkerRef = useRef<any>(null);
 
   const [selected, setSelected] = useState<Venue | null>(null);
-  const [selectedDate, setSelectedDate] = useState(dateLabel(today));
+  const [selectedDate, setSelectedDate] = useState(() => bangkokNow().date);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [confirmed, setConfirmed] = useState<Booking | null>(null);
   const [isConfirmedVisible, setIsConfirmedVisible] = useState(false);
@@ -421,9 +427,48 @@ export default function Home() {
     setMaxPrice('Any price');
     setQuickTag(null);
     setMapBoundsFilter(null);
+    setTimeWindow('any');
   };
 
+  const windowSlots = useMemo(() => getWindowSlots(timeWindow, now), [timeWindow, now]);
+  const windowDate = windowSlots?.date;
+
+  // Hide "today" choices once every hour in them has started. The page is
+  // pre-built, so wait until it is on screen before using the clock.
+  const timeWindowOptions = (Object.keys(TIME_WINDOWS) as TimeWindow[]).filter(
+    (key) => !mounted || key === 'any' || getWindowSlots(key, now)!.slots.length > 0
+  );
+  const timeWindowLabel = (key: TimeWindow) => {
+    const w = TIME_WINDOWS[key];
+    if (!w) return t('Any time');
+    const hour = (h: number) => `${String(h).padStart(2, '0')}:00`;
+    return `${t(w.day === 0 ? 'Today' : 'Tomorrow')} · ${hour(w.from)}–${hour(w.to)}`;
+  };
+
+  useEffect(() => {
+    if (windowSlots && windowSlots.slots.length === 0) setTimeWindow('any');
+  }, [windowSlots]);
+
+  // Open the booking window on the chosen day
+  useEffect(() => {
+    setSelectedDate(windowDate ?? bangkokNow().date);
+  }, [windowDate]);
+
+  // Look up which venues are already full on the chosen day
+  useEffect(() => {
+    setWindowBookings({});
+    if (!windowDate) return;
+    let cancelled = false;
+    bookingService.getOccupiedSlotsByVenue(windowDate).then((counts) => {
+      if (!cancelled) setWindowBookings(counts);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [windowDate, bookings]);
+
   const hasActiveFilters =
+    timeWindow !== 'any' ||
     activeSport !== 'All sports' ||
     query.trim() !== '' ||
     area !== 'Anywhere in Bangkok' ||
@@ -433,7 +478,7 @@ export default function Home() {
 
   const filtered = useMemo(() => {
     const matches = venues.filter((v) => {
-      const sportMatch = activeSport === 'All sports' || v.sport === activeSport;
+      const sportMatch = activeSport === 'All sports' || venueHasSport(v, activeSport);
       const q = query.trim().toLowerCase();
 
       const facilitiesList = Array.isArray(v.facilities) ? v.facilities.join(' ') : '';
@@ -466,7 +511,18 @@ export default function Home() {
         quickTagMatch = favoriteVenueIds.includes(String(v.id));
       }
 
-      return sportMatch && queryMatch && areaMatch && priceMatch && quickTagMatch;
+      // At least one hour in the chosen window must be open and not fully booked
+      const booked = windowBookings[String(v.id)] || {};
+      const timeMatch =
+        !windowSlots ||
+        getVenueSlots(v).some(
+          (slot) =>
+            windowSlots.slots.includes(slot) && (booked[slot] || 0) < (v.total_courts || 4)
+        );
+
+      return (
+        sportMatch && queryMatch && areaMatch && priceMatch && quickTagMatch && timeMatch
+      );
     });
 
     if (sortBy === 'price-asc') {
@@ -476,7 +532,7 @@ export default function Home() {
       return [...matches].sort((a, b) => (b.price || 0) - (a.price || 0));
     }
     return matches;
-  }, [venues, activeSport, query, area, maxPrice, quickTag, favoriteVenueIds, sortBy, tData]);
+  }, [venues, activeSport, query, area, maxPrice, quickTag, favoriteVenueIds, sortBy, tData, windowSlots, windowBookings]);
 
   // Attach exact resolved coordinates (falling back immediately to DB/URL/area coords)
   const mappedVenues = useMemo(() => {
@@ -1056,14 +1112,15 @@ export default function Home() {
                           {t('DATE & TIME')}
                         </span>
                         <select
-                          value={heroTimeWindow}
-                          onChange={(e) => setHeroTimeWindow(e.target.value)}
+                          value={timeWindow}
+                          onChange={(e) => setTimeWindow(e.target.value as TimeWindow)}
                           className="w-full bg-transparent text-xs font-extrabold text-[#0B0B0C] outline-none"
                         >
-                          <option value="18:00 - 20:00">{t('Today')} · 18:00 - 20:00</option>
-                          <option value="20:00 - 22:00">{t('Today')} · 20:00 - 22:00</option>
-                          <option value="09:00 - 12:00">{t('Tomorrow')} · {t('Morning')}</option>
-                          <option value="17:00 - 21:00">{t('Tomorrow')} · {t('Evening')}</option>
+                          {timeWindowOptions.map((key) => (
+                            <option key={key} value={key}>
+                              {timeWindowLabel(key)}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </label>
@@ -1130,9 +1187,11 @@ export default function Home() {
                     {t('Your city. Your court.')}
                   </h2>
                   <p className="mt-1 text-xs font-medium text-black/50 dark:text-white/60">
-                    {t('{n} courts available today in Bangkok · Find your next favourite.', {
-                      n: mappedVenues.length,
-                    })}
+                    {timeWindow === 'any'
+                      ? t('{n} venues in Bangkok · Find your next favourite.', {
+                          n: mappedVenues.length,
+                        })
+                      : t('{n} venues free at this time', { n: mappedVenues.length })}
                   </p>
                 </div>
 
@@ -1175,14 +1234,15 @@ export default function Home() {
                 <label className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3.5 py-2.5 text-xs font-bold text-[#0B0B0C] dark:text-white cursor-pointer">
                   <Calendar size={14} className="text-black/50 dark:text-white/50" />
                   <select
-                    value={heroTimeWindow}
-                    onChange={(e) => setHeroTimeWindow(e.target.value)}
+                    value={timeWindow}
+                    onChange={(e) => setTimeWindow(e.target.value as TimeWindow)}
                     className="bg-transparent outline-none"
                   >
-                    <option value="18:00 - 20:00">{t('Today')} · 18:00–20:00</option>
-                    <option value="20:00 - 22:00">{t('Today')} · 20:00–22:00</option>
-                    <option value="09:00 - 12:00">{t('Tomorrow')} · 09:00–12:00</option>
-                    <option value="17:00 - 21:00">{t('Tomorrow')} · 17:00–21:00</option>
+                    {timeWindowOptions.map((key) => (
+                      <option key={key} value={key}>
+                        {timeWindowLabel(key)}
+                      </option>
+                    ))}
                   </select>
                 </label>
 
@@ -1997,6 +2057,7 @@ export default function Home() {
         <VenueModal
           venue={selected}
           date={selectedDate}
+          preferredSlots={windowSlots?.slots}
           setDate={setSelectedDate}
           user={user}
           initialCoords={resolvedCoordsMap[String(selected.id)] ?? null}

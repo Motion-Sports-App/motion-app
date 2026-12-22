@@ -162,7 +162,6 @@ const th = {
   "Available Now at {name}": "ว่างแล้วตอนนี้ที่ {name}",
   "Your next rally is one booking away.": "เกมต่อไปของคุณ แค่จองก็ได้เล่น",
   "Your city. Your court.": "เมืองของคุณ คอร์ทของคุณ",
-  "{n} courts available today in Bangkok · Find your next favourite.": "วันนี้มี {n} คอร์ทว่างในกรุงเทพฯ · หาคอร์ทโปรดแห่งใหม่ของคุณ",
   "Availability updated live": "อัปเดตคอร์ทว่างแบบเรียลไทม์",
   "Search venues or neighborhoods": "ค้นหาสนามหรือย่าน",
   "All filters": "ตัวกรองทั้งหมด",
@@ -726,6 +725,12 @@ const th = {
   "This file type is not supported.": "ไม่รองรับไฟล์ประเภทนี้",
   "This has already been saved.": "ข้อมูลนี้ถูกบันทึกไว้แล้ว",
   "Something went wrong. Please try again.": "เกิดข้อผิดพลาด กรุณาลองอีกครั้ง",
+  "Any time": "ทุกเวลา",
+  "{n} venues in Bangkok · Find your next favourite.": "{n} สนามในกรุงเทพฯ · หาสนามโปรดแห่งใหม่ของคุณ",
+  "{n} venues free at this time": "มี {n} สนามว่างในช่วงเวลานี้",
+  "No times left on this day.": "ไม่มีช่วงเวลาเหลือให้จองในวันนี้",
+  "See tomorrow": "ดูวันพรุ่งนี้",
+  "Choose a time": "เลือกช่วงเวลา",
 };
 
 export default th;
