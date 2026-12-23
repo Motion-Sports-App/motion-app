@@ -21,7 +21,7 @@ import { formatDate } from '@/lib/i18n/dates';
 import { translateError } from '@/lib/i18n/errors';
 
 export type Translate = (
-  phrase: Phrase,
+  phrase: Phrase | (string & {}),
   values?: Record<string, string | number>
 ) => string;
 
@@ -56,7 +56,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }
     // A language picked with the globe button always wins.
     setLanguageState(
-      isLanguage(stored) ? stored : detectLanguage(navigator.languages ?? [navigator.language])
+      isLanguage(stored)
+        ? stored
+        : detectLanguage(navigator.languages ?? [navigator.language])
     );
   }, []);
 
@@ -76,13 +78,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<LanguageContextValue>(() => {
     const t: LanguageContextValue['t'] = (phrase, values) =>
-      translate(language, phrase, values);
+      translate(language, phrase as Phrase, values);
     const tData = (text?: string | null) => {
       const value = text ?? '';
       const translated = translateText(language, value);
       if (translated !== value || !value.includes(', ')) return translated;
       // Lists such as "Badminton, Tennis"
-      return value.split(', ').map((part) => translateText(language, part)).join(', ');
+      return value
+        .split(', ')
+        .map((part) => translateText(language, part))
+        .join(', ');
     };
     const tBooking = (text?: string | null) => {
       const label = tData(text);
@@ -90,7 +95,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       return label
         .replace(/\((\d+) Courts?\)/g, (_, n) => `(${t('{n} courts', { n })})`)
         .replace(/\((\d+) hrs?\)/g, (_, n) => `(${t('{n} hrs', { n })})`)
-        .replace(/· Courts? (\d+(?:, \d+)*)/g, (_, n) => `· ${t('Court {n}', { n })}`);
+        .replace(
+          /· Courts? (\d+(?:, \d+)*)/g,
+          (_, n) => `· ${t('Court {n}', { n })}`
+        );
     };
     const tDate = (date?: string | null) => formatDate(language, date);
     const tError = (error: unknown) => translateError(language, error);

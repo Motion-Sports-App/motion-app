@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Award,
+  Briefcase,
   Building2,
   MapPin,
   Search,
@@ -28,6 +29,8 @@ export type CoachListing = {
   specialties: string[];
   areas: string[];
   courts: string[];
+  whyHireYou?: string;
+  experience?: string;
   bio?: string;
 };
 
@@ -102,22 +105,11 @@ export default function CoachDirectoryView({
       setLoading(true);
       try {
         const [
-          { data: partnerApps, error: partnerAppsErr },
-          { data: legacyApps, error: legacyAppsErr },
+          { data: coachRows, error: coachesErr },
           { data: affiliations, error: affErr },
           { data: profiles, error: profErr },
         ] = await Promise.all([
-          supabase
-            .from('partner_applications')
-            .select('*')
-            .eq('application_type', 'coach')
-            .eq('status', 'approved')
-            .order('created_at', { ascending: false }),
-          supabase
-            .from('coach_applications')
-            .select('*')
-            .eq('status', 'approved')
-            .order('created_at', { ascending: false }),
+          supabase.from('coaches').select('*'),
           supabase
             .from('coach_venue_affiliations')
             .select('*')
@@ -125,11 +117,8 @@ export default function CoachDirectoryView({
           supabase.from('profiles').select('*'),
         ]);
 
-        if (partnerAppsErr) {
-          console.error('Error fetching partner_applications:', partnerAppsErr);
-        }
-        if (legacyAppsErr) {
-          console.warn('coach_applications lookup skipped:', legacyAppsErr.message);
+        if (coachesErr) {
+          console.error('Error fetching public.coaches:', coachesErr);
         }
         if (affErr) {
           console.warn('coach_venue_affiliations lookup skipped:', affErr.message);
@@ -140,24 +129,13 @@ export default function CoachDirectoryView({
 
         if (cancelled) return;
 
-        // Combine partner_applications (primary) and legacy coach_applications, deduping by user_id / email / id
-        const rawApps: any[] = [];
-        const seenCoachKeys = new Set<string>();
-
-        const pushUniqueApp = (app: any) => {
-          const uid = app.user_id ? String(app.user_id).trim() : '';
-          const email = String(app.coach_email || app.email || '')
-            .trim()
-            .toLowerCase();
-          const key = uid ? `uid:${uid}` : email ? `email:${email}` : `id:${app.id}`;
-          if (!seenCoachKeys.has(key)) {
-            seenCoachKeys.add(key);
-            rawApps.push(app);
-          }
-        };
-
-        (partnerApps || []).forEach(pushUniqueApp);
-        (legacyApps || []).forEach(pushUniqueApp);
+        // Keep only approved / active coaches (if status column exists)
+        const activeCoachRows = (coachRows || []).filter((row: any) => {
+          if (!row.status) return true;
+          return ['approved', 'active', 'verified'].includes(
+            String(row.status).toLowerCase()
+          );
+        });
 
         const venueById = new Map<string, Venue>();
         venues.forEach((v) => venueById.set(String(v.id), v));
@@ -184,9 +162,9 @@ export default function CoachDirectoryView({
           });
         });
 
-        const mapped: CoachListing[] = rawApps.map((app: any) => {
-          const userId = app.user_id ? String(app.user_id) : '';
-          const rawEmail = String(app.coach_email || app.email || '').trim();
+        const mapped: CoachListing[] = activeCoachRows.map((row: any) => {
+          const userId = String(row.user_id || row.id || '').trim();
+          const rawEmail = String(row.email || row.coach_email || '').trim();
           const emailKey = rawEmail ? `email:${rawEmail.toLowerCase()}` : '';
 
           const prof = userId ? profileByUserId.get(userId) : null;
@@ -213,22 +191,22 @@ export default function CoachDirectoryView({
           });
 
           const extraCourts = normalizeStringArray(
-            prof?.coach_courts ?? app.courts
+            row.courts ?? prof?.coach_courts
           );
           extraCourts.forEach((c) => {
             if (!courtNames.includes(c)) courtNames.push(c);
           });
 
           const extraAreas = normalizeStringArray(
-            prof?.coach_areas ?? app.areas ?? app.area ?? app.location
+            row.areas ?? row.area ?? row.location ?? prof?.coach_areas
           );
           extraAreas.forEach((a) => areaNames.add(a));
 
           const rawRate =
+            row.hourly_rate ??
+            row.rate ??
             prof?.coach_rate ??
             prof?.hourly_rate ??
-            app.hourly_rate ??
-            app.rate ??
             null;
           const parsedRate =
             rawRate !== null && rawRate !== undefined && rawRate !== ''
@@ -236,40 +214,39 @@ export default function CoachDirectoryView({
               : null;
 
           const levels = normalizeStringArray(
-            prof?.levels_taught ?? prof?.coach_levels ?? app.levels_taught
+            row.levels_taught ??
+              row.skill_levels ??
+              prof?.levels_taught ??
+              prof?.coach_levels
           );
           const specialties = normalizeStringArray(
-            prof?.coach_specialties ?? prof?.specialties ?? app.specialties
+            row.specialties ?? prof?.coach_specialties ?? prof?.specialties
           );
 
           const fullName =
+            row.full_name ||
             prof?.full_name ||
-            app.full_name ||
-            app.applicant_name ||
-            app.coach_name ||
             (rawEmail ? rawEmail.split('@')[0] : 'Motion Coach');
 
           const nickname = String(
-            prof?.nickname ??
+            row.nickname ??
+              prof?.nickname ??
               prof?.display_name ??
               prof?.username ??
-              prof?.coach_nickname ??
-              app.nickname ??
-              app.business_name ??
               ''
           ).trim();
 
           return {
-            id: String(app.id),
+            id: String(row.id),
             userId: userId || null,
             name: String(fullName).trim(),
             nickname:
               nickname && nickname.toLowerCase() !== String(fullName).trim().toLowerCase()
                 ? nickname
                 : undefined,
-            avatarUrl: prof?.avatar_url || app.image_url || null,
+            avatarUrl: row.avatar_url || prof?.avatar_url || null,
             sport: String(
-              app.sport || app.primary_sport || prof?.coach_sport || 'Badminton'
+              row.primary_sport || row.sport || prof?.coach_sport || 'Badminton'
             ).trim(),
             hourlyRate:
               parsedRate !== null && !isNaN(parsedRate) ? parsedRate : null,
@@ -277,14 +254,11 @@ export default function CoachDirectoryView({
             specialties,
             areas: Array.from(areaNames),
             courts: courtNames,
-            bio: String(
-              app.bio ||
-                app.description ||
-                app.why_hire_you ||
-                prof?.coach_bio ||
-                prof?.bio ||
-                ''
-            ).trim(),
+            whyHireYou: String(row.why_hire_you || row.bio || '').trim() || undefined,
+            experience:
+              String(row.coaching_experience || row.experience || '').trim() ||
+              undefined,
+            bio: String(row.bio || prof?.bio || '').trim() || undefined,
           };
         });
 
@@ -371,6 +345,8 @@ export default function CoachDirectoryView({
         coach.name,
         coach.nickname || '',
         coach.sport,
+        coach.whyHireYou || '',
+        coach.experience || '',
         coach.bio || '',
         ...coach.courts,
         ...coach.areas,
@@ -586,7 +562,8 @@ export default function CoachDirectoryView({
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-xs font-extrabold uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
+                          <Trophy size={12} />
                           {t('{sport} Coach', { sport: tData(coach.sport) })}
                         </p>
                       </div>
@@ -604,14 +581,37 @@ export default function CoachDirectoryView({
                     </div>
                   </div>
 
-                  {/* BIO SNIPPET */}
-                  {coach.bio && (
-                    <p className="mt-4 line-clamp-2 text-xs leading-relaxed text-black/65 dark:text-[#F7F8F4]/70">
-                      {coach.bio}
-                    </p>
+                  {/* WHY HIRE YOU */}
+                  {coach.whyHireYou && (
+                    <div className="mt-4 rounded-2xl border border-black/5 dark:border-white/10 bg-[#f7f8f4]/80 dark:bg-[#0B0B0C]/70 p-3">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
+                        {t('Why train with me')}
+                      </p>
+                      <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-black/75 dark:text-[#F7F8F4]/80">
+                        {coach.whyHireYou}
+                      </p>
+                    </div>
                   )}
 
-                  {/* LEVEL TAUGHT & SPECIALTY TAGS */}
+                  {/* COACHING EXPERIENCE */}
+                  {coach.experience && (
+                    <div className="mt-3 flex items-start gap-2 text-xs">
+                      <Briefcase
+                        size={14}
+                        className="mt-0.5 shrink-0 text-[#81971d] dark:text-[#d8ff3e]"
+                      />
+                      <div>
+                        <span className="font-black text-[#101310] dark:text-[#F7F8F4]">
+                          {t('Experience:')}{' '}
+                        </span>
+                        <span className="font-semibold text-black/65 dark:text-[#F7F8F4]/70">
+                          {coach.experience}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* SKILL LEVELS COACHED & SPECIALTIES */}
                   <div className="mt-4 space-y-2.5">
                     <div>
                       <p className="text-[10px] font-black uppercase tracking-wider text-black/45 dark:text-[#F7F8F4]/50">
@@ -629,7 +629,7 @@ export default function CoachDirectoryView({
                           ))
                         ) : (
                           <span className="text-[11px] font-semibold text-black/45 dark:text-[#F7F8F4]/50">
-                            {t('All levels (Profile details coming soon)')}
+                            {t('All levels')}
                           </span>
                         )}
                       </div>
