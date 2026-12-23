@@ -2576,34 +2576,43 @@ export default function Dashboard({
 
               {/* MATRIX TABLE */}
               <div className="mt-4 overflow-x-auto rounded-xl border border-[#d9ddd3] dark:border-white/15">
-                <table className="w-full table-fixed text-left border-separate border-spacing-0 min-w-[600px]">
-                  <thead>
-                    <tr className="bg-[#101310] text-white text-[11px] font-black uppercase">
-                      <th className="px-3 py-2 border-r border-white/15 w-24 box-border">
-                        {t('Time')}
-                      </th>
-                      {Array.from({ length: totalCourts }).map((_, i) => (
-                        <th
-                          key={i}
-                          className="px-2 py-2 text-center border-r border-white/15 last:border-r-0 whitespace-nowrap box-border"
-                        >
-                          {tData(matrixColumnSportLabel)} {i + 1}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="text-xs">
-                    {activeHours.map((time, rowIdx) => (
-                      <tr key={time}>
-                        <td
-                          className={`px-3 py-1 font-extrabold bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] border-r border-[#d9ddd3] dark:border-white/15 box-border ${
-                            rowIdx > 0
-                              ? 'border-t border-[#d9ddd3] dark:border-white/15'
-                              : ''
-                          }`}
+                <div className="min-w-[600px]">
+                  {/* Header Row */}
+                  <div
+                    className="grid gap-px bg-white/20 text-white text-[11px] font-black uppercase"
+                    style={{
+                      gridTemplateColumns: `96px repeat(${totalCourts}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    <div className="bg-[#101310] px-3 py-2 flex items-center">
+                      {t('Time')}
+                    </div>
+                    {Array.from({ length: totalCourts }).map((_, i) => (
+                      <div
+                        key={i}
+                        className="bg-[#101310] px-2 py-2 text-center whitespace-nowrap"
+                      >
+                        {tData(matrixColumnSportLabel)} {i + 1}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Body Grid */}
+                  <div
+                    className="grid gap-px bg-[#d9ddd3] dark:bg-white/15 text-xs"
+                    style={{
+                      gridTemplateColumns: `96px repeat(${totalCourts}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {activeHours.map((time) => (
+                      <>
+                        <div
+                          key={`time-${time}`}
+                          className="flex items-center px-3 py-1 font-extrabold bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4]"
                         >
                           {time}
-                        </td>
+                        </div>
+
                         {Array.from({ length: totalCourts }).map((_, i) => {
                           const courtNum = i + 1;
                           const cellKey = `C${courtNum}_${time}`;
@@ -2628,28 +2637,17 @@ export default function Dashboard({
                             (s) => s.court === courtNum && s.time === time
                           );
                           const guestName = booking
-                            ? tData(getMatrixBookerLabel(booking)) : t('Walk-in');
+                            ? tData(getMatrixBookerLabel(booking))
+                            : t('Walk-in');
                           const guestTooltip = booking?.customerPhone
                             ? `${guestName} · ${booking.customerPhone}`
                             : guestName;
-
-                          const cellGridBorders = [
-                            rowIdx > 0 && (!cluster || cluster.topEdge)
-                              ? 'border-t border-[#d9ddd3] dark:border-white/15'
-                              : '',
-                            i < totalCourts - 1 &&
-                            (!cluster || cluster.rightEdge)
-                              ? 'border-r border-[#d9ddd3] dark:border-white/15'
-                              : '',
-                          ]
-                            .filter(Boolean)
-                            .join(' ');
 
                           const bookingPerimeterClasses = cluster
                             ? [
                                 cluster.topEdge
                                   ? 'border-t-2 border-t-[#101310] dark:border-t-[#F7F8F4]'
-                                  : '-mt-[1px] !h-[33px]',
+                                  : '-mt-px h-[calc(100%+1px)]',
                                 cluster.bottomEdge
                                   ? 'border-b-2 border-b-[#101310] dark:border-b-[#F7F8F4]'
                                   : '',
@@ -2658,15 +2656,15 @@ export default function Dashboard({
                                   : '',
                                 cluster.rightEdge
                                   ? 'border-r-2 border-r-[#101310] dark:border-r-[#F7F8F4]'
-                                  : '',
+                                  : '-mr-px w-[calc(100%+1px)]',
                               ]
                                 .filter(Boolean)
                                 .join(' ')
                             : '';
 
                           return (
-                            <td
-                              key={i}
+                            <div
+                              key={cellKey}
                               onDragOver={(e) => {
                                 if (isValidDropTarget) {
                                   e.preventDefault();
@@ -2684,7 +2682,7 @@ export default function Dashboard({
                                 e.preventDefault();
                                 handleDropOnCell(courtNum, time);
                               }}
-                              className={`relative p-0 box-border ${cellGridBorders}`}
+                              className="relative min-h-[32px] bg-white dark:bg-[#16171A]"
                             >
                               <button
                                 type="button"
@@ -2766,13 +2764,13 @@ export default function Dashboard({
                                   isOpenSelected && '✓'
                                 )}
                               </button>
-                            </td>
+                            </div>
                           );
                         })}
-                      </tr>
+                      </>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+                </div>
               </div>
             </div>
 
