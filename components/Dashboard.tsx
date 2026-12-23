@@ -2575,17 +2575,17 @@ export default function Dashboard({
               )}
 
               {/* MATRIX TABLE */}
-              <div className="mt-4 overflow-x-auto rounded-xl border border-black/15 dark:border-white/10">
+              <div className="mt-4 overflow-x-auto rounded-xl border border-[#d9ddd3] dark:border-white/15">
                 <table className="w-full table-fixed text-left border-separate border-spacing-0 min-w-[600px]">
                   <thead>
                     <tr className="bg-[#101310] text-white text-[11px] font-black uppercase">
-                      <th className="px-3 py-2 border-r border-white/10 w-24">
+                      <th className="px-3 py-2 border-r border-white/15 w-24 box-border">
                         {t('Time')}
                       </th>
                       {Array.from({ length: totalCourts }).map((_, i) => (
                         <th
                           key={i}
-                          className="px-2 py-2 text-center border-r border-white/10 last:border-r-0 whitespace-nowrap"
+                          className="px-2 py-2 text-center border-r border-white/15 last:border-r-0 whitespace-nowrap box-border"
                         >
                           {tData(matrixColumnSportLabel)} {i + 1}
                         </th>
@@ -2596,9 +2596,9 @@ export default function Dashboard({
                     {activeHours.map((time, rowIdx) => (
                       <tr key={time}>
                         <td
-                          className={`px-3 py-1 font-extrabold bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] border-r border-black/10 dark:border-white/10 ${
+                          className={`px-3 py-1 font-extrabold bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] border-r border-[#d9ddd3] dark:border-white/15 box-border ${
                             rowIdx > 0
-                              ? 'border-t border-black/10 dark:border-white/10'
+                              ? 'border-t border-[#d9ddd3] dark:border-white/15'
                               : ''
                           }`}
                         >
@@ -2635,11 +2635,11 @@ export default function Dashboard({
 
                           const cellGridBorders = [
                             rowIdx > 0 && (!cluster || cluster.topEdge)
-                              ? 'border-t border-black/10 dark:border-white/10'
+                              ? 'border-t border-[#d9ddd3] dark:border-white/15'
                               : '',
                             i < totalCourts - 1 &&
                             (!cluster || cluster.rightEdge)
-                              ? 'border-r border-black/10 dark:border-white/10'
+                              ? 'border-r border-[#d9ddd3] dark:border-white/15'
                               : '',
                           ]
                             .filter(Boolean)
@@ -2684,7 +2684,7 @@ export default function Dashboard({
                                 e.preventDefault();
                                 handleDropOnCell(courtNum, time);
                               }}
-                              className={`relative p-0 ${cellGridBorders}`}
+                              className={`relative p-0 box-border ${cellGridBorders}`}
                             >
                               <button
                                 type="button"
