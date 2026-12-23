@@ -78,7 +78,7 @@ const normalizeStringArray = (raw: unknown): string[] => {
   return [];
 };
 
-export default function CoachDirectoryView({
+export default function FindCoaches({
   venues,
   onBack,
   onApplyCoachOpen: _onApplyCoachOpen,

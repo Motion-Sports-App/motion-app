@@ -64,7 +64,7 @@ import Dashboard from '@/components/Dashboard';
 import PartnerOnboardingView from '@/components/PartnerOnboardingView';
 import MotionAdminCenter from '@/components/MotionAdminCenter';
 import ProfileView from '@/components/ProfileView';
-import CoachDirectoryView from '@/components/CoachDirectoryView';
+import FindCoaches from '@/components/FindCoaches';
 import MotionFeed, { type LobbyDraftPrefill } from '@/components/MotionFeed';
 import { partnerService } from '@/lib/services/partnerService';
 
@@ -921,7 +921,7 @@ export default function Home() {
           onOpenProfile={handleProfileOpen}
         />
       ) : activeView === 'coaches' ? (
-        <CoachDirectoryView
+        <FindCoaches
           venues={venues}
           onBack={() => resetViews(true)}
           onApplyCoachOpen={handleForCoachesOpen}
