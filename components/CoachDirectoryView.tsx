@@ -21,6 +21,7 @@ export type CoachListing = {
   userId?: string | null;
   name: string;
   nickname?: string;
+  avatarUrl?: string | null;
   sport: string;
   hourlyRate?: number | null;
   levelsTaught: string[];
@@ -77,11 +78,11 @@ const normalizeStringArray = (raw: unknown): string[] => {
 export default function CoachDirectoryView({
   venues,
   onBack,
-  onApplyCoachOpen,
+  onApplyCoachOpen: _onApplyCoachOpen,
 }: {
   venues: Venue[];
   onBack: () => void;
-  onApplyCoachOpen: () => void;
+  onApplyCoachOpen?: () => void;
 }) {
   const { t, tData } = useLanguage();
   const [coaches, setCoaches] = useState<CoachListing[]>([]);
@@ -100,21 +101,63 @@ export default function CoachDirectoryView({
     const loadApprovedCoaches = async () => {
       setLoading(true);
       try {
-        const [{ data: apps }, { data: affiliations }, { data: profiles }] =
-          await Promise.all([
-            supabase
-              .from('coach_applications')
-              .select('*')
-              .eq('status', 'approved')
-              .order('created_at', { ascending: false }),
-            supabase
-              .from('coach_venue_affiliations')
-              .select('*')
-              .eq('status', 'approved'),
-            supabase.from('profiles').select('*'),
-          ]);
+        const [
+          { data: partnerApps, error: partnerAppsErr },
+          { data: legacyApps, error: legacyAppsErr },
+          { data: affiliations, error: affErr },
+          { data: profiles, error: profErr },
+        ] = await Promise.all([
+          supabase
+            .from('partner_applications')
+            .select('*')
+            .eq('application_type', 'coach')
+            .eq('status', 'approved')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('coach_applications')
+            .select('*')
+            .eq('status', 'approved')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('coach_venue_affiliations')
+            .select('*')
+            .eq('status', 'approved'),
+          supabase.from('profiles').select('*'),
+        ]);
+
+        if (partnerAppsErr) {
+          console.error('Error fetching partner_applications:', partnerAppsErr);
+        }
+        if (legacyAppsErr) {
+          console.warn('coach_applications lookup skipped:', legacyAppsErr.message);
+        }
+        if (affErr) {
+          console.warn('coach_venue_affiliations lookup skipped:', affErr.message);
+        }
+        if (profErr) {
+          console.warn('profiles lookup skipped:', profErr.message);
+        }
 
         if (cancelled) return;
+
+        // Combine partner_applications (primary) and legacy coach_applications, deduping by user_id / email / id
+        const rawApps: any[] = [];
+        const seenCoachKeys = new Set<string>();
+
+        const pushUniqueApp = (app: any) => {
+          const uid = app.user_id ? String(app.user_id).trim() : '';
+          const email = String(app.coach_email || app.email || '')
+            .trim()
+            .toLowerCase();
+          const key = uid ? `uid:${uid}` : email ? `email:${email}` : `id:${app.id}`;
+          if (!seenCoachKeys.has(key)) {
+            seenCoachKeys.add(key);
+            rawApps.push(app);
+          }
+        };
+
+        (partnerApps || []).forEach(pushUniqueApp);
+        (legacyApps || []).forEach(pushUniqueApp);
 
         const venueById = new Map<string, Venue>();
         venues.forEach((v) => venueById.set(String(v.id), v));
@@ -141,11 +184,10 @@ export default function CoachDirectoryView({
           });
         });
 
-        const mapped: CoachListing[] = (apps || []).map((app: any) => {
+        const mapped: CoachListing[] = rawApps.map((app: any) => {
           const userId = app.user_id ? String(app.user_id) : '';
-          const emailKey = app.coach_email
-            ? `email:${String(app.coach_email).trim().toLowerCase()}`
-            : '';
+          const rawEmail = String(app.coach_email || app.email || '').trim();
+          const emailKey = rawEmail ? `email:${rawEmail.toLowerCase()}` : '';
 
           const prof = userId ? profileByUserId.get(userId) : null;
           const matchedAffs = [
@@ -170,7 +212,6 @@ export default function CoachDirectoryView({
             }
           });
 
-          // Support future coach profile fields gracefully when added
           const extraCourts = normalizeStringArray(
             prof?.coach_courts ?? app.courts
           );
@@ -179,7 +220,7 @@ export default function CoachDirectoryView({
           });
 
           const extraAreas = normalizeStringArray(
-            prof?.coach_areas ?? app.areas ?? app.area
+            prof?.coach_areas ?? app.areas ?? app.area ?? app.location
           );
           extraAreas.forEach((a) => areaNames.add(a));
 
@@ -201,26 +242,49 @@ export default function CoachDirectoryView({
             prof?.coach_specialties ?? prof?.specialties ?? app.specialties
           );
 
+          const fullName =
+            prof?.full_name ||
+            app.full_name ||
+            app.applicant_name ||
+            app.coach_name ||
+            (rawEmail ? rawEmail.split('@')[0] : 'Motion Coach');
+
           const nickname = String(
-            prof?.nickname ?? prof?.coach_nickname ?? app.nickname ?? ''
+            prof?.nickname ??
+              prof?.display_name ??
+              prof?.username ??
+              prof?.coach_nickname ??
+              app.nickname ??
+              app.business_name ??
+              ''
           ).trim();
 
           return {
             id: String(app.id),
             userId: userId || null,
-            name:
-              prof?.full_name ||
-              app.coach_name ||
-              (app.coach_email ? String(app.coach_email).split('@')[0] : 'Motion Coach'),
-            nickname: nickname || undefined,
-            sport: String(app.sport || prof?.coach_sport || 'Badminton').trim(),
+            name: String(fullName).trim(),
+            nickname:
+              nickname && nickname.toLowerCase() !== String(fullName).trim().toLowerCase()
+                ? nickname
+                : undefined,
+            avatarUrl: prof?.avatar_url || app.image_url || null,
+            sport: String(
+              app.sport || app.primary_sport || prof?.coach_sport || 'Badminton'
+            ).trim(),
             hourlyRate:
               parsedRate !== null && !isNaN(parsedRate) ? parsedRate : null,
             levelsTaught: levels,
             specialties,
             areas: Array.from(areaNames),
             courts: courtNames,
-            bio: String(app.why_hire_you || prof?.coach_bio || '').trim(),
+            bio: String(
+              app.bio ||
+                app.description ||
+                app.why_hire_you ||
+                prof?.coach_bio ||
+                prof?.bio ||
+                ''
+            ).trim(),
           };
         });
 
@@ -358,15 +422,10 @@ export default function CoachDirectoryView({
 
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs font-bold text-black/50 dark:text-[#F7F8F4]/60">
-            {filteredCoaches.length === 1 ? t('1 coach available') : t('{n} coaches available', { n: filteredCoaches.length })}
+            {filteredCoaches.length === 1
+              ? t('1 coach available')
+              : t('{n} coaches available', { n: filteredCoaches.length })}
           </span>
-          <button
-            type="button"
-            onClick={onApplyCoachOpen}
-            className="rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] px-4 py-2 text-xs font-black text-[#101310] dark:text-[#F7F8F4] transition hover:border-black/40 dark:hover:border-[#d8ff3e]"
-          >
-            {t('Coach on Motion? Apply')} ↗
-          </button>
         </div>
       </div>
 
@@ -504,8 +563,17 @@ export default function CoachDirectoryView({
                   {/* TOP ROW: AVATAR + NAME / NICKNAME + RATE */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#101310] dark:bg-[#d8ff3e] text-sm font-black text-[#d8ff3e] dark:text-[#101310]">
-                        {initials || <UserCheck size={20} />}
+                      <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#101310] dark:bg-[#d8ff3e] text-sm font-black text-[#d8ff3e] dark:text-[#101310]">
+                        {coach.avatarUrl ? (
+                          <img
+                            src={coach.avatarUrl}
+                            alt={coach.name}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          initials || <UserCheck size={20} />
+                        )}
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
