@@ -688,51 +688,51 @@ export default function ProfileView({
               )}
             </div>
 
-            {/* Primary Coaching Sport */}
-            <div>
-              <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                {t('Primary Coaching Sport')}
-              </label>
-              <select
-                value={coachSport}
-                onChange={(e) => setCoachSport(e.target.value)}
-                className="mt-1.5 w-full sm:max-w-xs rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-              >
-                {COACH_SPORT_OPTIONS.map((s) => (
-                  <option key={s} value={s}>
-                    {tData(s)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* Primary Coaching Sport & Training Type */}
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+              <div className="w-full sm:w-auto sm:min-w-[240px]">
+                <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
+                  {t('Primary Coaching Sport')}
+                </label>
+                <select
+                  value={coachSport}
+                  onChange={(e) => setCoachSport(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
+                >
+                  {COACH_SPORT_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {tData(s)}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            {/* Training Type */}
-            <div>
-              <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
-                {t('Training Type')}
-              </label>
-              <p className="mt-0.5 text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
-                {t('Select whether you offer 1-on-1 training, group training, or both.')}
-              </p>
-
-              <div className="mt-2 flex flex-wrap gap-2">
-                {TRAINING_TYPE_OPTIONS.map((option) => {
-                  const active = trainingTypes.includes(option);
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      onClick={() => toggleTrainingType(option)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-black transition ${
-                        active
-                          ? 'border-[#101310] dark:border-[#d8ff3e] bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
-                          : 'border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-black/70 dark:text-[#F7F8F4]/75 hover:border-black/30'
-                      }`}
-                    >
-                      {active ? `✓ ${t(option)}` : `+ ${t(option)}`}
-                    </button>
-                  );
-                })}
+              <div className="min-w-0">
+                <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
+                  {t('Training Type')}
+                </label>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {TRAINING_TYPE_OPTIONS.map((option) => {
+                    const active = trainingTypes.includes(option);
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => toggleTrainingType(option)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-black transition ${
+                          active
+                            ? 'border-[#101310] dark:border-[#d8ff3e] bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
+                            : 'border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-black/70 dark:text-[#F7F8F4]/75 hover:border-black/30'
+                        }`}
+                      >
+                        {active ? `✓ ${t(option)}` : `+ ${t(option)}`}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
+                  {t('Select whether you offer 1-on-1 training, group training, or both.')}
+                </p>
               </div>
             </div>
 
