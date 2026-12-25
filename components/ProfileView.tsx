@@ -50,6 +50,8 @@ const COACH_SPORT_OPTIONS = [
   'Futsal',
 ];
 
+const TRAINING_TYPE_OPTIONS = ['1-on-1 Training', 'Group Training'] as const;
+
 const SKILL_LEVELS = ['Casual', 'Intermediate', 'Club', 'Competitive'] as const;
 const HANDEDNESS_OPTIONS = ['Right-handed', 'Left-handed', 'Ambidextrous'] as const;
 const FORMAT_OPTIONS = ['Singles', 'Doubles', 'Mixed Doubles', 'Team / 5v5'] as const;
@@ -127,6 +129,10 @@ export default function ProfileView({
   const [coachRecord, setCoachRecord] = useState<CoachVenueAffiliation | null>(null);
   const [affiliatedVenues, setAffiliatedVenues] = useState<CoachVenueAffiliation[]>([]);
   const [coachSport, setCoachSport] = useState<string>('Badminton');
+  const [trainingTypes, setTrainingTypes] = useState<string[]>([
+    '1-on-1 Training',
+    'Group Training',
+  ]);
   const [whyHireYou, setWhyHireYou] = useState<string>('');
   const [coachExperiences, setCoachExperiences] = useState<CoachingExperienceItem[]>([]);
 
@@ -167,6 +173,10 @@ export default function ProfileView({
       setCoachRecord(record);
       if (record) {
         setCoachSport(record.sport || 'Badminton');
+        const savedTrainingTypes = (record as any).training_types;
+        if (Array.isArray(savedTrainingTypes) && savedTrainingTypes.length > 0) {
+          setTrainingTypes(savedTrainingTypes);
+        }
         setWhyHireYou(record.bio || '');
         setCoachExperiences(
           Array.isArray(record.coaching_experiences) ? record.coaching_experiences : []
@@ -323,6 +333,17 @@ export default function ProfileView({
     );
   };
 
+  const toggleTrainingType = (type: string) => {
+    setTrainingTypes((prev) => {
+      if (prev.includes(type)) {
+        // Keep at least one training type selected
+        if (prev.length === 1) return prev;
+        return prev.filter((item) => item !== type);
+      }
+      return [...prev, type];
+    });
+  };
+
   const handleAddGear = () => {
     const trimmed = gearInput.trim();
     if (!trimmed || gearList.includes(trimmed)) return;
@@ -418,9 +439,10 @@ export default function ProfileView({
           user.email?.split('@')[0] ||
           'Coach',
         sport: coachSport,
+        trainingTypes,
         whyHireYou,
         experiences: cleanedExperiences,
-      });
+      } as any);
 
       if (!coachRes.success) {
         setSaving(false);
@@ -682,6 +704,36 @@ export default function ProfileView({
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Training Type */}
+            <div>
+              <label className="block text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
+                {t('Training Type')}
+              </label>
+              <p className="mt-0.5 text-[11px] text-black/50 dark:text-[#F7F8F4]/55">
+                {t('Select whether you offer 1-on-1 training, group training, or both.')}
+              </p>
+
+              <div className="mt-2 flex flex-wrap gap-2">
+                {TRAINING_TYPE_OPTIONS.map((option) => {
+                  const active = trainingTypes.includes(option);
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => toggleTrainingType(option)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-black transition ${
+                        active
+                          ? 'border-[#101310] dark:border-[#d8ff3e] bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
+                          : 'border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-black/70 dark:text-[#F7F8F4]/75 hover:border-black/30'
+                      }`}
+                    >
+                      {active ? `✓ ${t(option)}` : `+ ${t(option)}`}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Why should people hire you */}
