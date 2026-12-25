@@ -30,6 +30,8 @@ import {
   Sparkles,
   Camera,
   Trash2,
+  MapPin,
+  RefreshCw,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
@@ -835,6 +837,83 @@ export default function Dashboard({
   useEffect(() => {
     loadCoachAffiliations();
   }, [loadCoachAffiliations]);
+
+  const [coachBookings, setCoachBookings] = useState<DashboardBooking[]>([]);
+  const [isLoadingCoachBookings, setIsLoadingCoachBookings] = useState(false);
+  const [coachScheduleTab, setCoachScheduleTab] = useState<'active' | 'past'>('active');
+
+  const fetchCoachBookings = useCallback(async () => {
+    if (!user?.id && !user?.email) {
+      setCoachBookings([]);
+      return;
+    }
+
+    setIsLoadingCoachBookings(true);
+    try {
+      const filters: string[] = [];
+      if (user?.id) filters.push(`user_id.eq.${user.id}`);
+      if (user?.email) {
+        filters.push(`customer_email.eq.${user.email.trim().toLowerCase()}`);
+      }
+
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .or(filters.join(','))
+        .order('booking_date', { ascending: true });
+
+      if (error) {
+        console.error('Error fetching coach schedule bookings:', error);
+        setCoachBookings([]);
+        return;
+      }
+
+      const mapped: DashboardBooking[] = (data || []).map((b: any) => ({
+        id: b.booking_code || String(b.id),
+        dbId: String(b.id),
+        venue: b.venue_name || 'Court Booking',
+        sport: formatSportLabel(String(b.sport || 'Badminton')),
+        date: b.booking_date || b.date || '',
+        time: b.time_slot || b.booking_time || '',
+        price: Number(b.total_amount ?? b.price ?? 0),
+        status:
+          String(b.status || '').toLowerCase() === 'cancelled'
+            ? 'Cancelled'
+            : 'Confirmed',
+        pointsEarned: b.points_earned || 0,
+        customerName: b.customer_name || '',
+        customerPhone: b.customer_phone || b.phone || '',
+        customerEmail: b.customer_email || '',
+        courtCount: Number(b.court_count || 1),
+        userId: b.user_id || null,
+      }));
+
+      setCoachBookings(mapped);
+    } finally {
+      setIsLoadingCoachBookings(false);
+    }
+  }, [user?.id, user?.email]);
+
+  useEffect(() => {
+    fetchCoachBookings();
+  }, [fetchCoachBookings]);
+
+  const { upcomingCoachBookings, pastCoachBookings } = useMemo(() => {
+    const upcoming: DashboardBooking[] = [];
+    const past: DashboardBooking[] = [];
+    coachBookings.forEach((b) => {
+      if (b.status === 'Cancelled' || isBookingInPast(b, currentTime)) {
+        past.push(b);
+      } else {
+        upcoming.push(b);
+      }
+    });
+    past.reverse();
+    return { upcomingCoachBookings: upcoming, pastCoachBookings: past };
+  }, [coachBookings, currentTime]);
+
+  const visibleCoachBookings =
+    coachScheduleTab === 'active' ? upcomingCoachBookings : pastCoachBookings;
 
   const venueSportOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -3675,15 +3754,116 @@ export default function Dashboard({
           </div>
 
           <div className="mt-8 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-6 sm:p-8 shadow-sm">
-            <h2 className="text-2xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
-              {t('Coaching Sessions')}
-            </h2>
-            <p className="mt-1 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-              {t('Your upcoming and past player coaching sessions.')}
-            </p>
-            <div className="mt-6 rounded-2xl border border-black/10 dark:border-white/10 p-8 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
-              {t('No coaching sessions booked yet.')}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-2xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4]">
+                  {t('My Coaching Schedule')}
+                </h2>
+                <p className="mt-1 text-xs text-black/50 dark:text-[#F7F8F4]/60">
+                  {t('Your upcoming and past court bookings synced automatically.')}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="inline-flex items-center rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setCoachScheduleTab('active')}
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-black transition ${
+                      coachScheduleTab === 'active'
+                        ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
+                        : 'text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-[#F7F8F4]'
+                    }`}
+                  >
+                    {t('Upcoming ({n})', { n: upcomingCoachBookings.length })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCoachScheduleTab('past')}
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-black transition ${
+                      coachScheduleTab === 'past'
+                        ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
+                        : 'text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-[#F7F8F4]'
+                    }`}
+                  >
+                    {t('Past ({n})', { n: pastCoachBookings.length })}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={fetchCoachBookings}
+                  aria-label={t('Refresh schedule')}
+                  className="grid h-9 w-9 place-items-center rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-black/60 dark:text-[#F7F8F4]/70 hover:text-black dark:hover:text-white"
+                >
+                  <RefreshCw size={14} className={isLoadingCoachBookings ? 'animate-spin' : ''} />
+                </button>
+              </div>
             </div>
+
+            {isLoadingCoachBookings ? (
+              <div className="mt-6 rounded-2xl border border-black/10 dark:border-white/10 p-8 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
+                <Loader2 size={16} className="mx-auto mb-2 animate-spin" />
+                {t('Loading schedule...')}
+              </div>
+            ) : visibleCoachBookings.length > 0 ? (
+              <div className="mt-6 space-y-3">
+                {visibleCoachBookings.map((b) => (
+                  <div
+                    key={b.dbId || b.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4]/70 dark:bg-[#0B0B0C]/60 p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
+                          <MapPin size={14} className="text-[#ff5c39] dark:text-[#d8ff3e]" />
+                          {tBooking(b.venue)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#eef7cf] dark:bg-[#d8ff3e]/15 px-2.5 py-0.5 text-[10px] font-black uppercase text-[#5d7112] dark:text-[#d8ff3e]">
+                          <Trophy size={10} />
+                          {tData(b.sport)}
+                        </span>
+                        <span className="rounded-md border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-2 py-0.5 font-mono text-[10px] font-bold text-black/55 dark:text-[#F7F8F4]/60">
+                          {b.id}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-black/60 dark:text-[#F7F8F4]/65">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar size={12} />
+                          {tDate(b.date)}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock size={12} />
+                          {tBooking(b.time)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
+                      <b className="text-sm text-[#101310] dark:text-[#F7F8F4]">
+                        {money(b.price)}
+                      </b>
+                      <span
+                        className={`rounded-full px-3 py-0.5 text-[10px] font-black ${
+                          b.status === 'Cancelled'
+                            ? 'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400'
+                            : 'bg-[#edf5d2] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
+                        }`}
+                      >
+                        {tData(b.status)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-6 rounded-2xl border border-dashed border-black/15 dark:border-white/15 p-8 text-center text-xs font-bold text-black/45 dark:text-[#F7F8F4]/50">
+                {coachScheduleTab === 'active'
+                  ? t('No upcoming bookings on your schedule yet.')
+                  : t('No past bookings found.')}
+              </div>
+            )}
           </div>
         </>
       )}

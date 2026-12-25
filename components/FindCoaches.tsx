@@ -631,7 +631,7 @@ export default function CoachDirectoryView({
                   {/* TOP ROW: AVATAR + NAME / NICKNAME + RATE */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#101310] dark:bg-[#d8ff3e] text-sm font-black text-[#d8ff3e] dark:text-[#101310]">
+                      <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-sm font-black text-[#d8ff3e] dark:text-[#101310]">
                         {coach.avatarUrl ? (
                           <img
                             src={coach.avatarUrl}
@@ -662,11 +662,11 @@ export default function CoachDirectoryView({
                     </div>
 
                     <div className="shrink-0 text-right">
-                      <p className="text-base font-black text-[#101310] dark:text-[#F7F8F4]">
-                        {coach.hourlyRate !== null
-                          ? t('{price}/hr', { price: money(coach.hourlyRate) })
-                          : t('Rate TBD')}
-                      </p>
+                      {coach.hourlyRate !== null && (
+                        <p className="text-base font-black text-[#101310] dark:text-[#F7F8F4]">
+                          {t('{price}/hr', { price: money(coach.hourlyRate) })}
+                        </p>
+                      )}
                       <span className="text-[10px] font-bold uppercase text-black/45 dark:text-[#F7F8F4]/50">
                         {t('1-on-1 / Group')}
                       </span>
@@ -805,8 +805,8 @@ export default function CoachDirectoryView({
             {/* BODY */}
             <div className="px-6 pb-7">
               {/* AVATAR + SPORT BADGE */}
-              <div className="flex items-end justify-between gap-4 -mt-12">
-                <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl border-4 border-white dark:border-[#16171A] bg-[#101310] dark:bg-[#d8ff3e] text-2xl font-black text-[#d8ff3e] dark:text-[#101310] shadow-md">
+              <div className="relative z-10 flex items-end justify-between gap-4 -mt-12">
+                <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-full border-4 border-white dark:border-[#16171A] bg-[#101310] dark:bg-[#d8ff3e] text-2xl font-black text-[#d8ff3e] dark:text-[#101310] shadow-md">
                   {selectedCoach.avatarUrl ? (
                     <img
                       src={selectedCoach.avatarUrl}
@@ -869,11 +869,11 @@ export default function CoachDirectoryView({
                 </div>
 
                 <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-2 text-right">
-                  <p className="text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
-                    {selectedCoach.hourlyRate !== null
-                      ? t('{price}/hr', { price: money(selectedCoach.hourlyRate) })
-                      : t('Rate TBD')}
-                  </p>
+                  {selectedCoach.hourlyRate !== null && (
+                    <p className="text-lg font-black text-[#101310] dark:text-[#F7F8F4]">
+                      {t('{price}/hr', { price: money(selectedCoach.hourlyRate) })}
+                    </p>
+                  )}
                   <p className="text-[10px] font-bold uppercase text-black/45 dark:text-[#F7F8F4]/50">
                     {t('1-on-1 / Group')}
                   </p>
