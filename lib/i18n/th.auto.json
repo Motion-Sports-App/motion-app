@@ -1,0 +1,19 @@
+{
+  "Available (click \"Book Court\" to book)": "ว่าง (คลิก \"จองสนาม\" เพื่อจอง)",
+  "My Coaching Schedule": "กำหนดการโค้ชของฉัน",
+  "Your upcoming and past court bookings synced automatically.": "การจองสนามที่กำลังจะมาถึงและที่ผ่านมาจะซิงค์โดยอัตโนมัติ",
+  "Upcoming ({n})": "ที่กำลังจะมาถึง ({n})",
+  "Refresh schedule": "กำหนดเวลารีเฟรช",
+  "Loading schedule...": "กำลังโหลดกำหนดการ...",
+  "No upcoming bookings on your schedule yet.": "ยังไม่มีการจองที่กำลังจะมาถึงในกำหนดการของคุณ",
+  "No past bookings found.": "ไม่พบการจองที่ผ่านมา",
+  "Why train with me": "ทำไมต้องฝึกกับฉัน",
+  "All levels": "ระดับทั้งหมด",
+  "No bio added yet.": "ยังไม่ได้เพิ่มประวัติส่วนตัว",
+  "Affiliated Partner Venues": "สถานที่จัดงานของพาร์ทเนอร์ในเครือ",
+  "No affiliated partner venues listed yet.": "ยังไม่มีสถานที่จัดงานของพาร์ทเนอร์ในเครือที่แสดงอยู่",
+  "Delete \"{name}\" and reset its owner's application?": "ลบ \"{name}\" และรีเซ็ตแอปพลิเคชันของเจ้าของหรือไม่?",
+  "Remove certified coach \"{name}\" and all their venue affiliations?": "ลบโค้ชที่ได้รับการรับรอง \"{name}\" และการเชื่อมโยงกับสถานที่ทั้งหมดของโค้ชหรือไม่?",
+  "Training Type": "ประเภทการฝึกอบรม",
+  "Select whether you offer 1-on-1 training, group training, or both.": "เลือกว่าคุณจะให้บริการฝึกสอนแบบตัวต่อตัว แบบกลุ่ม หรือทั้ง 2 แบบ"
+}

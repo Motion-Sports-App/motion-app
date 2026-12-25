@@ -1,0 +1,19 @@
+{
+  "Available (click \"Book Court\" to book)": "可订（点击“预订球场”即可预订）",
+  "My Coaching Schedule": "指导时间表：",
+  "Your upcoming and past court bookings synced automatically.": "您的将至和过往球场预订已自动同步。",
+  "Upcoming ({n})": "即将上线（{n}）",
+  "Refresh schedule": "刷新计划",
+  "Loading schedule...": "正在加载日程表……",
+  "No upcoming bookings on your schedule yet.": "您的日程表上尚无即将开始的预订。",
+  "No past bookings found.": "没有找到预订",
+  "Why train with me": "为什么选择与我一起训练",
+  "All levels": "所有级别",
+  "No bio added yet.": "尚未添加个人简介。",
+  "Affiliated Partner Venues": "关联合作伙伴场馆",
+  "No affiliated partner venues listed yet.": "尚未列出任何关联合作伙伴场馆。",
+  "Delete \"{name}\" and reset its owner's application?": "是否删除“{name}”并重置其所有者的应用程序？",
+  "Remove certified coach \"{name}\" and all their venue affiliations?": "是否要移除持证教练“{name}”及其所有场馆关联？",
+  "Training Type": "训练类别",
+  "Select whether you offer 1-on-1 training, group training, or both.": "选择您是提供一对一培训、团体培训还是两者兼有。"
+}

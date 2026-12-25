@@ -1,8 +1,9 @@
 import type { Translations } from './index';
+import autoZh from './zh.auto.json';
 
 // Simplified Chinese translations: 'English text': 'translated text'.
 // Edit only the text on the right. Keep placeholders such as {n} or {price}.
-const zh: Translations = {
+export const zh: Translations = {
   "Motion home": "Motion 首页",
   "Explore Courts": "浏览球场",
   "Find Coaches": "寻找教练",

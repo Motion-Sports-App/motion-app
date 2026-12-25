@@ -477,9 +477,6 @@ export default function ProfileView({
             </span>
           )}
         </div>
-        <p className="text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/60">
-          {user?.email}
-        </p>
       </div>
 
       <form onSubmit={handleSaveProfile} className="mt-5 space-y-5">

@@ -1,7 +1,9 @@
 // Thai translations: 'English text': 'translated text'.
 // Edit only the text on the right. Keep placeholders such as {n} or {price}.
 // This file also defines the full list of phrases that every language must cover.
-const th = {
+import autoTh from './th.auto.json';
+
+export const th = {
   "Motion home": "หน้าแรก Motion",
   "Explore Courts": "ค้นหาคอร์ท",
   "Find Coaches": "หาโค้ช",
