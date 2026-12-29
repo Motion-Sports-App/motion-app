@@ -8,11 +8,13 @@ import {
   Moon,
   Sun,
   UserCheck,
+  Users,
   X,
   Zap,
 } from 'lucide-react';
 import AccountDropdown from '@/components/AccountDropdown';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
+import FriendsDrawer from '@/components/FriendsDrawer';
 import { useTheme } from '@/components/ThemeProvider';
 import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
@@ -29,6 +31,7 @@ export default function Navbar({
   onCoachesOpen,
   onFindPlayersOpen,
   onProfileOpen,
+  onOpenFriendProfile,
   onBookingsOpen,
   onForVenuesOpen,
   onForCoachesOpen,
@@ -47,6 +50,7 @@ export default function Navbar({
   onCoachesOpen: () => void;
   onFindPlayersOpen: () => void;
   onProfileOpen: () => void;
+  onOpenFriendProfile?: (userId: string) => void;
   onBookingsOpen: () => void;
   onForVenuesOpen: () => void;
   onForCoachesOpen: () => void;
@@ -58,6 +62,8 @@ export default function Navbar({
   const { t } = useLanguage();
   const [mobileMenu, setMobileMenu] = useState(false);
   const [workMenuOpen, setWorkMenuOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
   const workDropdownRef = useRef<HTMLDivElement | null>(null);
 
   const [resolvedUser, setResolvedUser] = useState<any>(user ?? null);
@@ -117,6 +123,31 @@ export default function Navbar({
     };
   }, [user?.id]);
 
+  // Load initial pending friend requests count for the navbar badge
+  useEffect(() => {
+    let isMounted = true;
+    const uid = resolvedUser?.id;
+    if (!uid) {
+      setPendingFriendsCount(0);
+      return;
+    }
+
+    supabase
+      .from('friendships')
+      .select('id', { count: 'exact', head: true })
+      .eq('addressee_id', uid)
+      .eq('status', 'pending')
+      .then(({ count }) => {
+        if (isMounted && typeof count === 'number') {
+          setPendingFriendsCount(count);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [resolvedUser?.id]);
+
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -161,7 +192,10 @@ export default function Navbar({
           <span className="grid h-8 w-8 place-items-center rounded-full bg-[#FF5A36] text-white shadow-sm shadow-[#FF5A36]/30">
             <Zap size={17} fill="currentColor" strokeWidth={2.5} />
           </span>
-          <span lang="en" className="text-[22px] font-black tracking-[-.06em] text-[#0B0B0C] dark:text-white">
+          <span
+            lang="en"
+            className="text-[22px] font-black tracking-[-.06em] text-[#0B0B0C] dark:text-white"
+          >
             motion<span className="text-[#FF5A36]">.</span>
           </span>
         </button>
@@ -279,23 +313,27 @@ export default function Navbar({
           </div>
         </nav>
 
-        {/* Right Actions: Theme Switcher + Outlined Sign In / Register + Reddish-Orange Book a Court */}
+        {/* Right Actions: Friends List → Account Dropdown → Theme Toggle → Language Switcher */}
         <div className="flex items-center gap-1.5 sm:gap-2.5">
-          <LanguageSwitcher onOpen={() => setMobileMenu(false)} />
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isDark ? t('Switch to light mode') : t('Switch to dark mode')}
-            title={isDark ? t('Switch to light mode') : t('Switch to dark mode')}
-            className="grid h-9 w-9 place-items-center rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] text-[#0B0B0C] dark:text-white transition hover:bg-black/5 dark:hover:bg-white/10"
-          >
-            {isDark ? (
-              <Sun size={16} className="text-[#FF5A36]" />
-            ) : (
-              <Moon size={16} />
-            )}
-          </button>
+          {!isHydratingAuth && activeUser && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenu(false);
+                setFriendsOpen(true);
+              }}
+              aria-label={t('Friends')}
+              title={t('Friends')}
+              className="relative grid h-9 w-9 place-items-center rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] text-[#0B0B0C] dark:text-white transition hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              <Users size={16} />
+              {pendingFriendsCount > 0 && (
+                <span className="absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full bg-[#FF5A36] px-1 text-[9px] font-black text-white">
+                  {pendingFriendsCount}
+                </span>
+              )}
+            </button>
+          )}
 
           {isHydratingAuth ? (
             <div
@@ -324,11 +362,24 @@ export default function Navbar({
           )}
 
           <button
-            onClick={() => onNavigate('explore')}
-            className="hidden sm:inline-flex items-center justify-center whitespace-nowrap rounded-full bg-[#FF5A36] px-5 py-2 text-xs font-extrabold text-white shadow-sm shadow-[#FF5A36]/25 transition hover:bg-[#E54724]"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              isDark ? t('Switch to light mode') : t('Switch to dark mode')
+            }
+            title={
+              isDark ? t('Switch to light mode') : t('Switch to dark mode')
+            }
+            className="grid h-9 w-9 place-items-center rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] text-[#0B0B0C] dark:text-white transition hover:bg-black/5 dark:hover:bg-white/10"
           >
-            {t('Book a Court')}
+            {isDark ? (
+              <Sun size={16} className="text-[#FF5A36]" />
+            ) : (
+              <Moon size={16} />
+            )}
           </button>
+
+          <LanguageSwitcher onOpen={() => setMobileMenu(false)} />
 
           <button
             className="btn-text-bounce lg:hidden ml-1 p-1 text-[#0B0B0C] dark:text-white"
@@ -422,20 +473,20 @@ export default function Navbar({
                 >
                   {t('Sign In / Register')}
                 </button>
-                <button
-                  onClick={() => {
-                    onNavigate('explore');
-                    setMobileMenu(false);
-                  }}
-                  className="w-full rounded-full bg-[#FF5A36] py-3 text-center text-xs font-extrabold text-white"
-                >
-                  {t('Book a Court')}
-                </button>
               </div>
             )}
           </div>
         </>
       )}
+
+      {/* FRIENDS SLIDE-OVER DRAWER */}
+      <FriendsDrawer
+        isOpen={friendsOpen}
+        onClose={() => setFriendsOpen(false)}
+        userId={activeUser?.id}
+        onOpenProfile={onOpenFriendProfile}
+        onPendingCountChange={setPendingFriendsCount}
+      />
     </header>
   );
 }
