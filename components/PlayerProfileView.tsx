@@ -11,6 +11,7 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-react';
+import FollowListModal, { type FollowListKind } from '@/components/FollowListModal';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import { useLanguage } from '@/components/LanguageProvider';
 import {
@@ -25,10 +26,14 @@ export default function PlayerProfileView({
   playerId,
   currentUserId,
   onBack,
+  onOpenProfile,
+  onMessage,
 }: {
   playerId: string;
   currentUserId: string;
   onBack: () => void;
+  onOpenProfile: (id: string) => void;
+  onMessage: () => void;
 }) {
   const { t, tData, tDate, tError } = useLanguage();
   const [loading, setLoading] = useState(true);
@@ -37,6 +42,7 @@ export default function PlayerProfileView({
   const [posts, setPosts] = useState<PlayerPost[]>([]);
   const [postCount, setPostCount] = useState(0);
   const [follow, setFollow] = useState<FollowSummary | null>(null);
+  const [openList, setOpenList] = useState<FollowListKind | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -140,22 +146,41 @@ export default function PlayerProfileView({
                   {player.display_name}
                 </h1>
 
-                <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-                  {[
-                    [t('Posts'), postCount],
-                    [t('Followers'), follow?.followers],
-                    [t('Following'), follow?.following],
-                  ].map(([label, value]) => (
-                    <div key={label} className="flex flex-col-reverse">
-                      <dt className="text-[11px] font-semibold text-black/55 dark:text-[#F7F8F4]/60">
-                        {label}
-                      </dt>
-                      <dd className="text-base font-black text-[#101310] dark:text-[#F7F8F4]">
-                        {value ?? '–'}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+                <div className="mt-2 flex flex-wrap gap-x-2">
+                  {(
+                    [
+                      { label: t('Posts'), value: postCount },
+                      { label: t('Followers'), value: follow?.followers, list: 'followers' },
+                      { label: t('Following'), value: follow?.following, list: 'following' },
+                    ] as { label: string; value?: number; list?: FollowListKind }[]
+                  ).map(({ label, value, list }) => {
+                    const stat = (
+                      <>
+                        <span className="block text-base font-black text-[#101310] dark:text-[#F7F8F4]">
+                          {value ?? '–'}
+                        </span>
+                        <span className="block text-[11px] font-semibold text-black/55 dark:text-[#F7F8F4]/60">
+                          {label}
+                        </span>
+                      </>
+                    );
+                    return list ? (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => setOpenList(list)}
+                        disabled={!follow}
+                        className="rounded-xl px-2 py-1 text-left transition enabled:hover:bg-black/5 dark:enabled:hover:bg-white/10"
+                      >
+                        {stat}
+                      </button>
+                    ) : (
+                      <div key={label} className="py-1 pr-2">
+                        {stat}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -187,25 +212,34 @@ export default function PlayerProfileView({
             )}
 
             {!isSelf && (
-              <button
-                type="button"
-                onClick={handleToggleFollow}
-                disabled={!follow || saving}
-                aria-pressed={Boolean(follow?.isFollowing)}
-                title={follow?.isFollowing ? t('Unfollow') : undefined}
-                className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full px-8 py-2.5 text-sm font-black transition disabled:opacity-50 sm:w-auto ${
-                  follow?.isFollowing
-                    ? 'border border-black/15 bg-[#f7f8f4] text-[#101310] hover:bg-black/5 dark:border-white/15 dark:bg-[#0B0B0C] dark:text-[#F7F8F4] dark:hover:bg-white/10'
-                    : 'bg-[#d8ff3e] text-[#101310] hover:bg-[#cbf528]'
-                }`}
-              >
-                {follow?.isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
-                {follow?.isFollowing
-                  ? t('Following')
-                  : follow?.followsYou
-                  ? t('Follow back')
-                  : t('Follow')}
-              </button>
+              <div className="mt-5 flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleFollow}
+                  disabled={!follow || saving}
+                  aria-pressed={Boolean(follow?.isFollowing)}
+                  title={follow?.isFollowing ? t('Unfollow') : undefined}
+                  className={`inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-black transition disabled:opacity-50 sm:flex-none sm:px-8 ${
+                    follow?.isFollowing
+                      ? 'border border-black/15 bg-[#f7f8f4] text-[#101310] hover:bg-black/5 dark:border-white/15 dark:bg-[#0B0B0C] dark:text-[#F7F8F4] dark:hover:bg-white/10'
+                      : 'bg-[#d8ff3e] text-[#101310] hover:bg-[#cbf528]'
+                  }`}
+                >
+                  {follow?.isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
+                  {follow?.isFollowing
+                    ? t('Following')
+                    : follow?.followsYou
+                    ? t('Follow back')
+                    : t('Follow')}
+                </button>
+                <button
+                  type="button"
+                  onClick={onMessage}
+                  className="inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-black/15 bg-[#f7f8f4] px-4 py-2.5 text-sm font-black text-[#101310] transition hover:bg-black/5 dark:border-white/15 dark:bg-[#0B0B0C] dark:text-[#F7F8F4] dark:hover:bg-white/10 sm:flex-none sm:px-8"
+                >
+                  <MessageCircle size={16} /> {t('Message')}
+                </button>
+              </div>
             )}
 
             {error ? (
@@ -281,6 +315,18 @@ export default function PlayerProfileView({
             </div>
           )}
         </>
+      )}
+
+      {openList && (
+        <FollowListModal
+          playerId={playerId}
+          kind={openList}
+          onClose={() => setOpenList(null)}
+          onOpenProfile={(id) => {
+            setOpenList(null);
+            onOpenProfile(id);
+          }}
+        />
       )}
     </section>
   );

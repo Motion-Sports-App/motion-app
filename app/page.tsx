@@ -64,6 +64,7 @@ import Dashboard from '@/components/Dashboard';
 import PartnerOnboardingView from '@/components/PartnerOnboardingView';
 import MotionAdminCenter from '@/components/MotionAdminCenter';
 import ProfileView from '@/components/ProfileView';
+import MessagesView from '@/components/MessagesView';
 import PlayerProfileView from '@/components/PlayerProfileView';
 import FindCoaches from '@/components/FindCoaches';
 import MotionFeed, { type LobbyDraftPrefill } from '@/components/MotionFeed';
@@ -91,6 +92,7 @@ type ActiveView =
   | 'coaches'
   | 'find-players'
   | 'player'
+  | 'messages'
   | 'profile'
   | 'bookings'
   | 'venue-admin'
@@ -102,6 +104,7 @@ const VALID_VIEWS: ActiveView[] = [
   'coaches',
   'find-players',
   'player',
+  'messages',
   'profile',
   'bookings',
   'venue-admin',
@@ -186,7 +189,7 @@ export default function Home() {
   const [partnerMode, setPartnerMode] = useState<
     'venue_form' | 'coach_form' | 'apply_venue'
   >(getInitialPartnerMode);
-  // Whose profile the 'player' view shows, and the feed search to return to
+  // Whose profile the 'player' view (or chat the 'messages' view) shows, and the feed search to return to
   const [viewedPlayerId, setViewedPlayerId] = useState<string | null>(() =>
     typeof window === 'undefined'
       ? null
@@ -869,6 +872,11 @@ export default function Home() {
     window.scrollTo({ top: 0 });
   };
 
+  const handleOpenMessages = (playerId: string | null = null) => {
+    navigateTo('messages', null, playerId);
+    window.scrollTo({ top: 0 });
+  };
+
   const handleBookingsOpen = () => {
     if (user?.email) {
       bookingService.getByUserEmail(user.email).then(setBookings);
@@ -919,6 +927,7 @@ export default function Home() {
           onFindPlayersOpen={handleFindPlayersOpen}
           onProfileOpen={handleProfileOpen}
           onOpenFriendProfile={handleOpenPlayer}
+          onMessagesOpen={() => handleOpenMessages()}
           onBookingsOpen={handleBookingsOpen}
           onForVenuesOpen={handleForVenuesOpen}
           onForCoachesOpen={handleForCoachesOpen}
@@ -936,9 +945,19 @@ export default function Home() {
           playerId={viewedPlayerId}
           currentUserId={user.id}
           onBack={() => navigateTo('find-players', null)}
+          onOpenProfile={handleOpenPlayer}
+          onMessage={() => handleOpenMessages(viewedPlayerId)}
         />
-      ) : activeView === 'find-players' || activeView === 'player' ? (
-        // A player link opened while signed out lands on the feed's sign-in gate
+      ) : activeView === 'messages' && user ? (
+        <MessagesView
+          currentUserId={user.id}
+          partnerId={viewedPlayerId}
+          onSelectPartner={handleOpenMessages}
+          onOpenProfile={handleOpenPlayer}
+          onFindPlayers={handleFindPlayersOpen}
+        />
+      ) : ['find-players', 'player', 'messages'].includes(activeView) ? (
+        // A player or messages link opened while signed out lands on the feed's sign-in gate
         <MotionFeed
           user={user}
           profile={profile}

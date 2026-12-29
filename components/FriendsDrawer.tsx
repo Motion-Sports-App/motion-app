@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { X, Search, UserMinus, Users, Loader2 } from 'lucide-react';
-import DefaultAvatar from '@/components/DefaultAvatar';
+import PlayerRow from '@/components/PlayerRow';
 import { useLanguage } from '@/components/LanguageProvider';
 import { socialService, type PublicProfile } from '@/lib/services/socialService';
 
@@ -26,7 +26,7 @@ export default function FriendsDrawer({
   onOpenProfile?: (id: string) => void;
   onFindPlayers?: () => void;
 }) {
-  const { t, tData, tError } = useLanguage();
+  const { t, tError } = useLanguage();
   const [tab, setTab] = useState<FollowTab>('following');
   const [loading, setLoading] = useState(false);
   const [lists, setLists] = useState(EMPTY_LISTS);
@@ -149,34 +149,13 @@ export default function FriendsDrawer({
                 key={profile.id}
                 className="flex items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-black/5 dark:hover:bg-white/5"
               >
-                <button
-                  type="button"
+                <PlayerRow
+                  profile={profile}
                   onClick={() => {
                     onOpenProfile?.(profile.id);
                     onClose();
                   }}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                >
-                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
-                    {profile.avatar_url ? (
-                      <img
-                        src={profile.avatar_url}
-                        alt={profile.display_name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <DefaultAvatar />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-black text-[#0B0B0C] dark:text-white">
-                      {profile.display_name}
-                    </p>
-                    <p className="truncate text-[10px] text-black/50 dark:text-white/55">
-                      {tData(profile.sports[0]?.sport || 'Motion Player')}
-                    </p>
-                  </div>
-                </button>
+                />
                 <button
                   type="button"
                   onClick={() => handleRemove(profile.id)}

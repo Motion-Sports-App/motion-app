@@ -127,6 +127,16 @@ export const socialService = {
     return (data || []).map(toPublicProfile);
   },
 
+  async getProfiles(ids: string[]): Promise<PublicProfile[]> {
+    if (ids.length === 0) return [];
+    const { data, error } = await supabase
+      .from('profiles')
+      .select(PUBLIC_PROFILE_COLUMNS)
+      .in('id', ids);
+    if (error) throw error;
+    return (data || []).map(toPublicProfile);
+  },
+
   async getPlayer(playerId: string): Promise<{
     profile: PublicProfile | null;
     isCoach: boolean;

@@ -5,6 +5,7 @@ import {
   Building2,
   ChevronDown,
   Menu,
+  MessageCircle,
   Moon,
   Sun,
   UserCheck,
@@ -18,6 +19,7 @@ import FriendsDrawer from '@/components/FriendsDrawer';
 import { useTheme } from '@/components/ThemeProvider';
 import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
+import { messageService } from '@/lib/services/messageService';
 import type { UserProfile } from '@/lib/services/profileService';
 
 export default function Navbar({
@@ -32,6 +34,7 @@ export default function Navbar({
   onFindPlayersOpen,
   onProfileOpen,
   onOpenFriendProfile,
+  onMessagesOpen,
   onBookingsOpen,
   onForVenuesOpen,
   onForCoachesOpen,
@@ -51,6 +54,7 @@ export default function Navbar({
   onFindPlayersOpen: () => void;
   onProfileOpen: () => void;
   onOpenFriendProfile?: (userId: string) => void;
+  onMessagesOpen: () => void;
   onBookingsOpen: () => void;
   onForVenuesOpen: () => void;
   onForCoachesOpen: () => void;
@@ -63,6 +67,7 @@ export default function Navbar({
   const [mobileMenu, setMobileMenu] = useState(false);
   const [workMenuOpen, setWorkMenuOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const workDropdownRef = useRef<HTMLDivElement | null>(null);
 
   const [resolvedUser, setResolvedUser] = useState<any>(user ?? null);
@@ -121,6 +126,25 @@ export default function Navbar({
       isMounted = false;
     };
   }, [user?.id]);
+
+  // Unread messages badge, kept live
+  useEffect(() => {
+    const uid = resolvedUser?.id;
+    setUnreadCount(0);
+    if (!uid) return;
+    let cancelled = false;
+    const refresh = () =>
+      messageService
+        .getUnreadCount(uid)
+        .then((count) => !cancelled && setUnreadCount(count))
+        .catch((err) => console.error('Unread count error:', err));
+    refresh();
+    const unsubscribe = messageService.subscribe(refresh);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [resolvedUser?.id]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -287,8 +311,28 @@ export default function Navbar({
           </div>
         </nav>
 
-        {/* Right Actions: Friends List → Account Dropdown → Theme Toggle → Language Switcher */}
+        {/* Right Actions: Messages → Friends List → Account Dropdown → Theme Toggle → Language Switcher */}
         <div className="flex items-center gap-1.5 sm:gap-2.5">
+          {/* Phones have no room for this icon; Messages is in the menu there */}
+          {!isHydratingAuth && activeUser && (
+            <button
+              type="button"
+              onClick={onMessagesOpen}
+              aria-label={t('Messages')}
+              title={t('Messages')}
+              className={`relative hidden h-9 w-9 place-items-center rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] transition hover:bg-black/5 dark:hover:bg-white/10 sm:grid ${
+                activeView === 'messages' ? 'text-[#FF5A36]' : 'text-[#0B0B0C] dark:text-white'
+              }`}
+            >
+              <MessageCircle size={16} />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full bg-[#FF5A36] px-1 text-[9px] font-black text-white">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+          )}
+
           {!isHydratingAuth && activeUser && (
             <button
               type="button"
@@ -351,11 +395,14 @@ export default function Navbar({
           <LanguageSwitcher onOpen={() => setMobileMenu(false)} />
 
           <button
-            className="btn-text-bounce lg:hidden ml-1 p-1 text-[#0B0B0C] dark:text-white"
+            className="btn-text-bounce relative lg:hidden ml-1 p-1 text-[#0B0B0C] dark:text-white"
             onClick={() => setMobileMenu(!mobileMenu)}
             aria-label={t('Toggle menu')}
           >
             {mobileMenu ? <X size={24} /> : <Menu size={24} />}
+            {!mobileMenu && unreadCount > 0 && (
+              <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-[#FF5A36] sm:hidden" />
+            )}
           </button>
         </div>
       </div>
@@ -404,6 +451,26 @@ export default function Navbar({
             >
               {t('Motion Feed')}
             </button>
+            {!isHydratingAuth && activeUser && (
+              <button
+                className={`btn-text-bounce flex w-full items-center gap-2 text-left py-2 text-sm font-bold transition ${
+                  activeView === 'messages'
+                    ? 'text-[#FF5A36]'
+                    : 'text-[#0B0B0C] dark:text-white hover:text-[#FF5A36]'
+                }`}
+                onClick={() => {
+                  onMessagesOpen();
+                  setMobileMenu(false);
+                }}
+              >
+                {t('Messages')}
+                {unreadCount > 0 && (
+                  <span className="grid h-4 min-w-[16px] place-items-center rounded-full bg-[#FF5A36] px-1 text-[9px] font-black text-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             <div className="border-t border-black/10 dark:border-white/10 pt-2.5 space-y-1.5">
               <p className="text-[11px] font-black uppercase tracking-wider text-black/45 dark:text-white/50">

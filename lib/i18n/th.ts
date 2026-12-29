@@ -746,6 +746,18 @@ export const th = {
   "Search players on Motion Feed": "ค้นหาผู้เล่นในฟีด Motion",
   "Search players, posts and squads": "ค้นหาผู้เล่น โพสต์ และทีม",
   "This player could not be found.": "ไม่พบผู้เล่นนี้",
+  "Message": "ส่งข้อความ",
+  "Messages": "ข้อความ",
+  "Send": "ส่ง",
+  "Seen": "อ่านแล้ว",
+  "Not following anyone yet.": "ยังไม่ได้ติดตามใคร",
+  "No messages yet. Open a player's profile to message them.": "ยังไม่มีข้อความ เปิดโปรไฟล์ผู้เล่นเพื่อส่งข้อความ",
+  "You: {message}": "คุณ: {message}",
+  "Choose a conversation to start chatting.": "เลือกการสนทนาเพื่อเริ่มแชท",
+  "Back to messages": "กลับไปที่ข้อความ",
+  "Load earlier messages": "โหลดข้อความก่อนหน้า",
+  "Say hi to {name}!": "ทักทาย {name} เลย!",
+  "Type a message...": "พิมพ์ข้อความ...",
 };
 
 export default th;

@@ -746,6 +746,18 @@ export const zh: Translations = {
   "Search players on Motion Feed": "在 Motion 动态搜索球友",
   "Search players, posts and squads": "搜索球友、帖子和组队",
   "This player could not be found.": "找不到该球友。",
+  "Message": "发消息",
+  "Messages": "消息",
+  "Send": "发送",
+  "Seen": "已读",
+  "Not following anyone yet.": "还没有关注任何人。",
+  "No messages yet. Open a player's profile to message them.": "还没有消息。打开球友的主页即可发消息。",
+  "You: {message}": "你：{message}",
+  "Choose a conversation to start chatting.": "选择一个对话开始聊天。",
+  "Back to messages": "返回消息",
+  "Load earlier messages": "加载更早的消息",
+  "Say hi to {name}!": "和 {name} 打个招呼吧！",
+  "Type a message...": "输入消息...",
 };
 
 export default zh;
