@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import {
   Camera,
   Check,
+  Eye,
   ImagePlus,
   Loader2,
   Plus,
@@ -28,6 +29,14 @@ import {
   type CoachVenueAffiliation,
 } from '@/lib/services/partnerService';
 import ProfilePhotoEditorModal from '@/components/ProfilePhotoEditorModal';
+import {
+  COACH_BANNER_GRADIENTS,
+  CoachProfileModal,
+  getCoachBannerStorageKey,
+  getStoredCoachBanner,
+  type CoachBannerStyle,
+  type CoachListing,
+} from '@/components/FindCoaches';
 import { useLanguage } from '@/components/LanguageProvider';
 
 const SPORT_OPTIONS = [
@@ -73,6 +82,8 @@ export default function ProfileView({
   user,
   profile,
   hasActiveCoach = false,
+  focusCoachSection = false,
+  onClearFocusCoachSection,
   onProfileUpdated,
   onApplyCoachOpen,
   onOpenCoachPortal,
@@ -80,6 +91,8 @@ export default function ProfileView({
   user: any;
   profile: UserProfile | null;
   hasActiveCoach?: boolean;
+  focusCoachSection?: boolean;
+  onClearFocusCoachSection?: () => void;
   onProfileUpdated?: (updatedProfile: UserProfile) => void;
   onApplyCoachOpen?: () => void;
   onOpenCoachPortal?: () => void;
@@ -89,6 +102,7 @@ export default function ProfileView({
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [pendingPhotoSource, setPendingPhotoSource] = useState<File | Blob | null>(null);
   const [photoEditorOpen, setPhotoEditorOpen] = useState(false);
+  const [photoEditorMode, setPhotoEditorMode] = useState<'avatar' | 'banner'>('avatar');
   const [photoError, setPhotoError] = useState('');
   const [avatarLoadError, setAvatarLoadError] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
@@ -98,6 +112,8 @@ export default function ProfileView({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const bannerInputRef = useRef<HTMLInputElement | null>(null);
+  const coachSectionRef = useRef<HTMLDivElement | null>(null);
 
   // Player fields
   const [avatarUrl, setAvatarUrl] = useState<string>(profile?.avatar_url || '');
@@ -135,8 +151,29 @@ export default function ProfileView({
   ]);
   const [whyHireYou, setWhyHireYou] = useState<string>('');
   const [coachExperiences, setCoachExperiences] = useState<CoachingExperienceItem[]>([]);
+  const [bannerStyle, setBannerStyle] = useState<CoachBannerStyle>('court-green');
+  const [bannerUrl, setBannerUrl] = useState<string>('');
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
 
   const isCoach = hasActiveCoach || Boolean(coachRecord);
+
+  // Load saved coach banner preferences from localStorage
+  useEffect(() => {
+    if (!user?.id) return;
+    const saved = getStoredCoachBanner(user.id);
+    setBannerStyle(saved.bannerStyle);
+    setBannerUrl(saved.bannerUrl);
+  }, [user?.id]);
+
+  // Smooth-scroll to Coach Profile section when navigated from Find Coaches
+  useEffect(() => {
+    if (!focusCoachSection || !isCoach) return;
+    const timer = setTimeout(() => {
+      coachSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      onClearFocusCoachSection?.();
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [focusCoachSection, isCoach, onClearFocusCoachSection]);
 
   useEffect(() => {
     setAvatarLoadError(false);
@@ -200,7 +237,7 @@ export default function ProfileView({
   const ALLOWED_AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   const MAX_AVATAR_INPUT_BYTES = 10 * 1024 * 1024; // 10 MB before cropping
 
-  const openPhotoEditor = (source: File | Blob) => {
+  const openPhotoEditor = (source: File | Blob, mode: 'avatar' | 'banner' = 'avatar') => {
     setPhotoError('');
     if (source.size > MAX_AVATAR_INPUT_BYTES) {
       setPhotoError(t('Please choose an image smaller than 10 MB.'));
@@ -210,6 +247,7 @@ export default function ProfileView({
       setPhotoError(t('Please choose a JPG, PNG, or WebP image.'));
       return;
     }
+    setPhotoEditorMode(mode);
     setPendingPhotoSource(source);
     setPhotoEditorOpen(true);
   };
@@ -217,6 +255,18 @@ export default function ProfileView({
   const handleClosePhotoEditor = () => {
     setPhotoEditorOpen(false);
     setPendingPhotoSource(null);
+  };
+
+  const persistBannerPrefs = (nextStyle: CoachBannerStyle, nextUrl: string) => {
+    if (!user?.id || typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        getCoachBannerStorageKey(user.id),
+        JSON.stringify({ bannerStyle: nextStyle, bannerUrl: nextUrl })
+      );
+    } catch {
+      // ignore storage errors
+    }
   };
 
   const handleConfirmEditedPhoto = async ({
@@ -235,8 +285,13 @@ export default function ProfileView({
         blob,
         dataUrl
       );
-      setAvatarLoadError(false);
-      setAvatarUrl(uploadedUrl);
+      if (photoEditorMode === 'banner') {
+        setBannerUrl(uploadedUrl);
+        persistBannerPrefs(bannerStyle, uploadedUrl);
+      } else {
+        setAvatarLoadError(false);
+        setAvatarUrl(uploadedUrl);
+      }
       handleClosePhotoEditor();
     } finally {
       setUploadingPhoto(false);
@@ -246,7 +301,15 @@ export default function ProfileView({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      openPhotoEditor(file);
+      openPhotoEditor(file, 'avatar');
+    }
+    e.target.value = '';
+  };
+
+  const handleBannerFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      openPhotoEditor(file, 'banner');
     }
     e.target.value = '';
   };
@@ -452,6 +515,7 @@ export default function ProfileView({
       if (coachRes.data) {
         setCoachRecord(coachRes.data);
       }
+      persistBannerPrefs(bannerStyle, bannerUrl);
     }
 
     setSaving(false);
@@ -636,7 +700,11 @@ export default function ProfileView({
 
         {/* SPECIALIZED COACH PROFILE CARD */}
         {isCoach ? (
-          <div className="rounded-3xl border-2 border-[#81971d]/40 dark:border-[#d8ff3e]/35 bg-white dark:bg-[#16171A] p-6 sm:p-8 shadow-sm space-y-5">
+          <div
+            id="coach-profile-section"
+            ref={coachSectionRef}
+            className="scroll-mt-28 rounded-3xl border-2 border-[#81971d]/40 dark:border-[#d8ff3e]/35 bg-white dark:bg-[#16171A] p-6 sm:p-8 shadow-sm space-y-5"
+          >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-black/10 dark:border-white/10 pb-4">
               <div>
                 <div className="flex items-center gap-2">
@@ -650,15 +718,117 @@ export default function ProfileView({
                 </p>
               </div>
 
-              {onOpenCoachPortal && (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={onOpenCoachPortal}
-                  className="inline-flex items-center gap-1.5 self-start rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 text-xs font-black text-[#d8ff3e] dark:text-[#101310] transition hover:opacity-90"
+                  onClick={() => setPreviewModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-4 py-2 text-xs font-black text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/10"
                 >
-                  {t('Open Coach Portal')}
+                  <Eye size={14} /> {t('Preview Coach Modal')}
                 </button>
-              )}
+
+                {onOpenCoachPortal && (
+                  <button
+                    type="button"
+                    onClick={onOpenCoachPortal}
+                    className="inline-flex items-center gap-1.5 self-start rounded-xl bg-[#101310] dark:bg-[#d8ff3e] px-4 py-2 text-xs font-black text-[#d8ff3e] dark:text-[#101310] transition hover:opacity-90"
+                  >
+                    {t('Open Coach Portal')}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* BANNER PREVIEW & STYLE SELECTOR (FIGMA 109:171) */}
+            <div className="space-y-3">
+              <div
+                className={`relative h-36 w-full overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 ${
+                  bannerUrl
+                    ? 'bg-[#0B0B0C]'
+                    : COACH_BANNER_GRADIENTS[bannerStyle]
+                }`}
+              >
+                {bannerUrl && (
+                  <>
+                    <img
+                      src={bannerUrl}
+                      alt={t('Coach banner preview')}
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/15 to-black/45" />
+                  </>
+                )}
+
+                <div className="absolute left-5 top-5">
+                  <span className="block h-1 w-6 rounded-full bg-[#d8ff3e]" />
+                  <p className="mt-2 text-[10px] font-black uppercase tracking-[.16em] text-white/95">
+                    {t('BANNER PREVIEW')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4]">
+                    {t('Banner style:')}
+                  </span>
+                  {(
+                    [
+                      { id: 'court-green', label: t('Court green') },
+                      { id: 'ocean-teal', label: t('Ocean teal') },
+                    ] as const
+                  ).map((opt) => {
+                    const active = !bannerUrl && bannerStyle === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setBannerStyle(opt.id);
+                          setBannerUrl('');
+                          persistBannerPrefs(opt.id, '');
+                        }}
+                        className={`rounded-xl border px-3.5 py-1.5 text-xs font-black transition ${
+                          active
+                            ? 'border-[#101310] dark:border-[#d8ff3e] bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
+                            : 'border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] text-[#101310] dark:text-[#F7F8F4] hover:border-black/30'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={bannerInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleBannerFileChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => bannerInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-1.5 text-xs font-extrabold text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    <ImagePlus size={14} /> {t('Upload Custom Banner')}
+                  </button>
+                  {bannerUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBannerUrl('');
+                        persistBannerPrefs(bannerStyle, '');
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
+                    >
+                      <Trash2 size={13} /> {t('Remove Banner')}
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
 
             {/* Affiliated Venues Summary Strip */}
@@ -1213,9 +1383,64 @@ export default function ProfileView({
       <ProfilePhotoEditorModal
         isOpen={photoEditorOpen}
         imageSource={pendingPhotoSource}
+        cropShape={photoEditorMode === 'banner' ? 'banner' : 'circle'}
+        aspectRatio={photoEditorMode === 'banner' ? 3.2 : 1}
+        title={
+          photoEditorMode === 'banner'
+            ? t('Edit Coach Banner')
+            : t('Edit Profile Photo')
+        }
+        confirmLabel={
+          photoEditorMode === 'banner' ? t('Use Banner') : t('Use Photo')
+        }
         onCancel={handleClosePhotoEditor}
         onConfirm={handleConfirmEditedPhoto}
       />
+
+      {previewModalOpen && (
+        <CoachProfileModal
+          coach={
+            {
+              id: coachRecord?.id || user?.id || 'preview',
+              userId: user?.id || null,
+              name:
+                fullName.trim() ||
+                displayName.trim() ||
+                user?.email?.split('@')[0] ||
+                'Motion Coach',
+              nickname:
+                displayName.trim() &&
+                fullName.trim() &&
+                displayName.trim().toLowerCase() !== fullName.trim().toLowerCase()
+                  ? displayName.trim()
+                  : undefined,
+              avatarUrl: avatarUrl || null,
+              sport: coachSport,
+              hourlyRate: coachRecord?.hourly_rate || null,
+              levelsTaught: sports.map((s) => s.level),
+              specialties: [],
+              areas: homeArea.trim() ? [homeArea.trim()] : [],
+              courts: affiliatedVenues
+                .map((v) => v.venue_name || '')
+                .filter(Boolean),
+              whyHireYou: whyHireYou.trim() || bio.trim() || undefined,
+              experiences: coachExperiences.map((exp) => ({
+                id: exp.id,
+                company: exp.organization,
+                role: exp.role,
+                startDate: exp.startDate,
+                endDate: exp.endDate,
+                isCurrent: exp.isCurrent,
+                description: exp.description,
+              })),
+              bio: bio.trim() || undefined,
+            } as CoachListing
+          }
+          bannerStyle={bannerStyle}
+          bannerUrl={bannerUrl}
+          onClose={() => setPreviewModalOpen(false)}
+        />
+      )}
     </section>
   );
 }

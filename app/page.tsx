@@ -184,6 +184,7 @@ export default function Home() {
     'venue_form' | 'coach_form' | 'apply_venue'
   >(getInitialPartnerMode);
   const [hasActiveCoach, setHasActiveCoach] = useState(false);
+  const [focusCoachSection, setFocusCoachSection] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
   const venuesRef = useRef<Venue[]>([]);
@@ -845,6 +846,12 @@ export default function Home() {
   };
 
   const handleProfileOpen = () => {
+    setFocusCoachSection(false);
+    navigateTo('profile', null);
+  };
+
+  const handleEditMyCoachProfile = () => {
+    setFocusCoachSection(true);
     navigateTo('profile', null);
   };
 
@@ -926,6 +933,9 @@ export default function Home() {
           venues={venues}
           onBack={() => resetViews(true)}
           onApplyCoachOpen={handleForCoachesOpen}
+          canEditCoachProfile={hasActiveCoach}
+          onEditCoachProfile={handleEditMyCoachProfile}
+          currentUserId={user?.id || null}
         />
       ) : activeView === 'profile' ? (
         authLoading ? (
@@ -937,6 +947,8 @@ export default function Home() {
             user={user}
             profile={profile}
             hasActiveCoach={hasActiveCoach}
+            focusCoachSection={focusCoachSection}
+            onClearFocusCoachSection={() => setFocusCoachSection(false)}
             onProfileUpdated={(updatedProfile) => {
               setProfile(updatedProfile);
               setUser((prev: any) =>

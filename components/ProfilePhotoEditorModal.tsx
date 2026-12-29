@@ -103,19 +103,21 @@ const FILTER_PRESETS: FilterPreset[] = [
 function computeCoverScale(
   srcW: number,
   srcH: number,
-  stageSize: number,
+  stageW: number,
+  stageH: number,
   angleDeg: number,
   zoom: number
 ) {
   const rad = (angleDeg * Math.PI) / 180;
-  const factor = Math.abs(Math.cos(rad)) + Math.abs(Math.sin(rad));
-  const minScale = Math.max(
-    (stageSize * factor) / srcW,
-    (stageSize * factor) / srcH
-  );
+  const absCos = Math.abs(Math.cos(rad));
+  const absSin = Math.abs(Math.sin(rad));
+  const reqW = stageW * absCos + stageH * absSin;
+  const reqH = stageW * absSin + stageH * absCos;
+  const minScale = Math.max(reqW / srcW, reqH / srcH);
   return {
     rad,
-    factor,
+    reqW,
+    reqH,
     totalScale: minScale * zoom,
   };
 }
@@ -125,16 +127,18 @@ function clampPan(
   panY: number,
   srcW: number,
   srcH: number,
-  stageSize: number,
+  stageW: number,
+  stageH: number,
   angleDeg: number,
   zoom: number
 ): { panX: number; panY: number } {
   if (!srcW || !srcH) return { panX: 0, panY: 0 };
 
-  const { rad, factor, totalScale } = computeCoverScale(
+  const { rad, reqW, reqH, totalScale } = computeCoverScale(
     srcW,
     srcH,
-    stageSize,
+    stageW,
+    stageH,
     angleDeg,
     zoom
   );
@@ -143,10 +147,9 @@ function clampPan(
   const sin = Math.sin(rad);
   const halfW = (srcW * totalScale) / 2;
   const halfH = (srcH * totalScale) / 2;
-  const hReq = (stageSize / 2) * factor;
 
-  const maxPu = Math.max(0, halfW - hReq);
-  const maxPv = Math.max(0, halfH - hReq);
+  const maxPu = Math.max(0, halfW - reqW / 2);
+  const maxPv = Math.max(0, halfH - reqH / 2);
 
   const pu = Math.max(-maxPu, Math.min(maxPu, panX * cos + panY * sin));
   const pv = Math.max(-maxPv, Math.min(maxPv, -panX * sin + panY * cos));
@@ -222,7 +225,10 @@ function applyPixelAdjustments(
 function drawComposedCanvas(
   ctx: CanvasRenderingContext2D,
   sourceCanvas: HTMLCanvasElement,
-  outSize: number,
+  outW: number,
+  outH: number,
+  stageW: number,
+  stageH: number,
   transform: TransformState,
   adjustments: AdjustState
 ) {
@@ -232,21 +238,22 @@ function drawComposedCanvas(
   const { rad, totalScale } = computeCoverScale(
     srcW,
     srcH,
-    STAGE_SIZE,
+    stageW,
+    stageH,
     angleDeg,
     transform.zoom
   );
-  const ratio = outSize / STAGE_SIZE;
+  const ratio = outW / stageW;
 
   ctx.save();
   ctx.fillStyle = '#0b0b0c';
-  ctx.fillRect(0, 0, outSize, outSize);
+  ctx.fillRect(0, 0, outW, outH);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
   ctx.translate(
-    outSize / 2 + transform.panX * ratio,
-    outSize / 2 + transform.panY * ratio
+    outW / 2 + transform.panX * ratio,
+    outH / 2 + transform.panY * ratio
   );
   ctx.rotate(rad);
   ctx.scale(
@@ -256,7 +263,38 @@ function drawComposedCanvas(
   ctx.drawImage(sourceCanvas, -srcW / 2, -srcH / 2, srcW, srcH);
   ctx.restore();
 
-  applyPixelAdjustments(ctx, outSize, outSize, adjustments);
+  applyPixelAdjustments(ctx, outW, outH, adjustments);
+}
+
+function drawBannerMaskAndGrid(
+  ctx: CanvasRenderingContext2D,
+  outW: number,
+  outH: number,
+  showGrid: boolean
+) {
+  if (showGrid) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = Math.max(1, outW / 320);
+
+    ctx.beginPath();
+    ctx.moveTo(outW / 3, 0);
+    ctx.lineTo(outW / 3, outH);
+    ctx.moveTo((outW * 2) / 3, 0);
+    ctx.lineTo((outW * 2) / 3, outH);
+    ctx.moveTo(0, outH / 3);
+    ctx.lineTo(outW, outH / 3);
+    ctx.moveTo(0, (outH * 2) / 3);
+    ctx.lineTo(outW, (outH * 2) / 3);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = Math.max(2, outW / 180);
+  ctx.strokeRect(1, 1, outW - 2, outH - 2);
+  ctx.restore();
 }
 
 function drawCircleMaskAndGrid(
@@ -312,14 +350,29 @@ function drawCircleMaskAndGrid(
 export default function ProfilePhotoEditorModal({
   isOpen,
   imageSource,
+  cropShape = 'circle',
+  aspectRatio = 1,
+  title,
+  subtitle,
+  confirmLabel,
   onCancel,
   onConfirm,
 }: {
   isOpen: boolean;
   imageSource: File | Blob | null;
+  cropShape?: 'circle' | 'banner';
+  aspectRatio?: number;
+  title?: string;
+  subtitle?: string;
+  confirmLabel?: string;
   onCancel: () => void;
   onConfirm: (result: { blob: Blob; dataUrl: string }) => Promise<void> | void;
 }) {
+  const isBanner = cropShape === 'banner';
+  const stageW = isBanner ? 384 : STAGE_SIZE;
+  const stageH = isBanner ? Math.max(100, Math.round(stageW / aspectRatio)) : STAGE_SIZE;
+  const exportW = isBanner ? 1280 : EXPORT_SIZE;
+  const exportH = isBanner ? Math.max(240, Math.round(exportW / aspectRatio)) : EXPORT_SIZE;
   const { t, tData, tError } = useLanguage();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -417,18 +470,23 @@ export default function ProfilePhotoEditorModal({
     if (!canvas || !workingCanvas) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const outSize = Math.round(STAGE_SIZE * dpr);
-    if (canvas.width !== outSize || canvas.height !== outSize) {
-      canvas.width = outSize;
-      canvas.height = outSize;
+    const outW = Math.round(stageW * dpr);
+    const outH = Math.round(stageH * dpr);
+    if (canvas.width !== outW || canvas.height !== outH) {
+      canvas.width = outW;
+      canvas.height = outH;
     }
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    drawComposedCanvas(ctx, workingCanvas, outSize, transform, adjustments);
-    drawCircleMaskAndGrid(ctx, outSize, isInteracting);
-  }, [isOpen, imageReady, transform, adjustments, isInteracting]);
+    drawComposedCanvas(ctx, workingCanvas, outW, outH, stageW, stageH, transform, adjustments);
+    if (isBanner) {
+      drawBannerMaskAndGrid(ctx, outW, outH, isInteracting);
+    } else {
+      drawCircleMaskAndGrid(ctx, outW, isInteracting);
+    }
+  }, [isOpen, imageReady, transform, adjustments, isInteracting, isBanner, stageW, stageH]);
 
   // Lock page scrolling and support Escape key
   useEffect(() => {
@@ -468,7 +526,8 @@ export default function ProfilePhotoEditorModal({
           prev.panY,
           w,
           h,
-          STAGE_SIZE,
+          stageW,
+          stageH,
           prev.rotation + prev.straighten,
           nextZoom
         );
@@ -478,7 +537,7 @@ export default function ProfilePhotoEditorModal({
 
     el.addEventListener('wheel', handleWheel, { passive: false });
     return () => el.removeEventListener('wheel', handleWheel);
-  }, [isOpen, imageReady]);
+  }, [isOpen, imageReady, stageW, stageH]);
 
   const updateTransformClamped = useCallback(
     (updater: (prev: TransformState) => TransformState) => {
@@ -491,14 +550,15 @@ export default function ProfilePhotoEditorModal({
           next.panY,
           w,
           h,
-          STAGE_SIZE,
+          stageW,
+          stageH,
           next.rotation + next.straighten,
           next.zoom
         );
         return { ...next, ...clamped };
       });
     },
-    []
+    [stageW, stageH]
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -528,7 +588,7 @@ export default function ProfilePhotoEditorModal({
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const scaleToStage = rect.width > 0 ? STAGE_SIZE / rect.width : 1;
+    const scaleToStage = rect.width > 0 ? stageW / rect.width : 1;
 
     if (pointersRef.current.size === 1) {
       const dx = (e.clientX - prevPt.x) * scaleToStage;
@@ -579,14 +639,14 @@ export default function ProfilePhotoEditorModal({
 
     try {
       const exportCanvas = document.createElement('canvas');
-      exportCanvas.width = EXPORT_SIZE;
-      exportCanvas.height = EXPORT_SIZE;
+      exportCanvas.width = exportW;
+      exportCanvas.height = exportH;
       const ctx = exportCanvas.getContext('2d');
       if (!ctx) {
         throw new Error(t('Photo editing is not supported in this browser.'));
       }
 
-      drawComposedCanvas(ctx, workingCanvas, EXPORT_SIZE, transform, adjustments);
+      drawComposedCanvas(ctx, workingCanvas, exportW, exportH, stageW, stageH, transform, adjustments);
 
       const dataUrl = exportCanvas.toDataURL('image/jpeg', 0.88);
       const blob = await new Promise<Blob>((resolve, reject) => {
@@ -648,10 +708,13 @@ export default function ProfilePhotoEditorModal({
         <div className="flex items-center justify-between border-b border-black/10 dark:border-white/10 pb-3">
           <div>
             <h2 className="text-base font-black text-[#101310] dark:text-[#F7F8F4]">
-              {t('Edit Profile Photo')}
+              {title || t('Edit Profile Photo')}
             </h2>
             <p className="text-[11px] text-black/50 dark:text-[#F7F8F4]/60">
-              {t('Drag to reposition, scroll or pinch to zoom inside the circle.')}
+              {subtitle ||
+                (isBanner
+                  ? t('Drag to reposition, scroll or pinch to zoom your banner.')
+                  : t('Drag to reposition, scroll or pinch to zoom inside the circle.'))}
             </p>
           </div>
           <button
@@ -665,7 +728,7 @@ export default function ProfilePhotoEditorModal({
           </button>
         </div>
 
-        {/* Circular Crop Stage */}
+        {/* Crop Stage */}
         <div className="mt-4 flex flex-col items-center">
           <div
             ref={stageRef}
@@ -673,7 +736,10 @@ export default function ProfilePhotoEditorModal({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className={`relative w-full max-w-[300px] aspect-square overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 bg-[#0b0b0c] touch-none select-none ${
+            style={{ aspectRatio: isBanner ? `${stageW} / ${stageH}` : '1 / 1' }}
+            className={`relative w-full ${
+              isBanner ? 'max-w-[384px]' : 'max-w-[300px]'
+            } overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 bg-[#0b0b0c] touch-none select-none ${
               imageReady ? 'cursor-grab active:cursor-grabbing' : ''
             }`}
           >
@@ -1033,7 +1099,7 @@ export default function ProfilePhotoEditorModal({
                 </>
               ) : (
                 <>
-                  <Check size={14} /> {t('Use Photo')}
+                  <Check size={14} /> {confirmLabel || t('Use Photo')}
                 </>
               )}
             </button>
