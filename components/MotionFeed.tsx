@@ -2004,27 +2004,6 @@ export default function MotionFeed({
                   className="w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
                 />
 
-                <MotionSelect
-                  fullWidth
-                  size="md"
-                  value={lfgSport}
-                  onChange={setLfgSport}
-                  options={SPORTS_OPTIONS.map((s) => ({ value: s, label: tData(s) }))}
-                />
-
-                <MotionSelect
-                  fullWidth
-                  size="md"
-                  value={lfgSkill}
-                  onChange={setLfgSkill}
-                  options={[
-                    { value: 'All Levels', label: t('All Levels') },
-                    { value: 'Beginner', label: t('Beginner') },
-                    { value: 'Intermediate', label: t('Intermediate') },
-                    { value: 'Competitive', label: t('Competitive') },
-                  ]}
-                />
-
                 <div className="flex items-center gap-2.5">
                   <label className="flex shrink-0 items-center gap-1.5 font-bold text-[#101310] dark:text-[#F7F8F4]">
                     <span>{t('Spots:')}</span>
