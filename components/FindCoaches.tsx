@@ -19,6 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { SPORTS_LIST, money } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
 import { useLanguage } from '@/components/LanguageProvider';
+import MotionSelect from '@/components/MotionSelect';
 
 export type CoachingExperienceItem = {
   id?: string;
@@ -515,61 +516,58 @@ export default function CoachDirectoryView({
           </label>
 
           {/* SPORT FILTER */}
-          <label className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2.5">
+          <div className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2">
             <Trophy
               size={16}
               className="shrink-0 text-black/45 dark:text-[#F7F8F4]/45"
             />
-            <select
+            <MotionSelect
+              fullWidth
               value={selectedSport}
-              onChange={(e) => setSelectedSport(e.target.value)}
-              className="w-full bg-transparent text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-            >
-              {SPORTS_LIST.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {tData(s.name)}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setSelectedSport}
+              options={SPORTS_LIST.map((s) => ({
+                value: s.name,
+                label: tData(s.name),
+              }))}
+              buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !ring-0"
+            />
+          </div>
 
           {/* LOCATION / AREA FILTER */}
-          <label className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2.5">
+          <div className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2">
             <MapPin
               size={16}
               className="shrink-0 text-black/45 dark:text-[#F7F8F4]/45"
             />
-            <select
+            <MotionSelect
+              fullWidth
               value={selectedArea}
-              onChange={(e) => setSelectedArea(e.target.value)}
-              className="w-full bg-transparent text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-            >
-              {availableAreas.map((areaName) => (
-                <option key={areaName} value={areaName}>
-                  {tData(areaName)}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setSelectedArea}
+              options={availableAreas.map((areaName) => ({
+                value: areaName,
+                label: tData(areaName),
+              }))}
+              buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !ring-0"
+            />
+          </div>
 
           {/* SPECIALTY FILTER */}
-          <label className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2.5">
+          <div className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3.5 py-2">
             <Award
               size={16}
               className="shrink-0 text-black/45 dark:text-[#F7F8F4]/45"
             />
-            <select
+            <MotionSelect
+              fullWidth
               value={selectedSpecialty}
-              onChange={(e) => setSelectedSpecialty(e.target.value)}
-              className="w-full bg-transparent text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-            >
-              {availableSpecialties.map((spec) => (
-                <option key={spec} value={spec}>
-                  {tData(spec)}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={setSelectedSpecialty}
+              options={availableSpecialties.map((spec) => ({
+                value: spec,
+                label: tData(spec),
+              }))}
+              buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !ring-0"
+            />
+          </div>
 
           {hasActiveFilters && (
             <button

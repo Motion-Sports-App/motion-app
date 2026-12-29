@@ -66,6 +66,7 @@ import MotionAdminCenter from '@/components/MotionAdminCenter';
 import ProfileView from '@/components/ProfileView';
 import FindCoaches from '@/components/FindCoaches';
 import MotionFeed, { type LobbyDraftPrefill } from '@/components/MotionFeed';
+import MotionSelect from '@/components/MotionSelect';
 import { partnerService } from '@/lib/services/partnerService';
 
 const money = (n?: number | null) => {
@@ -1011,20 +1012,22 @@ export default function Home() {
       ) : (
         <>
           {/* 1. FULL-BLEED DARK CINEMATIC HERO */}
-          <section className="relative overflow-hidden bg-[#0B0B0C] text-white">
-            <img
-              src={DEFAULT_VENUE_IMAGE}
-              alt={t('Badminton player on court')}
-              className="absolute inset-0 h-full w-full object-cover object-right opacity-55"
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(90deg, rgba(11,11,12,0.96) 0%, rgba(11,11,12,0.82) 48%, rgba(11,11,12,0.36) 100%)',
-              }}
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0B0C] via-transparent to-[#0B0B0C]/40" />
+          <section className="relative bg-[#0B0B0C] text-white">
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              <img
+                src={DEFAULT_VENUE_IMAGE}
+                alt={t('Badminton player on court')}
+                className="absolute inset-0 h-full w-full object-cover object-right opacity-55"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(11,11,12,0.96) 0%, rgba(11,11,12,0.82) 48%, rgba(11,11,12,0.36) 100%)',
+                }}
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B0B0C] via-transparent to-[#0B0B0C]/40" />
+            </div>
 
             <div className="relative z-10 mx-auto max-w-7xl px-5 pb-12 pt-12 sm:pt-16 lg:px-8 lg:pb-16 lg:pt-20">
               <div className="max-w-2xl">
@@ -1064,66 +1067,62 @@ export default function Home() {
               <div className="mt-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
                 <div className="w-full max-w-2xl">
                   <div className="grid grid-cols-1 items-center gap-2 rounded-2xl bg-white p-2 text-[#0B0B0C] shadow-2xl sm:grid-cols-[1fr_1fr_1.2fr_auto]">
-                    <label className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-black/[0.03] transition cursor-pointer">
+                    <div className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-black/[0.03] transition">
                       <Activity size={16} className="shrink-0 text-[#FF5A36]" />
                       <div className="min-w-0 flex-1">
                         <span className="block text-[9px] font-black uppercase tracking-wider text-black/45">
                           {t('SPORT')}
                         </span>
-                        <select
+                        <MotionSelect
+                          fullWidth
                           value={activeSport}
-                          onChange={(e) => setActiveSport(e.target.value as Sport)}
-                          className="w-full bg-transparent text-xs font-extrabold text-[#0B0B0C] outline-none"
-                        >
-                          {SPORTS_LIST.map((s) => (
-                            <option key={s.name} value={s.name}>
-                              {tData(s.name)}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => setActiveSport(val as Sport)}
+                          options={SPORTS_LIST.map((s) => ({
+                            value: s.name,
+                            label: tData(s.name),
+                          }))}
+                          buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !text-xs !font-extrabold !text-[#0B0B0C] !ring-0"
+                        />
                       </div>
-                    </label>
+                    </div>
 
-                    <label className="flex items-center gap-2.5 border-t border-black/10 px-3 py-2 sm:border-l sm:border-t-0 hover:bg-black/[0.03] transition cursor-pointer">
+                    <div className="flex items-center gap-2.5 border-t border-black/10 px-3 py-2 sm:border-l sm:border-t-0 hover:bg-black/[0.03] transition">
                       <MapPin size={16} className="shrink-0 text-black/45" />
                       <div className="min-w-0 flex-1">
                         <span className="block text-[9px] font-black uppercase tracking-wider text-black/45">
                           {t('AREA')}
                         </span>
-                        <select
+                        <MotionSelect
+                          fullWidth
                           value={area}
-                          onChange={(e) => setArea(e.target.value)}
-                          className="w-full bg-transparent text-xs font-extrabold text-[#0B0B0C] outline-none"
-                        >
-                          <option value="Anywhere in Bangkok">{t('All Bangkok')}</option>
-                          {AREAS.map((a) => (
-                            <option key={a} value={a}>
-                              {t(a)}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setArea}
+                          options={[
+                            { value: 'Anywhere in Bangkok', label: t('All Bangkok') },
+                            ...AREAS.map((a) => ({ value: a, label: t(a) })),
+                          ]}
+                          buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !text-xs !font-extrabold !text-[#0B0B0C] !ring-0"
+                        />
                       </div>
-                    </label>
+                    </div>
 
-                    <label className="flex items-center gap-2.5 border-t border-black/10 px-3 py-2 sm:border-l sm:border-t-0 hover:bg-black/[0.03] transition cursor-pointer">
+                    <div className="flex items-center gap-2.5 border-t border-black/10 px-3 py-2 sm:border-l sm:border-t-0 hover:bg-black/[0.03] transition">
                       <Calendar size={16} className="shrink-0 text-black/45" />
                       <div className="min-w-0 flex-1">
                         <span className="block text-[9px] font-black uppercase tracking-wider text-black/45">
                           {t('DATE & TIME')}
                         </span>
-                        <select
+                        <MotionSelect
+                          fullWidth
                           value={timeWindow}
-                          onChange={(e) => setTimeWindow(e.target.value as TimeWindow)}
-                          className="w-full bg-transparent text-xs font-extrabold text-[#0B0B0C] outline-none"
-                        >
-                          {timeWindowOptions.map((key) => (
-                            <option key={key} value={key}>
-                              {timeWindowLabel(key)}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => setTimeWindow(val as TimeWindow)}
+                          options={timeWindowOptions.map((key) => ({
+                            value: key,
+                            label: timeWindowLabel(key),
+                          }))}
+                          buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !text-xs !font-extrabold !text-[#0B0B0C] !ring-0"
+                        />
                       </div>
-                    </label>
+                    </div>
 
                     <button
                       type="button"
@@ -1216,35 +1215,31 @@ export default function Home() {
                   />
                 </label>
 
-                <label className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3.5 py-2.5 text-xs font-bold text-[#0B0B0C] dark:text-white cursor-pointer">
-                  <Activity size={14} className="text-[#FF5A36]" />
-                  <select
+                <div className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3.5 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white">
+                  <Activity size={14} className="shrink-0 text-[#FF5A36]" />
+                  <MotionSelect
                     value={activeSport}
-                    onChange={(e) => setActiveSport(e.target.value as Sport)}
-                    className="bg-transparent outline-none"
-                  >
-                    {SPORTS_LIST.map((s) => (
-                      <option key={s.name} value={s.name}>
-                        {tData(s.name)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(val) => setActiveSport(val as Sport)}
+                    options={SPORTS_LIST.map((s) => ({
+                      value: s.name,
+                      label: tData(s.name),
+                    }))}
+                    buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !ring-0"
+                  />
+                </div>
 
-                <label className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3.5 py-2.5 text-xs font-bold text-[#0B0B0C] dark:text-white cursor-pointer">
-                  <Calendar size={14} className="text-black/50 dark:text-white/50" />
-                  <select
+                <div className="flex items-center gap-2 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3.5 py-2 text-xs font-bold text-[#0B0B0C] dark:text-white">
+                  <Calendar size={14} className="shrink-0 text-black/50 dark:text-white/50" />
+                  <MotionSelect
                     value={timeWindow}
-                    onChange={(e) => setTimeWindow(e.target.value as TimeWindow)}
-                    className="bg-transparent outline-none"
-                  >
-                    {timeWindowOptions.map((key) => (
-                      <option key={key} value={key}>
-                        {timeWindowLabel(key)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(val) => setTimeWindow(val as TimeWindow)}
+                    options={timeWindowOptions.map((key) => ({
+                      value: key,
+                      label: timeWindowLabel(key),
+                    }))}
+                    buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !ring-0"
+                  />
+                </div>
 
                 <button
                   type="button"
@@ -1311,56 +1306,53 @@ export default function Home() {
                   )}
                 </div>
 
-                <label className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] px-3 py-1.5 text-[11px] font-bold text-[#0B0B0C] dark:text-white cursor-pointer">
-                  <select
-                    value={sortBy}
-                    onChange={(e) =>
-                      setSortBy(
-                        e.target.value as 'recommended' | 'price-asc' | 'price-desc'
-                      )
-                    }
-                    className="bg-transparent outline-none"
-                  >
-                    <option value="price-asc">{t('Price: low to high')}</option>
-                    <option value="price-desc">{t('Price: high to low')}</option>
-                    <option value="recommended">{t('Recommended')}</option>
-                  </select>
-                </label>
+                <MotionSelect
+                  value={sortBy}
+                  onChange={(val) =>
+                    setSortBy(val as 'recommended' | 'price-asc' | 'price-desc')
+                  }
+                  options={[
+                    { value: 'price-asc', label: t('Price: low to high') },
+                    { value: 'price-desc', label: t('Price: high to low') },
+                    { value: 'recommended', label: t('Recommended') },
+                  ]}
+                  buttonClassName="!rounded-xl !border-black/15 dark:!border-white/15 !bg-white dark:!bg-[#141416] !py-1.5 !text-[11px]"
+                />
               </div>
 
               {/* Expandable Extra Filters Drawer */}
               {showFilters && (
                 <div className="mt-3.5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] p-4 space-y-3 shadow-sm animate-modal-panel">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="flex items-center gap-2.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs">
-                      <MapPin size={15} className="text-[#FF5A36]" />
-                      <select
+                    <div className="flex items-center gap-2.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] px-3.5 py-2 text-xs">
+                      <MapPin size={15} className="shrink-0 text-[#FF5A36]" />
+                      <MotionSelect
+                        fullWidth
                         value={area}
-                        onChange={(e) => setArea(e.target.value)}
-                        className="w-full bg-transparent font-bold text-[#0B0B0C] dark:text-white outline-none"
-                      >
-                        <option value="Anywhere in Bangkok">{t('Anywhere in Bangkok')}</option>
-                        {AREAS.map((a) => (
-                          <option key={a} value={a}>
-                            {t(a)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        onChange={setArea}
+                        options={[
+                          { value: 'Anywhere in Bangkok', label: t('Anywhere in Bangkok') },
+                          ...AREAS.map((a) => ({ value: a, label: t(a) })),
+                        ]}
+                        buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !ring-0"
+                      />
+                    </div>
 
-                    <label className="flex items-center gap-2.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] px-3.5 py-2.5 text-xs">
-                      <Tag size={15} className="text-[#FF5A36]" />
-                      <select
+                    <div className="flex items-center gap-2.5 rounded-xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] px-3.5 py-2 text-xs">
+                      <Tag size={15} className="shrink-0 text-[#FF5A36]" />
+                      <MotionSelect
+                        fullWidth
                         value={maxPrice}
-                        onChange={(e) => setMaxPrice(e.target.value)}
-                        className="w-full bg-transparent font-bold text-[#0B0B0C] dark:text-white outline-none"
-                      >
-                        <option value="Any price">{t('Any price')}</option>
-                        <option value="250">{t('Up to {price} / hr', { price: '฿250' })}</option>
-                        <option value="500">{t('Up to {price} / hr', { price: '฿500' })}</option>
-                        <option value="1000">{t('Up to {price} / hr', { price: '฿1,000' })}</option>
-                      </select>
-                    </label>
+                        onChange={setMaxPrice}
+                        options={[
+                          { value: 'Any price', label: t('Any price') },
+                          { value: '250', label: t('Up to {price} / hr', { price: '฿250' }) },
+                          { value: '500', label: t('Up to {price} / hr', { price: '฿500' }) },
+                          { value: '1000', label: t('Up to {price} / hr', { price: '฿1,000' }) },
+                        ]}
+                        buttonClassName="!border-0 !bg-transparent !px-0 !py-0.5 !ring-0"
+                      />
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">

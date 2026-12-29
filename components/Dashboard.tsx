@@ -83,6 +83,139 @@ type CoachModalProfile = {
   hourlyRate?: number | null;
 };
 
+type DropdownOption = {
+  value: string;
+  label: string;
+  disabled?: boolean;
+};
+
+function DashboardSelect({
+  value,
+  onChange,
+  options,
+  placeholder,
+  disabled = false,
+  className = '',
+  buttonClassName = '',
+  menuClassName = '',
+  align = 'left',
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: DropdownOption[];
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+  buttonClassName?: string;
+  menuClassName?: string;
+  align?: 'left' | 'right';
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
+    }
+  }, [disabled, open]);
+
+  const selectedOption = options.find((opt) => opt.value === value);
+  const displayLabel = selectedOption?.label ?? placeholder ?? '';
+
+  return (
+    <div ref={containerRef} className={`relative ${className}`}>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          if (!disabled) setOpen((prev) => !prev);
+        }}
+        className={`flex w-full items-center justify-between gap-2 text-left outline-none transition ${
+          disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+        } ${buttonClassName}`}
+      >
+        <span
+          className={`truncate ${
+            !selectedOption && placeholder
+              ? 'text-black/45 dark:text-[#F7F8F4]/45'
+              : ''
+          }`}
+        >
+          {displayLabel}
+        </span>
+        <ChevronDown
+          size={14}
+          className={`shrink-0 opacity-60 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className={`absolute top-full z-40 mt-1.5 max-h-60 min-w-full w-max max-w-[320px] overflow-y-auto rounded-2xl border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-1.5 shadow-xl ${
+            align === 'right' ? 'right-0' : 'left-0'
+          } ${menuClassName}`}
+        >
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                disabled={opt.disabled}
+                onClick={() => {
+                  if (opt.disabled) return;
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs font-bold transition ${
+                  opt.disabled
+                    ? 'cursor-not-allowed text-black/30 dark:text-[#F7F8F4]/30'
+                    : isSelected
+                    ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
+                    : 'text-[#101310] dark:text-[#F7F8F4] hover:bg-[#f7f8f4] dark:hover:bg-white/10'
+                }`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSelected && <Check size={13} className="shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const DEFAULT_HOURS = [
   '00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00',
   '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00',
@@ -2010,10 +2143,10 @@ export default function Dashboard({
 
         <div className="flex flex-wrap items-center gap-3">
           {activeRole === 'venue' && ownedVenues.length > 1 && (
-            <select
+            <DashboardSelect
               value={selectedVenue?.id || ''}
-              onChange={(e) => {
-                setSelectedVenueId(e.target.value);
+              onChange={(nextVenueId) => {
+                setSelectedVenueId(nextVenueId);
                 setSelectedMatrixSport('');
                 setIsEditingConfig(false);
                 setIsBookingMode(false);
@@ -2022,14 +2155,14 @@ export default function Dashboard({
                 resetSwapMode();
                 setMasterVisibleCount(10);
               }}
-              className="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-            >
-              {ownedVenues.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
+              options={ownedVenues.map((v) => ({
+                value: v.id,
+                label: v.name,
+              }))}
+              align="right"
+              className="min-w-[180px]"
+              buttonClassName="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:border-black/30 dark:hover:border-white/25"
+            />
           )}
 
           {hasBothRoles ? (
@@ -2347,17 +2480,16 @@ export default function Dashboard({
                     {t('Add Sport:')}
                   </span>
 
-                  <select
+                  <DashboardSelect
                     value={newSportName}
-                    onChange={(e) => setNewSportName(e.target.value)}
-                    className="rounded-lg border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] px-2.5 py-1.5 font-extrabold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  >
-                    {remainingAddableSports.map((s) => (
-                      <option key={s} value={s}>
-                        {tData(s)}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setNewSportName}
+                    options={remainingAddableSports.map((s) => ({
+                      value: s,
+                      label: tData(s),
+                    }))}
+                    className="min-w-[140px]"
+                    buttonClassName="rounded-lg border border-black/15 dark:border-white/15 bg-white dark:bg-[#0B0B0C] px-2.5 py-1.5 font-extrabold text-[#101310] dark:text-[#F7F8F4] hover:border-black/30 dark:hover:border-white/30"
+                  />
 
                   <label className="flex items-center gap-1.5 font-bold text-[#101310] dark:text-[#F7F8F4]">
                     <span>{t('Courts:')}</span>
@@ -2452,28 +2584,25 @@ export default function Dashboard({
                     <div className="flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#0B0B0C] px-2.5 py-1 text-xs font-bold">
                       <ArrowRightLeft size={13} className="text-black/50 dark:text-[#F7F8F4]/50" />
                       <span className="text-black/60 dark:text-[#F7F8F4]/60">{t('Move to:')}</span>
-                      <select
-                        value={targetMoveCourt}
+                      <DashboardSelect
+                        value={String(targetMoveCourt)}
                         disabled={
                           isProcessingBookedAction || validMoveCourts.length === 0
                         }
-                        onChange={(e) => setTargetMoveCourt(Number(e.target.value))}
-                        className="bg-transparent font-extrabold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                      >
-                        {Array.from({ length: totalCourts }).map((_, idx) => {
+                        onChange={(val) => setTargetMoveCourt(Number(val))}
+                        options={Array.from({ length: totalCourts }).map((_, idx) => {
                           const cNum = idx + 1;
                           const canMoveHere = validMoveCourts.includes(cNum);
-                          return (
-                            <option
-                              key={cNum}
-                              value={cNum}
-                              disabled={!canMoveHere}
-                            >
-                              {t('Court {n}', { n: cNum })} {!canMoveHere ? t('(Occupied)') : ''}
-                            </option>
-                          );
+                          return {
+                            value: String(cNum),
+                            label: `${t('Court {n}', { n: cNum })}${!canMoveHere ? ` ${t('(Occupied)')}` : ''}`,
+                            disabled: !canMoveHere,
+                          };
                         })}
-                      </select>
+                        align="right"
+                        className="min-w-[100px]"
+                        buttonClassName="bg-transparent py-0.5 font-extrabold text-[#101310] dark:text-[#F7F8F4]"
+                      />
                       <button
                         type="button"
                         disabled={
@@ -2612,43 +2741,35 @@ export default function Dashboard({
                   <div className="flex items-center gap-2">
                     <Clock size={14} className="text-black/50 dark:text-[#F7F8F4]/50" />
                     <span>{t('Operating Hours:')}</span>
-                    <select
+                    <DashboardSelect
                       disabled={!isEditingConfig}
                       value={openTime}
-                      onChange={(e) => handleOpenTimeChange(e.target.value)}
-                      className={`rounded-lg border px-2.5 py-0.5 font-extrabold outline-none opacity-100 ${
+                      onChange={handleOpenTimeChange}
+                      options={DEFAULT_HOURS.map((h) => ({ value: h, label: h }))}
+                      className="min-w-[82px]"
+                      buttonClassName={`rounded-lg border px-2.5 py-0.5 font-extrabold opacity-100 ${
                         isEditingConfig
                           ? 'bg-white dark:bg-[#1C1C20] border-black/30 dark:border-white/25 text-[#0B0B0C] dark:text-white'
-                          : 'bg-[#f2f4ed] dark:bg-[#25252B] border-black/10 dark:border-white/15 text-[#0B0B0C] dark:text-white cursor-not-allowed'
+                          : 'bg-[#f2f4ed] dark:bg-[#25252B] border-black/10 dark:border-white/15 text-[#0B0B0C] dark:text-white'
                       }`}
-                    >
-                      {DEFAULT_HOURS.map((h) => (
-                        <option key={h} value={h}>
-                          {h}
-                        </option>
-                      ))}
-                    </select>
+                    />
                     <span>{t('to')}</span>
-                    <select
+                    <DashboardSelect
                       disabled={!isEditingConfig}
                       value={closeTime}
-                      onChange={(e) => setCloseTime(e.target.value)}
-                      className={`rounded-lg border px-2.5 py-0.5 font-extrabold outline-none opacity-100 ${
-                        isEditingConfig
-                          ? 'bg-white dark:bg-[#1C1C20] border-black/30 dark:border-white/25 text-[#0B0B0C] dark:text-white'
-                          : 'bg-[#f2f4ed] dark:bg-[#25252B] border-black/10 dark:border-white/15 text-[#0B0B0C] dark:text-white cursor-not-allowed'
-                      }`}
-                    >
-                      {DEFAULT_HOURS.map((h) => {
+                      onChange={setCloseTime}
+                      options={DEFAULT_HOURS.map((h) => {
                         const hNum = parseInt(h.split(':')[0], 10);
                         const isInvalidClose = h !== '00:00' && hNum <= openHourNum;
-                        return (
-                          <option key={h} value={h} disabled={isInvalidClose}>
-                            {h}
-                          </option>
-                        );
+                        return { value: h, label: h, disabled: isInvalidClose };
                       })}
-                    </select>
+                      className="min-w-[82px]"
+                      buttonClassName={`rounded-lg border px-2.5 py-0.5 font-extrabold opacity-100 ${
+                        isEditingConfig
+                          ? 'bg-white dark:bg-[#1C1C20] border-black/30 dark:border-white/25 text-[#0B0B0C] dark:text-white'
+                          : 'bg-[#f2f4ed] dark:bg-[#25252B] border-black/10 dark:border-white/15 text-[#0B0B0C] dark:text-white'
+                      }`}
+                    />
                   </div>
                 </div>
               )}
@@ -3146,17 +3267,17 @@ export default function Dashboard({
                   <span className="text-[11px] font-bold text-black/55 dark:text-[#F7F8F4]/60">
                     {t('Sport at venue:')}
                   </span>
-                  <select
+                  <DashboardSelect
                     value={coachInviteSport}
-                    onChange={(e) => setCoachInviteSport(e.target.value)}
-                    className="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  >
-                    {venueSportOptions.map((s) => (
-                      <option key={s} value={s}>
-                        {tData(s)}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setCoachInviteSport}
+                    options={venueSportOptions.map((s) => ({
+                      value: s,
+                      label: tData(s),
+                    }))}
+                    align="right"
+                    className="min-w-[130px]"
+                    buttonClassName="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] hover:border-black/30 dark:hover:border-white/25"
+                  />
                 </div>
 
                 <button
@@ -3576,20 +3697,16 @@ export default function Dashboard({
               onSubmit={handleCoachApplyVenue}
               className="mt-4 flex flex-wrap items-center gap-2.5 rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3 text-xs"
             >
-              <select
-                required
+              <DashboardSelect
                 value={applyTargetVenueId}
-                onChange={(e) => {
-                  const nextVenueId = e.target.value;
+                onChange={(nextVenueId) => {
                   setApplyTargetVenueId(nextVenueId);
                   const v = venues.find((item) => item.id === nextVenueId);
                   const sports = extractVenueSports(v || null);
                   setApplyTargetSport(sports[0] || '');
                 }}
-                className="flex-1 min-w-[220px] rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-              >
-                <option value="">{t('Select a venue to apply to...')}</option>
-                {venues
+                placeholder={t('Select a venue to apply to...')}
+                options={venues
                   .filter(
                     (v) =>
                       !coachVenueLinks.some(
@@ -3602,25 +3719,25 @@ export default function Dashboard({
                           ].includes(link.status)
                       )
                   )
-                  .map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} ({tData(v.area)} · {tData(v.sport)})
-                    </option>
-                  ))}
-              </select>
+                  .map((v) => ({
+                    value: v.id,
+                    label: `${v.name} (${tData(v.area)} · ${tData(v.sport)})`,
+                  }))}
+                className="flex-1 min-w-[220px]"
+                buttonClassName="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] hover:border-black/30 dark:hover:border-white/25"
+              />
 
               {applyVenueSports.length > 0 && (
-                <select
+                <DashboardSelect
                   value={applyTargetSport}
-                  onChange={(e) => setApplyTargetSport(e.target.value)}
-                  className="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                >
-                  {applyVenueSports.map((s) => (
-                    <option key={s} value={s}>
-                      {tData(s)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setApplyTargetSport}
+                  options={applyVenueSports.map((s) => ({
+                    value: s,
+                    label: tData(s),
+                  }))}
+                  className="min-w-[130px]"
+                  buttonClassName="rounded-xl border border-black/15 dark:border-white/10 bg-white dark:bg-[#16171A] px-3 py-2 font-bold text-[#101310] dark:text-[#F7F8F4] hover:border-black/30 dark:hover:border-white/25"
+                />
               )}
 
               <button

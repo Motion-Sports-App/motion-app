@@ -31,6 +31,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import { useLanguage, type Translate } from '@/components/LanguageProvider';
+import MotionSelect from '@/components/MotionSelect';
 
 export interface LobbyDraftPrefill {
   venueId?: string | number;
@@ -1912,28 +1913,15 @@ export default function MotionFeed({
 
                     {/* Sport dropdown + optional venue pill */}
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <div className="relative">
-                        <select
-                          value={postSport}
-                          onChange={(e) => setPostSport(e.target.value)}
-                          className={`appearance-none rounded-full border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] py-1.5 pl-3.5 pr-8 text-xs font-bold outline-none transition hover:border-black/30 dark:hover:border-white/30 ${
-                            postSport
-                              ? 'text-[#101310] dark:text-[#F7F8F4]'
-                              : 'text-black/50 dark:text-[#F7F8F4]/55'
-                          }`}
-                        >
-                          <option value="">{t('Select a sport')}</option>
-                          {SPORTS_OPTIONS.map((s) => (
-                            <option key={s} value={s}>
-                              {tData(s)}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          size={13}
-                          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-black/50 dark:text-[#F7F8F4]/50"
-                        />
-                      </div>
+                      <MotionSelect
+                        value={postSport}
+                        onChange={setPostSport}
+                        placeholder={t('Select a sport')}
+                        options={[
+                          { value: '', label: t('Select a sport') },
+                          ...SPORTS_OPTIONS.map((s) => ({ value: s, label: tData(s) })),
+                        ]}
+                      />
 
                       <div className="relative min-w-[150px] flex-1">
                         <MapPin
@@ -1986,30 +1974,26 @@ export default function MotionFeed({
 
             {createStep === 'lfg' && (
               <form onSubmit={handleCreateLfg} className="mt-4 space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <select
-                    value={lfgSport}
-                    onChange={(e) => setLfgSport(e.target.value)}
-                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  >
-                    {SPORTS_OPTIONS.map((s) => (
-                      <option key={s} value={s}>
-                        {tData(s)}
-                      </option>
-                    ))}
-                  </select>
+                <MotionSelect
+                  fullWidth
+                  size="md"
+                  value={lfgSport}
+                  onChange={setLfgSport}
+                  options={SPORTS_OPTIONS.map((s) => ({ value: s, label: tData(s) }))}
+                />
 
-                  <select
-                    value={lfgSkill}
-                    onChange={(e) => setLfgSkill(e.target.value)}
-                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  >
-                    <option value="All Levels">{t('All Levels')}</option>
-                    <option value="Beginner">{t('Beginner')}</option>
-                    <option value="Intermediate">{t('Intermediate')}</option>
-                    <option value="Competitive">{t('Competitive')}</option>
-                  </select>
-                </div>
+                <MotionSelect
+                  fullWidth
+                  size="md"
+                  value={lfgSkill}
+                  onChange={setLfgSkill}
+                  options={[
+                    { value: 'All Levels', label: t('All Levels') },
+                    { value: 'Beginner', label: t('Beginner') },
+                    { value: 'Intermediate', label: t('Intermediate') },
+                    { value: 'Competitive', label: t('Competitive') },
+                  ]}
+                />
 
                 <input
                   type="text"
@@ -2020,21 +2004,26 @@ export default function MotionFeed({
                   className="w-full rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
                 />
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <input
-                    type="date"
-                    value={lfgDate}
-                    onChange={(e) => setLfgDate(e.target.value)}
-                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  />
-                  <input
-                    type="text"
-                    value={lfgTime}
-                    onChange={(e) => setLfgTime(e.target.value)}
-                    placeholder={t('Time (e.g. 19:00 - 21:00)')}
-                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2.5 font-semibold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  />
-                </div>
+                <MotionSelect
+                  fullWidth
+                  size="md"
+                  value={lfgSport}
+                  onChange={setLfgSport}
+                  options={SPORTS_OPTIONS.map((s) => ({ value: s, label: tData(s) }))}
+                />
+
+                <MotionSelect
+                  fullWidth
+                  size="md"
+                  value={lfgSkill}
+                  onChange={setLfgSkill}
+                  options={[
+                    { value: 'All Levels', label: t('All Levels') },
+                    { value: 'Beginner', label: t('Beginner') },
+                    { value: 'Intermediate', label: t('Intermediate') },
+                    { value: 'Competitive', label: t('Competitive') },
+                  ]}
+                />
 
                 <div className="flex items-center gap-2.5">
                   <label className="flex shrink-0 items-center gap-1.5 font-bold text-[#101310] dark:text-[#F7F8F4]">
