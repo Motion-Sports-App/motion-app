@@ -1,13 +1,51 @@
 import { supabase } from '@/lib/supabase';
-import type { UserProfile } from '@/lib/services/profileService';
+import type { SportEntry, UserProfile } from '@/lib/services/profileService';
 
-export type Friendship = {
+/** The profile fields other players may see. Never add email or phone here. */
+export type PublicProfile = {
   id: string;
-  requester_id: string;
-  addressee_id: string;
-  status: 'pending' | 'accepted' | 'declined';
+  display_name: string;
+  full_name: string;
+  avatar_url: string;
+  bio: string;
+  home_area: string;
+  handedness: string;
+  preferred_format: string;
+  sports: SportEntry[];
+  gear: string[];
+};
+
+export type FollowSummary = {
+  followers: number;
+  following: number;
+  isFollowing: boolean;
+  followsYou: boolean;
+};
+
+export type PlayerPost = {
+  id: string;
+  content: string;
+  image_url: string | null;
+  likes_count: number;
+  comment_count: number;
   created_at: string;
 };
+
+export const PUBLIC_PROFILE_COLUMNS =
+  'id, display_name, full_name, avatar_url, bio, home_area, handedness, preferred_format, sports, gear';
+
+export const toPublicProfile = (row: any): PublicProfile => ({
+  id: String(row.id),
+  display_name: row.display_name || row.full_name || 'Motion Player',
+  full_name: row.full_name || '',
+  avatar_url: row.avatar_url || '',
+  bio: row.bio || '',
+  home_area: row.home_area || '',
+  handedness: row.handedness || '',
+  preferred_format: row.preferred_format || '',
+  sports: Array.isArray(row.sports) ? row.sports : [],
+  gear: Array.isArray(row.gear) ? row.gear : [],
+});
 
 export type PostParticipant = {
   id: string;
@@ -69,63 +107,133 @@ export const socialService = {
     }));
   },
 
-  async getFriendships(userId: string): Promise<Friendship[]> {
-    if (!userId) return [];
+  /** Search every player by name or bio, not just those already loaded. */
+  async searchPlayers(query: string, limit = 30): Promise<PublicProfile[]> {
+    // Characters with a meaning in the filter syntax become "any one character"
+    const term = query.trim().replace(/[\\%*"(),]/g, '_');
+    if (!term) return [];
     const { data, error } = await supabase
-      .from('friendships')
-      .select('*')
-      .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
+      .from('profiles')
+      .select(PUBLIC_PROFILE_COLUMNS)
+      .or(
+        ['display_name', 'full_name', 'bio']
+          .map((column) => `${column}.ilike."%${term}%"`)
+          .join(',')
+      )
+      .order('display_name')
+      .limit(limit);
+
+    if (error) throw error;
+    return (data || []).map(toPublicProfile);
+  },
+
+  async getPlayer(playerId: string): Promise<{
+    profile: PublicProfile | null;
+    isCoach: boolean;
+    posts: PlayerPost[];
+    postCount: number;
+  }> {
+    const [profileRes, coachRes, postsRes] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select(PUBLIC_PROFILE_COLUMNS)
+        .eq('id', playerId)
+        .maybeSingle(),
+      supabase
+        .from('coach_venue_affiliations')
+        .select('coach_user_id')
+        .eq('coach_user_id', playerId)
+        .is('venue_id', null)
+        .eq('status', 'approved')
+        .limit(1),
+      supabase
+        .from('feed_posts')
+        .select('id, content, image_url, likes_count, comments, created_at', {
+          count: 'exact',
+        })
+        .eq('user_id', playerId)
+        .order('created_at', { ascending: false })
+        .limit(30),
+    ]);
+
+    if (profileRes.error) throw profileRes.error;
+    return {
+      profile: profileRes.data ? toPublicProfile(profileRes.data) : null,
+      isCoach: Boolean(coachRes.data?.length),
+      posts: (postsRes.data || []).map((p: any) => ({
+        id: String(p.id),
+        content: p.content || '',
+        image_url: p.image_url || null,
+        likes_count: Number(p.likes_count || 0),
+        comment_count: Array.isArray(p.comments) ? p.comments.length : 0,
+        created_at: p.created_at,
+      })),
+      postCount: postsRes.count ?? 0,
+    };
+  },
+
+  async getFollowing(userId: string): Promise<PublicProfile[]> {
+    const { data, error } = await supabase
+      .from('follows')
+      .select(`profile:profiles!follows_following_id_fkey(${PUBLIC_PROFILE_COLUMNS})`)
+      .eq('follower_id', userId)
       .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Error loading friendships:', error);
-      return [];
-    }
-    return (data || []) as Friendship[];
+    if (error) throw error;
+    return (data || []).map((row: any) => toPublicProfile(row.profile));
   },
 
-  async sendFriendRequest(
-    requesterId: string,
-    addresseeId: string
-  ): Promise<{ success: boolean; error?: string }> {
-    const { error } = await supabase.from('friendships').insert({
-      requester_id: requesterId,
-      addressee_id: addresseeId,
-      status: 'pending',
-    });
-
-    if (error) return { success: false, error: error.message };
-    return { success: true };
+  async getFollowers(userId: string): Promise<PublicProfile[]> {
+    const { data, error } = await supabase
+      .from('follows')
+      .select(`profile:profiles!follows_follower_id_fkey(${PUBLIC_PROFILE_COLUMNS})`)
+      .eq('following_id', userId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data || []).map((row: any) => toPublicProfile(row.profile));
   },
 
-  async respondToFriendRequest(
-    friendshipId: string,
-    status: 'accepted' | 'declined'
-  ): Promise<{ success: boolean; error?: string }> {
-    if (status === 'declined') {
-      const { error } = await supabase
-        .from('friendships')
-        .delete()
-        .eq('id', friendshipId);
-      if (error) return { success: false, error: error.message };
-      return { success: true };
-    }
+  async getFollowSummary(
+    playerId: string,
+    viewerId: string
+  ): Promise<FollowSummary> {
+    // Plain selects rather than HEAD requests, which drop the error message
+    const count = () =>
+      supabase.from('follows').select('follower_id', { count: 'exact' }).limit(1);
+    const results = await Promise.all([
+      count().eq('following_id', playerId),
+      count().eq('follower_id', playerId),
+      count().eq('follower_id', viewerId).eq('following_id', playerId),
+      count().eq('follower_id', playerId).eq('following_id', viewerId),
+    ]);
+    const failed = results.find((r) => r.error);
+    if (failed?.error) throw failed.error;
+    const [followers, following, isFollowing, followsYou] = results.map(
+      (r) => r.count ?? 0
+    );
+    return {
+      followers,
+      following,
+      isFollowing: isFollowing > 0,
+      followsYou: followsYou > 0,
+    };
+  },
 
+  async follow(followerId: string, followingId: string): Promise<void> {
     const { error } = await supabase
-      .from('friendships')
-      .update({ status: 'accepted', updated_at: new Date().toISOString() })
-      .eq('id', friendshipId);
-
-    if (error) return { success: false, error: error.message };
-    return { success: true };
+      .from('follows')
+      .insert({ follower_id: followerId, following_id: followingId });
+    // 23505: already following, e.g. from another tab
+    if (error && error.code !== '23505') throw error;
   },
 
-  async removeFriendship(friendshipId: string): Promise<boolean> {
+  /** Also removes a follower, when called with that follower's id first. */
+  async unfollow(followerId: string, followingId: string): Promise<void> {
     const { error } = await supabase
-      .from('friendships')
+      .from('follows')
       .delete()
-      .eq('id', friendshipId);
-    return !error;
+      .eq('follower_id', followerId)
+      .eq('following_id', followingId);
+    if (error) throw error;
   },
 
   async getCommunityPosts(): Promise<CommunityPost[]> {

@@ -733,6 +733,19 @@ export const zh: Translations = {
   "No times left on this day.": "当天已没有可预订的时段。",
   "See tomorrow": "查看明天",
   "Choose a time": "选择时段",
+  "Friends": "好友",
+  "Following": "已关注",
+  "Followers": "粉丝",
+  "Follow": "关注",
+  "Unfollow": "取消关注",
+  "Follow back": "回关",
+  "Follows you": "关注了你",
+  "Remove follower": "移除粉丝",
+  "You're not following anyone yet.": "你还没有关注任何人。",
+  "No followers yet.": "还没有粉丝。",
+  "Search players on Motion Feed": "在 Motion 动态搜索球友",
+  "Search players, posts and squads": "搜索球友、帖子和组队",
+  "This player could not be found.": "找不到该球友。",
 };
 
 export default zh;

@@ -32,6 +32,7 @@ import { supabase } from '@/lib/supabase';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import { useLanguage, type Translate } from '@/components/LanguageProvider';
 import MotionSelect from '@/components/MotionSelect';
+import { socialService } from '@/lib/services/socialService';
 
 export interface LobbyDraftPrefill {
   venueId?: string | number;
@@ -92,6 +93,15 @@ export interface FeedUserResult {
   favorite_sport?: string;
   is_certified_coach?: boolean;
 }
+
+const toUserResult = (prof: any): FeedUserResult => ({
+  id: String(prof.id),
+  display_name: prof.display_name || prof.full_name || 'Motion Player',
+  full_name: prof.full_name || prof.display_name || '',
+  avatar_url: prof.avatar_url || '',
+  bio: prof.bio || '',
+  favorite_sport: (Array.isArray(prof.sports) && prof.sports[0]?.sport) || '',
+});
 
 type FeedTabKey = 'all' | 'posts' | 'lfg' | 'users';
 type CreateModalStep = 'closed' | 'choose' | 'post' | 'lfg';
@@ -246,6 +256,8 @@ export default function MotionFeed({
   profile,
   authLoading = false,
   venues = [],
+  searchQuery,
+  onSearchQueryChange: setSearchQuery,
   prefillLobby,
   onClearPrefill,
   onBack,
@@ -257,6 +269,9 @@ export default function MotionFeed({
   profile?: any;
   authLoading?: boolean;
   venues?: any[];
+  /** Held by the page so the search survives opening a profile and coming back. */
+  searchQuery: string;
+  onSearchQueryChange: (query: string) => void;
   prefillLobby?: LobbyDraftPrefill | null;
   onClearPrefill?: () => void;
   onBack?: () => void;
@@ -267,7 +282,6 @@ export default function MotionFeed({
   const { t, tData, tDate } = useLanguage();
   const [activeTab, setActiveTab] = useState<FeedTabKey>('all');
   const [selectedSportFilter, setSelectedSportFilter] = useState<string>('All');
-  const [searchQuery, setSearchQuery] = useState('');
 
   // Internal session + fresh profile sync so refresh never flashes logged-out or stale avatar
   const [resolvedUser, setResolvedUser] = useState<any>(user ?? null);
@@ -281,6 +295,9 @@ export default function MotionFeed({
   const [starterPosts, setStarterPosts] = useState<FeedPostItem[]>(STARTER_EXPLORE_POSTS);
   const [lfgInvites, setLfgInvites] = useState<LfgGameInviteItem[]>([]);
   const [usersList, setUsersList] = useState<FeedUserResult[]>([]);
+  const [coachIds, setCoachIds] = useState<Set<string>>(new Set());
+  const [userMatches, setUserMatches] = useState<FeedUserResult[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Lightbox modal for clicking an Instagram Explore tile
@@ -332,7 +349,7 @@ export default function MotionFeed({
     const loadCurrentProfile = async (uid: string) => {
       const { data } = await supabase
         .from('profiles')
-        .select('id, display_name, full_name, avatar_url, bio, favorite_sport')
+        .select('id, display_name, full_name, avatar_url, bio, sports')
         .eq('id', uid)
         .single();
       if (isMounted && data) {
@@ -432,7 +449,7 @@ export default function MotionFeed({
           .limit(50),
         supabase
           .from('profiles')
-          .select('id, display_name, full_name, avatar_url, bio, favorite_sport')
+          .select('id, display_name, full_name, avatar_url, bio, sports')
           .limit(100),
         supabase
           .from('coach_venue_affiliations')
@@ -486,22 +503,12 @@ export default function MotionFeed({
         );
       }
 
-      const coachIds = new Set(
-        (coachesRes.data || []).map((c: any) => String(c.coach_user_id))
+      setCoachIds(
+        new Set((coachesRes.data || []).map((c: any) => String(c.coach_user_id)))
       );
 
       if (!profilesRes.error && profilesRes.data) {
-        const mappedProfiles = profilesRes.data.map((prof: any) => ({
-          id: String(prof.id),
-          display_name:
-            prof.display_name || prof.full_name || 'Motion Player',
-          full_name: prof.full_name || prof.display_name || '',
-          avatar_url: prof.avatar_url || '',
-          bio: prof.bio || '',
-          favorite_sport: prof.favorite_sport || '',
-          is_certified_coach: coachIds.has(String(prof.id)),
-        }));
-        setUsersList(mappedProfiles);
+        setUsersList(profilesRes.data.map(toUserResult));
 
         // Keep current user's profile avatar synced with latest profiles query
         const me = profilesRes.data.find(
@@ -534,7 +541,7 @@ export default function MotionFeed({
     if (prefillLobby.timeSlot) setLfgTime(prefillLobby.timeSlot);
     if (prefillLobby.notes) setLfgNotes(prefillLobby.notes);
     onClearPrefill?.();
-  }, [prefillLobby, onClearPrefill, activeUser?.id]);
+  }, [prefillLobby, onClearPrefill, activeUser?.id, setSearchQuery]);
 
   // Swipe handlers for switching tabs on touch devices
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -602,16 +609,37 @@ export default function MotionFeed({
     });
   }, [lfgInvites, q, selectedSportFilter]);
 
-  const filteredUsers = useMemo(() => {
-    if (!q) return [];
-    return usersList.filter((u) =>
-      [u.display_name, u.full_name, u.bio, u.favorite_sport]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(q)
-    );
-  }, [usersList, q]);
+  // Look players up in the database once typing pauses
+  useEffect(() => {
+    if (!q || !activeUser?.id) {
+      setUserMatches([]);
+      setSearchingUsers(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchingUsers(true);
+    const timer = setTimeout(async () => {
+      try {
+        const players = await socialService.searchPlayers(q);
+        if (!cancelled) setUserMatches(players.map(toUserResult));
+      } catch (err) {
+        console.error('Player search error:', err);
+        if (!cancelled) setUserMatches([]);
+      } finally {
+        if (!cancelled) setSearchingUsers(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [q, activeUser?.id]);
+
+  const withCoachBadge = (u: FeedUserResult): FeedUserResult => ({
+    ...u,
+    is_certified_coach: coachIds.has(u.id),
+  });
+  const filteredUsers = userMatches.map(withCoachBadge);
 
   // Handle local device image upload -> Data URL preview
   const handleLocalImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1360,7 +1388,7 @@ export default function MotionFeed({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('Search')}
+              placeholder={t('Search players, posts and squads')}
               aria-label={t('Search')}
               className="w-full rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] py-2.5 pl-11 pr-10 text-sm font-semibold text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/45 dark:placeholder:text-[#F7F8F4]/45 shadow-xs outline-none transition focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
             />
@@ -1500,7 +1528,7 @@ export default function MotionFeed({
             </button>
           ))}
 
-          {usersList.slice(0, 8).map((u) => (
+          {usersList.slice(0, 8).map(withCoachBadge).map((u) => (
             <button
               key={`story-user-${u.id}`}
               type="button"
@@ -1732,6 +1760,10 @@ export default function MotionFeed({
                       )}
                     </div>
                   ))}
+                </div>
+              ) : searchingUsers ? (
+                <div className="flex justify-center p-10">
+                  <Loader2 size={22} className="animate-spin text-[#81971d] dark:text-[#d8ff3e]" />
                 </div>
               ) : (
                 <div className="rounded-3xl border border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#16171A] p-10 text-center text-xs font-bold text-black/50 dark:text-[#F7F8F4]/55">

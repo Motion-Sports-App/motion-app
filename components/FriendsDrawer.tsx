@@ -1,215 +1,85 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import {
-  X,
-  Search,
-  UserPlus,
-  Check,
-  UserMinus,
-  Users,
-  Loader2,
-} from 'lucide-react';
-import { supabase } from '@/lib/supabase';
+import React, { useCallback, useEffect, useState } from 'react';
+import { X, Search, UserMinus, Users, Loader2 } from 'lucide-react';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import { useLanguage } from '@/components/LanguageProvider';
+import { socialService, type PublicProfile } from '@/lib/services/socialService';
 
-interface FriendProfile {
-  id: string;
-  display_name: string;
-  full_name: string;
-  avatar_url: string;
-  favorite_sport?: string;
-}
+type FollowTab = 'following' | 'followers';
 
-interface FriendshipRow {
-  id: string;
-  requester_id: string;
-  addressee_id: string;
-  status: 'pending' | 'accepted' | 'declined';
-}
+const EMPTY_LISTS: Record<FollowTab, PublicProfile[]> = {
+  following: [],
+  followers: [],
+};
 
 export default function FriendsDrawer({
   isOpen,
   onClose,
   userId,
   onOpenProfile,
-  onPendingCountChange,
+  onFindPlayers,
 }: {
   isOpen: boolean;
   onClose: () => void;
   userId?: string | null;
   onOpenProfile?: (id: string) => void;
-  onPendingCountChange?: (count: number) => void;
+  onFindPlayers?: () => void;
 }) {
-  const { t, tData } = useLanguage();
-  const [tab, setTab] = useState<'friends' | 'requests' | 'add'>('friends');
-  const [search, setSearch] = useState('');
+  const { t, tData, tError } = useLanguage();
+  const [tab, setTab] = useState<FollowTab>('following');
   const [loading, setLoading] = useState(false);
-  const [friendships, setFriendships] = useState<FriendshipRow[]>([]);
-  const [profiles, setProfiles] = useState<FriendProfile[]>([]);
-
-  const loadData = useCallback(async () => {
-    if (!userId) return;
-    setLoading(true);
-    try {
-      const [frRes, profRes] = await Promise.all([
-        supabase
-          .from('friendships')
-          .select('id, requester_id, addressee_id, status')
-          .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
-        supabase
-          .from('profiles')
-          .select('id, display_name, full_name, avatar_url, favorite_sport')
-          .limit(100),
-      ]);
-
-      const rows = (frRes.data || []) as FriendshipRow[];
-      setFriendships(rows);
-
-      const pendingIncoming = rows.filter(
-        (r) => r.status === 'pending' && r.addressee_id === userId
-      ).length;
-      onPendingCountChange?.(pendingIncoming);
-
-      setProfiles(
-        (profRes.data || []).map((p: any) => ({
-          id: String(p.id),
-          display_name: p.display_name || p.full_name || 'Motion Player',
-          full_name: p.full_name || p.display_name || '',
-          avatar_url: p.avatar_url || '',
-          favorite_sport: p.favorite_sport || '',
-        }))
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [userId, onPendingCountChange]);
+  const [lists, setLists] = useState(EMPTY_LISTS);
+  const [error, setError] = useState<unknown>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isOpen && userId) loadData();
-  }, [isOpen, userId, loadData]);
+    if (!isOpen || !userId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setLists(EMPTY_LISTS);
 
-  const profileMap = useMemo(() => {
-    const map = new Map<string, FriendProfile>();
-    profiles.forEach((p) => map.set(p.id, p));
-    return map;
-  }, [profiles]);
-
-  const acceptedFriends = useMemo(() => {
-    return friendships
-      .filter((f) => f.status === 'accepted')
-      .map((f) => ({
-        friendshipId: f.id,
-        profile: profileMap.get(
-          f.requester_id === userId ? f.addressee_id : f.requester_id
-        ),
-      }))
-      .filter(
-        (item): item is { friendshipId: string; profile: FriendProfile } =>
-          Boolean(item.profile)
-      );
-  }, [friendships, profileMap, userId]);
-
-  const incomingRequests = useMemo(() => {
-    return friendships
-      .filter((f) => f.status === 'pending' && f.addressee_id === userId)
-      .map((f) => ({
-        friendshipId: f.id,
-        profile: profileMap.get(f.requester_id),
-      }))
-      .filter(
-        (item): item is { friendshipId: string; profile: FriendProfile } =>
-          Boolean(item.profile)
-      );
-  }, [friendships, profileMap, userId]);
-
-  // Only hide pending or accepted relationships from the Add tab
-  const relatedIds = useMemo(() => {
-    const set = new Set<string>();
-    if (userId) set.add(userId);
-    friendships
-      .filter((f) => f.status !== 'declined')
-      .forEach((f) => {
-        set.add(f.requester_id);
-        set.add(f.addressee_id);
-      });
-    return set;
-  }, [friendships, userId]);
-
-  const addCandidates = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return profiles
-      .filter((p) => !relatedIds.has(p.id))
-      .filter((p) =>
-        !q
-          ? true
-          : [p.display_name, p.full_name, p.favorite_sport]
-              .filter(Boolean)
-              .join(' ')
-              .toLowerCase()
-              .includes(q)
-      );
-  }, [profiles, relatedIds, search]);
-
-  const sendRequest = async (targetId: string) => {
-    if (!userId) return;
-
-    const existing = friendships.find(
-      (f) =>
-        (f.requester_id === userId && f.addressee_id === targetId) ||
-        (f.requester_id === targetId && f.addressee_id === userId)
-    );
-
-    if (existing?.status === 'declined') {
-      await supabase
-        .from('friendships')
-        .update({
-          requester_id: userId,
-          addressee_id: targetId,
-          status: 'pending',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', existing.id);
-    } else {
-      await supabase
-        .from('friendships')
-        .insert([
-          { requester_id: userId, addressee_id: targetId, status: 'pending' },
-        ]);
-    }
-
-    loadData();
-  };
-
-  const acceptRequest = async (friendshipId: string) => {
-    await supabase
-      .from('friendships')
-      .update({
-        status: 'accepted',
-        updated_at: new Date().toISOString(),
+    Promise.all([
+      socialService.getFollowing(userId),
+      socialService.getFollowers(userId),
+    ])
+      .then(([following, followers]) => {
+        if (!cancelled) setLists({ following, followers });
       })
-      .eq('id', friendshipId);
-    loadData();
-  };
+      .catch((err) => !cancelled && setError(err))
+      .finally(() => !cancelled && setLoading(false));
 
-  const declineRequest = async (friendshipId: string) => {
-    await supabase
-      .from('friendships')
-      .update({
-        status: 'declined',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', friendshipId);
-    loadData();
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, userId]);
 
-  const removeFriendship = async (friendshipId: string) => {
-    await supabase.from('friendships').delete().eq('id', friendshipId);
-    loadData();
-  };
+  const handleRemove = useCallback(
+    async (profileId: string) => {
+      if (!userId) return;
+      setRemovingId(profileId);
+      setError(null);
+      try {
+        if (tab === 'following') await socialService.unfollow(userId, profileId);
+        else await socialService.unfollow(profileId, userId);
+        setLists((prev) => ({
+          ...prev,
+          [tab]: prev[tab].filter((p) => p.id !== profileId),
+        }));
+      } catch (err) {
+        setError(err);
+      } finally {
+        setRemovingId(null);
+      }
+    },
+    [tab, userId]
+  );
 
   if (!isOpen) return null;
+
+  const people = lists[tab];
+  const removeLabel = tab === 'following' ? t('Unfollow') : t('Remove follower');
 
   return (
     <div
@@ -240,157 +110,54 @@ export default function FriendsDrawer({
 
         {/* Tabs */}
         <div className="flex gap-1.5 border-b border-black/10 dark:border-white/10 px-4 py-2.5">
-          {[
-            { key: 'friends', label: `${t('Friends')} (${acceptedFriends.length})` },
-            { key: 'requests', label: `${t('Requests')} (${incomingRequests.length})` },
-            { key: 'add', label: t('Add') },
-          ].map((item) => (
+          {(
+            [
+              { key: 'following', label: t('Following') },
+              { key: 'followers', label: t('Followers') },
+            ] as const
+          ).map((item) => (
             <button
               key={item.key}
               type="button"
-              onClick={() => setTab(item.key as 'friends' | 'requests' | 'add')}
+              onClick={() => setTab(item.key)}
               className={`rounded-full px-3 py-1.5 text-xs font-black transition ${
                 tab === item.key
                   ? 'bg-[#FF5A36] text-white'
                   : 'text-black/60 dark:text-white/65 hover:bg-black/5 dark:hover:bg-white/5'
               }`}
             >
-              {item.label}
+              {item.label} ({lists[item.key].length})
             </button>
           ))}
         </div>
 
-        {/* Search input on Add tab */}
-        {tab === 'add' && (
-          <div className="border-b border-black/10 dark:border-white/10 px-4 py-3">
-            <div className="relative flex items-center">
-              <Search
-                size={15}
-                className="pointer-events-none absolute left-3.5 text-black/45 dark:text-white/45"
-              />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('Search players...')}
-                className="w-full rounded-full border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] py-2 pl-9 pr-4 text-xs font-semibold text-[#0B0B0C] dark:text-white outline-none focus:border-[#FF5A36]"
-              />
-            </div>
-          </div>
-        )}
-
         {/* List Content */}
         <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+          {error ? (
+            <p role="alert" className="px-2.5 py-2 text-xs font-bold text-red-600 dark:text-red-400">
+              {tError(error)}
+            </p>
+          ) : null}
+
           {loading ? (
             <div className="flex justify-center py-10">
               <Loader2 size={22} className="animate-spin text-[#FF5A36]" />
             </div>
-          ) : tab === 'friends' ? (
-            acceptedFriends.length > 0 ? (
-              acceptedFriends.map(({ friendshipId, profile }) => (
-                <div
-                  key={friendshipId}
-                  className="flex items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-black/5 dark:hover:bg-white/5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenProfile?.(profile.id);
-                      onClose();
-                    }}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  >
-                    <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
-                      {profile.avatar_url ? (
-                        <img
-                          src={profile.avatar_url}
-                          alt={profile.display_name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <DefaultAvatar />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-black text-[#0B0B0C] dark:text-white">
-                        {profile.display_name}
-                      </p>
-                      <p className="truncate text-[10px] text-black/50 dark:text-white/55">
-                        {tData(profile.favorite_sport || 'Motion Player')}
-                      </p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeFriendship(friendshipId)}
-                    title={t('Remove friend')}
-                    className="rounded-full p-2 text-black/40 hover:bg-red-500/10 hover:text-red-500 dark:text-white/40"
-                  >
-                    <UserMinus size={14} />
-                  </button>
-                </div>
-              ))
-            ) : (
-              <p className="py-10 text-center text-xs font-bold text-black/50 dark:text-white/55">
-                {t('No friends yet. Switch to Add to find players!')}
-              </p>
-            )
-          ) : tab === 'requests' ? (
-            incomingRequests.length > 0 ? (
-              incomingRequests.map(({ friendshipId, profile }) => (
-                <div
-                  key={friendshipId}
-                  className="flex items-center justify-between gap-2 rounded-2xl bg-black/[0.03] dark:bg-[#0B0B0C] p-2.5"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#9E9E9E]">
-                      {profile.avatar_url ? (
-                        <img
-                          src={profile.avatar_url}
-                          alt={profile.display_name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <DefaultAvatar />
-                      )}
-                    </div>
-                    <p className="truncate text-xs font-black text-[#0B0B0C] dark:text-white">
-                      {profile.display_name}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => acceptRequest(friendshipId)}
-                      className="rounded-full bg-[#FF5A36] p-1.5 text-white hover:bg-[#E54724]"
-                      title={t('Accept')}
-                    >
-                      <Check size={14} strokeWidth={2.75} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => declineRequest(friendshipId)}
-                      className="rounded-full bg-black/5 dark:bg-white/10 p-1.5 text-black/60 dark:text-white/70 hover:text-red-500"
-                      title={t('Decline')}
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p className="py-10 text-center text-xs font-bold text-black/50 dark:text-white/55">
-                {t('No pending friend requests.')}
-              </p>
-            )
-          ) : (
-            addCandidates.map((profile) => (
+          ) : people.length > 0 ? (
+            people.map((profile) => (
               <div
                 key={profile.id}
                 className="flex items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-black/5 dark:hover:bg-white/5"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#9E9E9E]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenProfile?.(profile.id);
+                    onClose();
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
                     {profile.avatar_url ? (
                       <img
                         src={profile.avatar_url}
@@ -406,21 +173,46 @@ export default function FriendsDrawer({
                       {profile.display_name}
                     </p>
                     <p className="truncate text-[10px] text-black/50 dark:text-white/55">
-                      {tData(profile.favorite_sport || 'Motion Player')}
+                      {tData(profile.sports[0]?.sport || 'Motion Player')}
                     </p>
                   </div>
-                </div>
+                </button>
                 <button
                   type="button"
-                  onClick={() => sendRequest(profile.id)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FF5A36] px-3 py-1.5 text-[11px] font-black text-white transition hover:bg-[#E54724]"
+                  onClick={() => handleRemove(profile.id)}
+                  disabled={removingId === profile.id}
+                  title={removeLabel}
+                  aria-label={removeLabel}
+                  className="rounded-full p-2 text-black/40 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-40 dark:text-white/40"
                 >
-                  <UserPlus size={12} /> {t('Add')}
+                  <UserMinus size={14} />
                 </button>
               </div>
             ))
+          ) : error ? null : (
+            <p className="py-10 text-center text-xs font-bold text-black/50 dark:text-white/55">
+              {tab === 'following'
+                ? t("You're not following anyone yet.")
+                : t('No followers yet.')}
+            </p>
           )}
         </div>
+
+        {/* Following happens on a player's profile, found through Motion Feed search */}
+        {onFindPlayers && (
+          <div className="border-t border-black/10 dark:border-white/10 p-4">
+            <button
+              type="button"
+              onClick={() => {
+                onFindPlayers();
+                onClose();
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FF5A36] py-2.5 text-xs font-black text-white transition hover:bg-[#E54724]"
+            >
+              <Search size={14} /> {t('Search players on Motion Feed')}
+            </button>
+          </div>
+        )}
       </aside>
     </div>
   );

@@ -64,6 +64,7 @@ import Dashboard from '@/components/Dashboard';
 import PartnerOnboardingView from '@/components/PartnerOnboardingView';
 import MotionAdminCenter from '@/components/MotionAdminCenter';
 import ProfileView from '@/components/ProfileView';
+import PlayerProfileView from '@/components/PlayerProfileView';
 import FindCoaches from '@/components/FindCoaches';
 import MotionFeed, { type LobbyDraftPrefill } from '@/components/MotionFeed';
 import MotionSelect from '@/components/MotionSelect';
@@ -89,6 +90,7 @@ type ActiveView =
   | 'home'
   | 'coaches'
   | 'find-players'
+  | 'player'
   | 'profile'
   | 'bookings'
   | 'venue-admin'
@@ -99,6 +101,7 @@ const VALID_VIEWS: ActiveView[] = [
   'home',
   'coaches',
   'find-players',
+  'player',
   'profile',
   'bookings',
   'venue-admin',
@@ -183,6 +186,13 @@ export default function Home() {
   const [partnerMode, setPartnerMode] = useState<
     'venue_form' | 'coach_form' | 'apply_venue'
   >(getInitialPartnerMode);
+  // Whose profile the 'player' view shows, and the feed search to return to
+  const [viewedPlayerId, setViewedPlayerId] = useState<string | null>(() =>
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('player')
+  );
+  const [feedSearch, setFeedSearch] = useState('');
   const [hasActiveCoach, setHasActiveCoach] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -267,6 +277,7 @@ export default function Home() {
     setActiveView: handleSetActiveView,
     selectedVenueId: selected?.id || null,
     onRestoreVenueById: restoreVenueById,
+    onRestorePlayerId: setViewedPlayerId,
   });
 
   const handleApplyToVenueOpen = () => {
@@ -280,6 +291,7 @@ export default function Home() {
   };
 
   const handleFindPlayersOpen = () => {
+    setFeedSearch('');
     navigateTo('find-players', null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -848,6 +860,15 @@ export default function Home() {
     navigateTo('profile', null);
   };
 
+  const handleOpenPlayer = (playerId?: string) => {
+    if (!playerId || playerId === user?.id) {
+      handleProfileOpen();
+      return;
+    }
+    navigateTo('player', null, playerId);
+    window.scrollTo({ top: 0 });
+  };
+
   const handleBookingsOpen = () => {
     if (user?.email) {
       bookingService.getByUserEmail(user.email).then(setBookings);
@@ -897,6 +918,7 @@ export default function Home() {
           onCoachesOpen={handleCoachesOpen}
           onFindPlayersOpen={handleFindPlayersOpen}
           onProfileOpen={handleProfileOpen}
+          onOpenFriendProfile={handleOpenPlayer}
           onBookingsOpen={handleBookingsOpen}
           onForVenuesOpen={handleForVenuesOpen}
           onForCoachesOpen={handleForCoachesOpen}
@@ -908,18 +930,28 @@ export default function Home() {
       </div>
 
       {/* RENDER ACTIVE VIEW BASED ON SYNCED VIEW STATE */}
-      {activeView === 'find-players' ? (
+      {activeView === 'player' && user && viewedPlayerId ? (
+        <PlayerProfileView
+          key={viewedPlayerId}
+          playerId={viewedPlayerId}
+          currentUserId={user.id}
+          onBack={() => navigateTo('find-players', null)}
+        />
+      ) : activeView === 'find-players' || activeView === 'player' ? (
+        // A player link opened while signed out lands on the feed's sign-in gate
         <MotionFeed
           user={user}
           profile={profile}
           authLoading={authLoading}
           venues={venues}
+          searchQuery={feedSearch}
+          onSearchQueryChange={setFeedSearch}
           prefillLobby={lobbyPrefill}
           onClearPrefill={() => setLobbyPrefill(null)}
           onBack={() => resetViews(true)}
           onAuthModalOpen={() => setShowAuthModal(true)}
           onOpenVenue={(v) => handleOpenVenueModal(v)}
-          onOpenProfile={handleProfileOpen}
+          onOpenProfile={handleOpenPlayer}
         />
       ) : activeView === 'coaches' ? (
         <FindCoaches

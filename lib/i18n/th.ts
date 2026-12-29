@@ -733,6 +733,19 @@ export const th = {
   "No times left on this day.": "ไม่มีช่วงเวลาเหลือให้จองในวันนี้",
   "See tomorrow": "ดูวันพรุ่งนี้",
   "Choose a time": "เลือกช่วงเวลา",
+  "Friends": "เพื่อน",
+  "Following": "กำลังติดตาม",
+  "Followers": "ผู้ติดตาม",
+  "Follow": "ติดตาม",
+  "Unfollow": "เลิกติดตาม",
+  "Follow back": "ติดตามกลับ",
+  "Follows you": "ติดตามคุณ",
+  "Remove follower": "ลบผู้ติดตาม",
+  "You're not following anyone yet.": "คุณยังไม่ได้ติดตามใคร",
+  "No followers yet.": "ยังไม่มีผู้ติดตาม",
+  "Search players on Motion Feed": "ค้นหาผู้เล่นในฟีด Motion",
+  "Search players, posts and squads": "ค้นหาผู้เล่น โพสต์ และทีม",
+  "This player could not be found.": "ไม่พบผู้เล่นนี้",
 };
 
 export default th;

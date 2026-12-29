@@ -63,7 +63,6 @@ export default function Navbar({
   const [mobileMenu, setMobileMenu] = useState(false);
   const [workMenuOpen, setWorkMenuOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
-  const [pendingFriendsCount, setPendingFriendsCount] = useState(0);
   const workDropdownRef = useRef<HTMLDivElement | null>(null);
 
   const [resolvedUser, setResolvedUser] = useState<any>(user ?? null);
@@ -122,31 +121,6 @@ export default function Navbar({
       isMounted = false;
     };
   }, [user?.id]);
-
-  // Load initial pending friend requests count for the navbar badge
-  useEffect(() => {
-    let isMounted = true;
-    const uid = resolvedUser?.id;
-    if (!uid) {
-      setPendingFriendsCount(0);
-      return;
-    }
-
-    supabase
-      .from('friendships')
-      .select('id', { count: 'exact', head: true })
-      .eq('addressee_id', uid)
-      .eq('status', 'pending')
-      .then(({ count }) => {
-        if (isMounted && typeof count === 'number') {
-          setPendingFriendsCount(count);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [resolvedUser?.id]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -327,11 +301,6 @@ export default function Navbar({
               className="relative grid h-9 w-9 place-items-center rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-[#141416] text-[#0B0B0C] dark:text-white transition hover:bg-black/5 dark:hover:bg-white/10"
             >
               <Users size={16} />
-              {pendingFriendsCount > 0 && (
-                <span className="absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full bg-[#FF5A36] px-1 text-[9px] font-black text-white">
-                  {pendingFriendsCount}
-                </span>
-              )}
             </button>
           )}
 
@@ -485,7 +454,7 @@ export default function Navbar({
         onClose={() => setFriendsOpen(false)}
         userId={activeUser?.id}
         onOpenProfile={onOpenFriendProfile}
-        onPendingCountChange={setPendingFriendsCount}
+        onFindPlayers={onFindPlayersOpen}
       />
     </header>
   );
