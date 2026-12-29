@@ -25,6 +25,8 @@ import {
   ArrowUpRight,
   Lock,
   ChevronLeft,
+  ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import DefaultAvatar from '@/components/DefaultAvatar';
@@ -287,7 +289,7 @@ export default function MotionFeed({
   // Create Modal / Mobile Bottom-Sheet state
   const [createStep, setCreateStep] = useState<CreateModalStep>('closed');
   const [postContent, setPostContent] = useState('');
-  const [postSport, setPostSport] = useState('Badminton');
+  const [postSport, setPostSport] = useState(''); // empty = no sport tag
   const [postVenueTag, setPostVenueTag] = useState('');
   const [postImageUrl, setPostImageUrl] = useState('');
   const [isPublishingPost, setIsPublishingPost] = useState(false);
@@ -638,7 +640,7 @@ export default function MotionFeed({
       user_id: activeUser.id,
       author_name: currentAuthorName,
       author_avatar: currentAuthorAvatar,
-      sport: postSport,
+      sport: postSport || null,
       venue_name: postVenueTag.trim() || null,
       content: postContent.trim(),
       image_url: postImageUrl.trim() || null,
@@ -669,6 +671,7 @@ export default function MotionFeed({
     }
 
     setPostContent('');
+    setPostSport('');
     setPostImageUrl('');
     setPostVenueTag('');
     setCreateStep('closed');
@@ -936,9 +939,13 @@ export default function MotionFeed({
           />
         ) : (
           <div className="flex h-full w-full flex-col justify-between p-5 text-white">
-            <span className="self-start rounded-full bg-[#d8ff3e] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#101310]">
-              {tData(post.sport || 'Motion')}
-            </span>
+            {post.sport ? (
+              <span className="self-start rounded-full bg-[#d8ff3e] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#101310]">
+                {tData(post.sport)}
+              </span>
+            ) : (
+              <div className="h-4" />
+            )}
             <p className="line-clamp-5 text-base font-black leading-snug tracking-tight sm:text-lg">
               &ldquo;{post.content}&rdquo;
             </p>
@@ -1808,45 +1815,57 @@ export default function MotionFeed({
             </div>
 
             {createStep === 'choose' && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 flex flex-col gap-1">
                 <button
                   type="button"
                   onClick={() => setCreateStep('post')}
-                  className="group flex flex-col items-start rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4 text-left transition hover:border-[#81971d] dark:hover:border-[#d8ff3e]"
+                  className="group flex w-full items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition hover:bg-[#f7f8f4] dark:hover:bg-white/5 active:scale-[0.99]"
                 >
-                  <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] transition group-hover:scale-105">
-                    <Sparkles size={20} />
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] transition group-hover:scale-105">
+                    <ImageIcon size={20} />
                   </div>
-                  <p className="mt-3.5 text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
-                    {t('Create Highlight Post')}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-black/55 dark:text-[#F7F8F4]/60">
-                    {t('Share a rally photo, match score recap, or court update to Explore.')}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-bold text-[#101310] dark:text-[#F7F8F4]">
+                      {t('Create Highlight Post')}
+                    </p>
+                    <p className="text-xs text-black/55 dark:text-[#F7F8F4]/60">
+                      {t('Share a photo, match score, or court update')}
+                    </p>
+                  </div>
+                  <ChevronRight
+                    size={16}
+                    className="shrink-0 text-black/35 dark:text-white/35 transition group-hover:translate-x-0.5 group-hover:text-black dark:group-hover:text-white"
+                  />
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setCreateStep('lfg')}
-                  className="group flex flex-col items-start rounded-2xl border border-black/10 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-4 text-left transition hover:border-[#81971d] dark:hover:border-[#d8ff3e]"
+                  className="group flex w-full items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition hover:bg-[#f7f8f4] dark:hover:bg-white/5 active:scale-[0.99]"
                 >
-                  <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#d8ff3e] text-[#101310] transition group-hover:scale-105">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#d8ff3e] text-[#101310] transition group-hover:scale-105">
                     <Users size={20} />
                   </div>
-                  <p className="mt-3.5 text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
-                    {t('Host an LFG Squad')}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-black/55 dark:text-[#F7F8F4]/60">
-                    {t('Recruit players for an upcoming session, set skill level, and fill spots.')}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-bold text-[#101310] dark:text-[#F7F8F4]">
+                      {t('Host an LFG Squad')}
+                    </p>
+                    <p className="text-xs text-black/55 dark:text-[#F7F8F4]/60">
+                      {t('Recruit players, set skill level, and fill spots')}
+                    </p>
+                  </div>
+                  <ChevronRight
+                    size={16}
+                    className="shrink-0 text-black/35 dark:text-white/35 transition group-hover:translate-x-0.5 group-hover:text-black dark:group-hover:text-white"
+                  />
                 </button>
               </div>
             )}
 
             {createStep === 'post' && (
-              <form onSubmit={handleCreatePost} className="mt-4 space-y-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
+              <form onSubmit={handleCreatePost} className="mt-4">
+                <div className="flex gap-3">
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
                     {currentAuthorAvatar ? (
                       <img
                         src={currentAuthorAvatar}
@@ -1857,59 +1876,84 @@ export default function MotionFeed({
                       <DefaultAvatar />
                     )}
                   </div>
-                  <span className="text-xs font-black text-[#101310] dark:text-[#F7F8F4]">
-                    {currentAuthorName}
-                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-black text-[#101310] dark:text-[#F7F8F4]">
+                      {currentAuthorName}
+                    </p>
+
+                    <textarea
+                      rows={4}
+                      required
+                      autoFocus
+                      value={postContent}
+                      onChange={(e) => setPostContent(e.target.value)}
+                      placeholder={t('Share what went down on court...')}
+                      className="mt-1 w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-relaxed text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/40 dark:placeholder:text-[#F7F8F4]/40 focus:outline-none focus:ring-0"
+                    />
+
+                    {postImageUrl && (
+                      <div className="relative mt-2 overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
+                        <img
+                          src={postImageUrl}
+                          alt={t('Upload preview')}
+                          className="max-h-56 w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setPostImageUrl('')}
+                          aria-label={t('Remove photo')}
+                          className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white transition hover:bg-black"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Sport dropdown + optional venue pill */}
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <div className="relative">
+                        <select
+                          value={postSport}
+                          onChange={(e) => setPostSport(e.target.value)}
+                          className={`appearance-none rounded-full border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] py-1.5 pl-3.5 pr-8 text-xs font-bold outline-none transition hover:border-black/30 dark:hover:border-white/30 ${
+                            postSport
+                              ? 'text-[#101310] dark:text-[#F7F8F4]'
+                              : 'text-black/50 dark:text-[#F7F8F4]/55'
+                          }`}
+                        >
+                          <option value="">{t('Select a sport')}</option>
+                          {SPORTS_OPTIONS.map((s) => (
+                            <option key={s} value={s}>
+                              {tData(s)}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          size={13}
+                          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-black/50 dark:text-[#F7F8F4]/50"
+                        />
+                      </div>
+
+                      <div className="relative min-w-[150px] flex-1">
+                        <MapPin
+                          size={13}
+                          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-black/40 dark:text-[#F7F8F4]/40"
+                        />
+                        <input
+                          type="text"
+                          value={postVenueTag}
+                          onChange={(e) => setPostVenueTag(e.target.value)}
+                          placeholder={t('Tag venue (optional)')}
+                          className="w-full rounded-full border border-black/15 dark:border-white/15 bg-[#f7f8f4] dark:bg-[#0B0B0C] py-1.5 pl-8 pr-3.5 text-xs text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/45 dark:placeholder:text-[#F7F8F4]/45 outline-none transition focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <textarea
-                  rows={3}
-                  required
-                  autoFocus
-                  value={postContent}
-                  onChange={(e) => setPostContent(e.target.value)}
-                  placeholder={t('Share what went down on court...')}
-                  className="w-full rounded-2xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] p-3.5 text-xs font-medium text-[#101310] dark:text-[#F7F8F4] outline-none focus:border-[#81971d] dark:focus:border-[#d8ff3e]"
-                />
-
-                {postImageUrl && (
-                  <div className="relative overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
-                    <img
-                      src={postImageUrl}
-                      alt={t('Upload preview')}
-                      className="max-h-52 w-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setPostImageUrl('')}
-                      className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={postSport}
-                    onChange={(e) => setPostSport(e.target.value)}
-                    className="rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  >
-                    {SPORTS_OPTIONS.map((s) => (
-                      <option key={s} value={s}>
-                        {tData(s)}
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="text"
-                    value={postVenueTag}
-                    onChange={(e) => setPostVenueTag(e.target.value)}
-                    placeholder={t('Tag venue (optional)')}
-                    className="min-w-[140px] flex-1 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs text-[#101310] dark:text-[#F7F8F4] outline-none"
-                  />
-
+                {/* Footer toolbar: clear Add photo button + compact Post button */}
+                <div className="mt-4 flex items-center justify-between border-t border-black/10 dark:border-white/10 pt-3">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -1920,19 +1964,23 @@ export default function MotionFeed({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-black/15 dark:border-white/10 bg-[#f7f8f4] dark:bg-[#0B0B0C] px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5"
+                    className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold text-[#101310] dark:text-[#F7F8F4] transition hover:bg-black/5 dark:hover:bg-white/10"
                   >
-                    <ImageIcon size={14} /> {t('Photo')}
+                    <ImageIcon
+                      size={18}
+                      className="text-[#81971d] dark:text-[#d8ff3e]"
+                    />
+                    <span>{postImageUrl ? t('Change photo') : t('Add photo')}</span>
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={isPublishingPost || !postContent.trim()}
+                    className="rounded-full bg-[#d8ff3e] px-5 py-2 text-xs font-black text-[#101310] transition hover:bg-[#cbf528] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isPublishingPost ? t('Posting...') : t('Post')}
                   </button>
                 </div>
-
-                <button
-                  type="submit"
-                  disabled={isPublishingPost || !postContent.trim()}
-                  className="w-full rounded-full bg-[#d8ff3e] py-3 text-xs font-black text-[#101310] transition hover:bg-[#cbf528] disabled:opacity-40"
-                >
-                  {isPublishingPost ? t('Publishing...') : t('Share Highlight Post')}
-                </button>
               </form>
             )}
 
