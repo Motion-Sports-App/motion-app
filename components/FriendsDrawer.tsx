@@ -4,13 +4,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { X, Search, UserMinus, Users, Loader2 } from 'lucide-react';
 import PlayerRow from '@/components/PlayerRow';
 import { useLanguage } from '@/components/LanguageProvider';
+import { moderationService } from '@/lib/services/moderationService';
 import { socialService, type PublicProfile } from '@/lib/services/socialService';
 
-type FollowTab = 'following' | 'followers';
+type FollowTab = 'following' | 'followers' | 'blocked';
 
 const EMPTY_LISTS: Record<FollowTab, PublicProfile[]> = {
   following: [],
   followers: [],
+  blocked: [],
 };
 
 export default function FriendsDrawer({
@@ -43,9 +45,10 @@ export default function FriendsDrawer({
     Promise.all([
       socialService.getFollowing(userId),
       socialService.getFollowers(userId),
+      moderationService.getBlockedPlayers(userId),
     ])
-      .then(([following, followers]) => {
-        if (!cancelled) setLists({ following, followers });
+      .then(([following, followers, blocked]) => {
+        if (!cancelled) setLists({ following, followers, blocked });
       })
       .catch((err) => !cancelled && setError(err))
       .finally(() => !cancelled && setLoading(false));
@@ -62,7 +65,8 @@ export default function FriendsDrawer({
       setError(null);
       try {
         if (tab === 'following') await socialService.unfollow(userId, profileId);
-        else await socialService.unfollow(profileId, userId);
+        else if (tab === 'followers') await socialService.unfollow(profileId, userId);
+        else await moderationService.unblock(userId, profileId);
         setLists((prev) => ({
           ...prev,
           [tab]: prev[tab].filter((p) => p.id !== profileId),
@@ -79,7 +83,12 @@ export default function FriendsDrawer({
   if (!isOpen) return null;
 
   const people = lists[tab];
-  const removeLabel = tab === 'following' ? t('Unfollow') : t('Remove follower');
+  const removeLabel =
+    tab === 'following'
+      ? t('Unfollow')
+      : tab === 'followers'
+      ? t('Remove follower')
+      : t('Unblock');
 
   return (
     <div
@@ -114,6 +123,7 @@ export default function FriendsDrawer({
             [
               { key: 'following', label: t('Following') },
               { key: 'followers', label: t('Followers') },
+              { key: 'blocked', label: t('Blocked') },
             ] as const
           ).map((item) => (
             <button
@@ -172,7 +182,9 @@ export default function FriendsDrawer({
             <p className="py-10 text-center text-xs font-bold text-black/50 dark:text-white/55">
               {tab === 'following'
                 ? t("You're not following anyone yet.")
-                : t('No followers yet.')}
+                : tab === 'followers'
+                ? t('No followers yet.')
+                : t("You haven't blocked anyone.")}
             </p>
           )}
         </div>

@@ -11,6 +11,7 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-react';
+import PlayerActionsMenu from '@/components/PlayerActionsMenu';
 import FollowListModal, { type FollowListKind } from '@/components/FollowListModal';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import { useLanguage } from '@/components/LanguageProvider';
@@ -20,6 +21,7 @@ import {
   type PlayerPost,
   type PublicProfile,
 } from '@/lib/services/socialService';
+import { moderationService, type BlockState } from '@/lib/services/moderationService';
 
 /** Another player's public profile. The only place a user can be followed from. */
 export default function PlayerProfileView({
@@ -43,6 +45,8 @@ export default function PlayerProfileView({
   const [postCount, setPostCount] = useState(0);
   const [follow, setFollow] = useState<FollowSummary | null>(null);
   const [openList, setOpenList] = useState<FollowListKind | null>(null);
+  const [blockState, setBlockState] = useState<BlockState>('none');
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -59,10 +63,11 @@ export default function PlayerProfileView({
       .then((summary) => !cancelled && setFollow(summary))
       .catch((err) => !cancelled && setError(err));
 
-    socialService
-      .getPlayer(playerId)
-      .then((result) => {
+    // Wait for both, so a blocked player's profile never flashes up first
+    Promise.all([socialService.getPlayer(playerId), moderationService.getBlocks()])
+      .then(([result, blocks]) => {
         if (cancelled) return;
+        setBlockState(blocks.get(playerId) ?? 'none');
         setPlayer(result.profile);
         setIsCoach(result.isCoach);
         setPosts(result.posts);
@@ -74,7 +79,7 @@ export default function PlayerProfileView({
     return () => {
       cancelled = true;
     };
-  }, [playerId, currentUserId]);
+  }, [playerId, currentUserId, reloadKey]);
 
   const handleToggleFollow = async () => {
     if (!follow || saving) return;
@@ -121,13 +126,24 @@ export default function PlayerProfileView({
         <div className="flex justify-center py-20">
           <Loader2 size={26} className="animate-spin text-[#81971d] dark:text-[#d8ff3e]" />
         </div>
-      ) : !player ? (
+      ) : !player || blockState === 'by-them' ? (
         <div className={`${card} p-10 text-center text-sm font-bold text-black/55 dark:text-[#F7F8F4]/60`}>
           {error ? tError(error) : t('This player could not be found.')}
         </div>
       ) : (
         <>
-          <div className={`${card} p-6 sm:p-8`}>
+          <div className={`${card} relative p-6 sm:p-8`}>
+            {!isSelf && (
+              <div className="absolute right-3 top-3">
+                <PlayerActionsMenu
+                  currentUserId={currentUserId}
+                  playerId={playerId}
+                  playerName={player.display_name}
+                  isBlocked={blockState === 'by-me'}
+                  onBlockChange={() => setReloadKey((key) => key + 1)}
+                />
+              </div>
+            )}
             <div className="flex items-center gap-5 sm:gap-8">
               <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border border-black/10 bg-[#9E9E9E] dark:border-white/10 sm:h-28 sm:w-28">
                 {player.avatar_url ? (
@@ -142,7 +158,7 @@ export default function PlayerProfileView({
               </div>
 
               <div className="min-w-0 flex-1">
-                <h1 className="truncate text-xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4] sm:text-2xl">
+                <h1 className="truncate pr-6 text-xl font-black tracking-tight text-[#101310] dark:text-[#F7F8F4] sm:text-2xl">
                   {player.display_name}
                 </h1>
 
@@ -211,7 +227,13 @@ export default function PlayerProfileView({
               </p>
             )}
 
-            {!isSelf && (
+            {blockState === 'by-me' && (
+              <p className="mt-5 text-sm font-bold text-black/60 dark:text-[#F7F8F4]/65">
+                {t('You blocked this player.')}
+              </p>
+            )}
+
+            {!isSelf && blockState === 'none' && (
               <div className="mt-5 flex gap-2">
                 <button
                   type="button"
@@ -276,43 +298,47 @@ export default function PlayerProfileView({
             </div>
           )}
 
-          <h2 className="mb-3 mt-6 text-xs font-black uppercase tracking-wider text-black/50 dark:text-[#F7F8F4]/55">
-            {t('Posts')}
-          </h2>
-          {posts.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {posts.map((post) => (
-                <article key={post.id} className={`${card} overflow-hidden`}>
-                  {post.image_url && (
-                    <img
-                      src={post.image_url}
-                      alt={t('Post attachment')}
-                      className="aspect-square w-full object-cover"
-                    />
-                  )}
-                  <div className="p-3">
-                    <p className="line-clamp-4 text-xs font-semibold leading-relaxed text-[#101310] dark:text-[#F7F8F4]">
-                      {post.content}
-                    </p>
-                    <div className="mt-2 flex items-center gap-3 text-[11px] font-bold text-black/50 dark:text-[#F7F8F4]/55">
-                      <span className="inline-flex items-center gap-1">
-                        <Heart size={12} /> {post.likes_count}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MessageCircle size={12} /> {post.comment_count}
-                      </span>
-                      <span className="ml-auto truncate">
-                        {tDate(new Date(post.created_at).toLocaleDateString('en-CA'))}
-                      </span>
+          {blockState === 'none' && (
+            <>
+            <h2 className="mb-3 mt-6 text-xs font-black uppercase tracking-wider text-black/50 dark:text-[#F7F8F4]/55">
+              {t('Posts')}
+            </h2>
+            {posts.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {posts.map((post) => (
+                  <article key={post.id} className={`${card} overflow-hidden`}>
+                    {post.image_url && (
+                      <img
+                        src={post.image_url}
+                        alt={t('Post attachment')}
+                        className="aspect-square w-full object-cover"
+                      />
+                    )}
+                    <div className="p-3">
+                      <p className="line-clamp-4 text-xs font-semibold leading-relaxed text-[#101310] dark:text-[#F7F8F4]">
+                        {post.content}
+                      </p>
+                      <div className="mt-2 flex items-center gap-3 text-[11px] font-bold text-black/50 dark:text-[#F7F8F4]/55">
+                        <span className="inline-flex items-center gap-1">
+                          <Heart size={12} /> {post.likes_count}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MessageCircle size={12} /> {post.comment_count}
+                        </span>
+                        <span className="ml-auto truncate">
+                          {tDate(new Date(post.created_at).toLocaleDateString('en-CA'))}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-3xl border border-dashed border-black/15 p-10 text-center text-xs font-bold text-black/50 dark:border-white/15 dark:text-[#F7F8F4]/55">
-              {t('No posts found.')}
-            </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-3xl border border-dashed border-black/15 p-10 text-center text-xs font-bold text-black/50 dark:border-white/15 dark:text-[#F7F8F4]/55">
+                {t('No posts found.')}
+              </div>
+            )}
+            </>
           )}
         </>
       )}

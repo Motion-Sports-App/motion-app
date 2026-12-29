@@ -1015,6 +1015,7 @@ export default function Home() {
           user={user}
           onBack={() => resetViews(true)}
           onVenueApproved={loadVenues}
+          onOpenProfile={handleOpenPlayer}
         />
       ) : activeView === 'partner-onboarding' ? (
         <PartnerOnboardingView

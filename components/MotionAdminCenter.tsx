@@ -6,6 +6,7 @@ import {
   RefreshCw,
   Search,
   Building2,
+  Flag,
   UserCheck,
   Check,
   X,
@@ -18,8 +19,12 @@ import {
   partnerService,
   type CoachVenueAffiliation,
 } from '@/lib/services/partnerService';
+import ReportsPanel from '@/components/ReportsPanel';
+import { moderationService, type PlayerReport } from '@/lib/services/moderationService';
 import { useLanguage } from '@/components/LanguageProvider';
 
+// Reports are also protected by is_motion_admin() in the database: when this
+// list changes, update that function too (supabase/migrations/20261231_*.sql).
 const SUPER_ADMINS = [
   'darylhsu45@gmail.com',
   'mingtan0403@gmail.com',
@@ -31,13 +36,15 @@ export default function MotionAdminCenter({
   user,
   onBack,
   onVenueApproved,
+  onOpenProfile,
 }: {
   user: any;
   onBack: () => void;
   onVenueApproved?: () => void;
+  onOpenProfile: (id: string) => void;
 }) {
   const { t, tData, tError, tDate } = useLanguage();
-  const [entityTab, setEntityTab] = useState<'venues' | 'coaches'>('venues');
+  const [entityTab, setEntityTab] = useState<'venues' | 'coaches' | 'reports'>('venues');
   const [subTab, setSubTab] = useState<'pending' | 'active'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -51,6 +58,11 @@ export default function MotionAdminCenter({
   const [pendingCoaches, setPendingCoaches] = useState<CoachVenueAffiliation[]>([]);
   const [activeCoaches, setActiveCoaches] = useState<CoachVenueAffiliation[]>([]);
 
+  // Player reports
+  const [reports, setReports] = useState<PlayerReport[]>([]);
+  const [reportsError, setReportsError] = useState<unknown>(null);
+  const openReports = reports.filter((r) => r.status === 'open').length;
+
   const isSuperAdmin = Boolean(
     user?.email && SUPER_ADMINS.includes(user.email.toLowerCase())
   );
@@ -62,6 +74,13 @@ export default function MotionAdminCenter({
       partnerService.getAllVenues(),
       partnerService.getPendingCoachApplications(),
       partnerService.getActiveCoaches(),
+      moderationService
+        .getReports()
+        .then((list) => {
+          setReports(list);
+          setReportsError(null);
+        })
+        .catch(setReportsError),
     ]);
     setPendingVenues(pVenues);
     setActiveVenues(aVenues);
@@ -203,6 +222,26 @@ export default function MotionAdminCenter({
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEntityTab('reports');
+              }}
+              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black transition ${
+                entityTab === 'reports'
+                  ? 'bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310]'
+                  : 'text-black/60 dark:text-[#F7F8F4]/65 hover:text-black dark:hover:text-[#F7F8F4]'
+              }`}
+            >
+              <Flag size={14} />
+              {t('Reports')}
+              {openReports > 0 && (
+                <span className="ml-1 rounded-full bg-[#d8ff3e] dark:bg-[#101310] px-1.5 py-0.2 text-[10px] font-black text-[#101310] dark:text-[#d8ff3e]">
+                  {openReports}
+                </span>
+              )}
+            </button>
           </div>
 
           <button
@@ -217,6 +256,16 @@ export default function MotionAdminCenter({
         </div>
       </div>
 
+      {entityTab === 'reports' ? (
+        <ReportsPanel
+          reports={reports}
+          error={reportsError}
+          loading={loading}
+          onChanged={loadAllData}
+          onOpenProfile={onOpenProfile}
+        />
+      ) : (
+      <>
       {/* SEARCH BAR */}
       <div className="mt-6">
         <div className="relative">
@@ -571,6 +620,8 @@ export default function MotionAdminCenter({
             </div>
           ))}
         </div>
+      )}
+      </>
       )}
     </section>
   );

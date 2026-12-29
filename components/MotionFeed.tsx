@@ -32,6 +32,7 @@ import { supabase } from '@/lib/supabase';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import { useLanguage, type Translate } from '@/components/LanguageProvider';
 import MotionSelect from '@/components/MotionSelect';
+import { moderationService, type BlockState } from '@/lib/services/moderationService';
 import { socialService } from '@/lib/services/socialService';
 
 export interface LobbyDraftPrefill {
@@ -296,6 +297,7 @@ export default function MotionFeed({
   const [lfgInvites, setLfgInvites] = useState<LfgGameInviteItem[]>([]);
   const [usersList, setUsersList] = useState<FeedUserResult[]>([]);
   const [coachIds, setCoachIds] = useState<Set<string>>(new Set());
+  const [blocks, setBlocks] = useState<Map<string, BlockState>>(new Map());
   const [userMatches, setUserMatches] = useState<FeedUserResult[]>([]);
   const [searchingUsers, setSearchingUsers] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -436,7 +438,7 @@ export default function MotionFeed({
 
     setLoading(true);
     try {
-      const [postsRes, lfgRes, profilesRes, coachesRes] = await Promise.all([
+      const [postsRes, lfgRes, profilesRes, coachesRes, blockMap] = await Promise.all([
         supabase
           .from('feed_posts')
           .select('*')
@@ -456,7 +458,13 @@ export default function MotionFeed({
           .select('coach_user_id')
           .is('venue_id', null)
           .eq('status', 'approved'),
+        moderationService.getBlocks().catch((err) => {
+          // Better to show the feed unfiltered than not at all
+          console.error('Block list error:', err);
+          return new Map<string, BlockState>();
+        }),
       ]);
+      setBlocks(blockMap);
 
       const dbPosts: FeedPostItem[] =
         !postsRes.error && postsRes.data
@@ -573,6 +581,7 @@ export default function MotionFeed({
 
   const filteredPosts = useMemo(() => {
     return posts.filter((p) => {
+      if (p.user_id && blocks.has(p.user_id)) return false;
       const sportOk =
         selectedSportFilter === 'All' ||
         String(p.sport || '').toLowerCase() === selectedSportFilter.toLowerCase();
@@ -584,10 +593,15 @@ export default function MotionFeed({
         .toLowerCase()
         .includes(q);
     });
-  }, [posts, q, selectedSportFilter]);
+  }, [posts, q, selectedSportFilter, blocks]);
+
+  const visibleLfg = useMemo(
+    () => lfgInvites.filter((inv) => !inv.host_id || !blocks.has(inv.host_id)),
+    [lfgInvites, blocks]
+  );
 
   const filteredLfg = useMemo(() => {
-    return lfgInvites.filter((inv) => {
+    return visibleLfg.filter((inv) => {
       const sportOk =
         selectedSportFilter === 'All' ||
         String(inv.sport || '').toLowerCase() === selectedSportFilter.toLowerCase();
@@ -607,7 +621,7 @@ export default function MotionFeed({
         .toLowerCase()
         .includes(q);
     });
-  }, [lfgInvites, q, selectedSportFilter]);
+  }, [visibleLfg, q, selectedSportFilter]);
 
   // Look players up in the database once typing pauses
   useEffect(() => {
@@ -639,7 +653,7 @@ export default function MotionFeed({
     ...u,
     is_certified_coach: coachIds.has(u.id),
   });
-  const filteredUsers = userMatches.map(withCoachBadge);
+  const filteredUsers = userMatches.filter((u) => !blocks.has(u.id)).map(withCoachBadge);
 
   // Handle local device image upload -> Data URL preview
   const handleLocalImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1499,7 +1513,7 @@ export default function MotionFeed({
             </span>
           </button>
 
-          {lfgInvites.slice(0, 4).map((inv) => (
+          {visibleLfg.slice(0, 4).map((inv) => (
             <button
               key={`story-lfg-${inv.id}`}
               type="button"
@@ -1528,7 +1542,7 @@ export default function MotionFeed({
             </button>
           ))}
 
-          {usersList.slice(0, 8).map(withCoachBadge).map((u) => (
+          {usersList.filter((u) => !blocks.has(u.id)).slice(0, 8).map(withCoachBadge).map((u) => (
             <button
               key={`story-user-${u.id}`}
               type="button"

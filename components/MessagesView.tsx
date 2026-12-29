@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Loader2, MessageCircle, Search, Send } from 'lucide-react';
+import PlayerActionsMenu from '@/components/PlayerActionsMenu';
 import PlayerRow from '@/components/PlayerRow';
 import { useLanguage } from '@/components/LanguageProvider';
 import {
@@ -11,6 +12,7 @@ import {
   type Conversation,
   type DirectMessage,
 } from '@/lib/services/messageService';
+import { moderationService, type BlockState } from '@/lib/services/moderationService';
 import { socialService, type PublicProfile } from '@/lib/services/socialService';
 
 const localDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
@@ -175,6 +177,7 @@ function ChatThread({
   const [loading, setLoading] = useState(true);
   const [hasEarlier, setHasEarlier] = useState(false);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const [blockState, setBlockState] = useState<BlockState>('none');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -214,6 +217,18 @@ function ChatThread({
       unsubscribe();
     };
   }, [currentUserId, partnerId]);
+
+  const loadBlockState = useCallback(
+    () =>
+      moderationService
+        .getBlocks()
+        .then((blocks) => setBlockState(blocks.get(partnerId) ?? 'none'))
+        .catch(setError),
+    [partnerId]
+  );
+  useEffect(() => {
+    loadBlockState();
+  }, [loadBlockState]);
 
   // Jump to the newest message, but stay put when earlier ones are loaded
   const lastId = messages[messages.length - 1]?.id;
@@ -255,6 +270,7 @@ function ChatThread({
       setDraft('');
     } catch (err) {
       setError(err); // the draft stays in the box so it can be sent again
+      loadBlockState(); // they may have blocked this user since the chat opened
     } finally {
       setSending(false);
     }
@@ -274,7 +290,19 @@ function ChatThread({
           <ChevronLeft size={18} />
         </button>
         {partner && (
-          <PlayerRow profile={partner} onClick={() => onOpenProfile(partner.id)} />
+          <>
+            <PlayerRow profile={partner} onClick={() => onOpenProfile(partner.id)} />
+            <PlayerActionsMenu
+              currentUserId={currentUserId}
+              playerId={partner.id}
+              playerName={partner.display_name}
+              isBlocked={blockState === 'by-me'}
+              onBlockChange={() => {
+                setError(null);
+                loadBlockState();
+              }}
+            />
+          </>
         )}
       </div>
 
@@ -337,44 +365,52 @@ function ChatThread({
         )}
       </div>
 
-      {error ? (
+      {error && blockState === 'none' ? (
         <p role="alert" className="px-4 pb-2 text-xs font-bold text-red-600 dark:text-red-400">
           {tError(error)}
         </p>
       ) : null}
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSend();
-        }}
-        className="flex items-end gap-2 border-t border-black/10 dark:border-white/10 p-3"
-      >
-        <textarea
-          rows={1}
-          value={draft}
-          maxLength={MAX_MESSAGE_LENGTH}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter also confirms Thai/Chinese keyboard suggestions: don't send then
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              handleSend();
-            }
+      {blockState !== 'none' ? (
+        <p className="border-t border-black/10 p-5 text-center text-xs font-bold text-black/55 dark:border-white/10 dark:text-white/60">
+          {blockState === 'by-me'
+            ? t('You blocked this player.')
+            : t("You can't message this player.")}
+        </p>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSend();
           }}
-          placeholder={t('Type a message...')}
-          aria-label={t('Type a message...')}
-          className="max-h-32 min-h-[42px] flex-1 resize-none rounded-3xl border border-black/15 dark:border-white/15 bg-transparent px-4 py-2.5 text-sm text-[#0B0B0C] dark:text-white outline-none [field-sizing:content] focus:border-[#FF5A36]"
-        />
-        <button
-          type="submit"
-          disabled={!draft.trim() || sending || !partner}
-          aria-label={t('Send')}
-          className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-[#FF5A36] text-white transition hover:bg-[#E54724] disabled:opacity-40"
+          className="flex items-end gap-2 border-t border-black/10 dark:border-white/10 p-3"
         >
-          {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-        </button>
-      </form>
+          <textarea
+            rows={1}
+            value={draft}
+            maxLength={MAX_MESSAGE_LENGTH}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter also confirms Thai/Chinese keyboard suggestions: don't send then
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                handleSend();
+              }
+            }}
+            placeholder={t('Type a message...')}
+            aria-label={t('Type a message...')}
+            className="max-h-32 min-h-[42px] flex-1 resize-none rounded-3xl border border-black/15 dark:border-white/15 bg-transparent px-4 py-2.5 text-sm text-[#0B0B0C] dark:text-white outline-none [field-sizing:content] focus:border-[#FF5A36]"
+          />
+          <button
+            type="submit"
+            disabled={!draft.trim() || sending || !partner}
+            aria-label={t('Send')}
+            className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-[#FF5A36] text-white transition hover:bg-[#E54724] disabled:opacity-40"
+          >
+            {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+          </button>
+        </form>
+      )}
     </>
   );
 }
