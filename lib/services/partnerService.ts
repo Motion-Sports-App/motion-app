@@ -41,7 +41,8 @@ export interface CoachVenueAffiliation {
   id: string;
   coach_user_id: string | null;
   coach_name: string;
-  coach_email: string;
+  /** Only filled in for Motion admins. */
+  coach_email?: string;
   sport: string;
   hourly_rate: number;
   bio?: string;
@@ -59,10 +60,25 @@ export interface CoachVenueAffiliation {
   created_at?: string;
 }
 
+/** Every coach_venue_affiliations column but coach_email, which is private. */
+const AFFILIATION_COLUMNS =
+  'id, coach_user_id, coach_name, sport, hourly_rate, bio, coaching_experiences, employment_type, venue_id, venue_name, initiated_by, status, created_at';
+
+/** Adds coach emails, which the database only gives to Motion admins. */
+async function withCoachEmails(
+  rows: CoachVenueAffiliation[]
+): Promise<CoachVenueAffiliation[]> {
+  const { data, error } = await supabase.rpc('coach_emails');
+  if (error) console.error('Coach emails error:', error);
+  const emails = new Map(
+    ((data || []) as any[]).map((r) => [String(r.affiliation_id), r.email])
+  );
+  return rows.map((row) => ({ ...row, coach_email: emails.get(String(row.id)) }));
+}
+
 export interface CoachSearchResult {
   coach_user_id: string;
   coach_name: string;
-  coach_email: string;
   display_name: string;
   full_name: string;
   avatar_url: string;
@@ -97,12 +113,13 @@ export const partnerService = {
    */
   async notifyCoachAffiliationEvent(payload: {
     event: 'venue_invited_coach' | 'venue_approved_coach';
-    coachEmail?: string | null;
+    coachUserId?: string | null;
     coachName: string;
     venueName: string;
     sport: string;
   }) {
-    if (!payload.coachEmail) return;
+    if (!payload.coachUserId) return;
+    // The server must look the email address up: browsers can't read it.
     // TODO: Invoke email edge function or API route here, e.g.:
     // await supabase.functions.invoke('send-affiliation-email', { body: payload });
     console.info('[Affiliation Email Hook Queued]', payload);
@@ -282,7 +299,7 @@ export const partnerService = {
             status: 'pending_motion_approval',
           },
         ])
-        .select();
+        .select(AFFILIATION_COLUMNS);
 
       if (error) {
         if (error.code === '23505') {
@@ -308,7 +325,7 @@ export const partnerService = {
     try {
       const { data, error } = await supabase
         .from('coach_venue_affiliations')
-        .select('*')
+        .select(AFFILIATION_COLUMNS)
         .eq('coach_user_id', userId)
         .is('venue_id', null)
         .limit(1)
@@ -341,7 +358,7 @@ export const partnerService = {
         })
         .eq('coach_user_id', userId)
         .is('venue_id', null)
-        .select();
+        .select(AFFILIATION_COLUMNS);
 
       if (error) throw error;
 
@@ -371,7 +388,7 @@ export const partnerService = {
     try {
       const { data: coachRows, error } = await supabase
         .from('coach_venue_affiliations')
-        .select('*')
+        .select(AFFILIATION_COLUMNS)
         .is('venue_id', null)
         .eq('status', 'approved')
         .order('created_at', { ascending: false });
@@ -402,14 +419,12 @@ export const partnerService = {
           const displayName =
             prof?.display_name ||
             c.coach_name ||
-            c.coach_email?.split('@')[0] ||
             'Coach';
           const fullName = prof?.full_name || c.coach_name || displayName;
 
           return {
             coach_user_id: String(c.coach_user_id),
             coach_name: c.coach_name || fullName,
-            coach_email: c.coach_email || '',
             display_name: displayName,
             full_name: fullName,
             avatar_url: prof?.avatar_url || '',
@@ -453,7 +468,7 @@ export const partnerService = {
     try {
       const { data: baseProfile } = await supabase
         .from('coach_venue_affiliations')
-        .select('*')
+        .select(AFFILIATION_COLUMNS)
         .eq('coach_user_id', userId)
         .is('venue_id', null)
         .maybeSingle();
@@ -485,9 +500,7 @@ export const partnerService = {
             coach_user_id: userId,
             coach_name: baseProfile?.coach_name || profile?.coachName || 'Coach',
             coach_email: (
-              baseProfile?.coach_email ||
-              profile?.coachEmail ||
-              ''
+              profile?.coachEmail || ''
             )
               .trim()
               .toLowerCase(),
@@ -502,7 +515,7 @@ export const partnerService = {
             status: 'pending_venue_approval',
           },
         ])
-        .select();
+        .select(AFFILIATION_COLUMNS);
 
       if (error) throw error;
       return { success: true, data };
@@ -554,14 +567,14 @@ export const partnerService = {
       const [{ data: existingCoach }, { data: profileRow }] = await Promise.all([
         supabase
           .from('coach_venue_affiliations')
-          .select('*')
+          .select(AFFILIATION_COLUMNS)
           .eq('coach_user_id', targetUserId)
           .is('venue_id', null)
           .eq('status', 'approved')
           .maybeSingle(),
         supabase
           .from('profiles')
-          .select('display_name, full_name, email')
+          .select('display_name, full_name')
           .eq('id', targetUserId)
           .maybeSingle(),
       ]);
@@ -578,13 +591,6 @@ export const partnerService = {
         existingCoach.coach_name ||
         profileRow?.full_name ||
         'Coach';
-      const resolvedEmail = (
-        existingCoach.coach_email ||
-        profileRow?.email ||
-        ''
-      )
-        .trim()
-        .toLowerCase();
       const assignedSport = coachInput.sport || existingCoach.sport || 'Badminton';
 
       const { data, error } = await supabase
@@ -593,7 +599,7 @@ export const partnerService = {
           {
             coach_user_id: targetUserId,
             coach_name: resolvedName,
-            coach_email: resolvedEmail,
+            coach_email: '', // the database fills this in; venues can't read it
             sport: assignedSport,
             hourly_rate: Number(existingCoach.hourly_rate ?? 0),
             bio: existingCoach.bio || '',
@@ -605,14 +611,14 @@ export const partnerService = {
             status: 'pending_coach_approval',
           },
         ])
-        .select();
+        .select(AFFILIATION_COLUMNS);
 
       if (error) throw error;
 
       // Queue email notification for when email service is connected
       await this.notifyCoachAffiliationEvent({
         event: 'venue_invited_coach',
-        coachEmail: resolvedEmail,
+        coachUserId: targetUserId,
         coachName: resolvedName,
         venueName: venue.name,
         sport: assignedSport,
@@ -630,7 +636,7 @@ export const partnerService = {
     try {
       const { data, error } = await supabase
         .from('coach_venue_affiliations')
-        .select('*')
+        .select(AFFILIATION_COLUMNS)
         .eq('venue_id', venueId)
         .neq('status', 'rejected')
         .order('created_at', { ascending: false });
@@ -666,17 +672,12 @@ export const partnerService = {
   },
 
   // Get base profile + venue affiliations & incoming invites for a coach
-  async getCoachAffiliations(userId: string, userEmail?: string): Promise<CoachVenueAffiliation[]> {
+  async getCoachAffiliations(userId: string): Promise<CoachVenueAffiliation[]> {
     try {
-      const filters = [`coach_user_id.eq.${userId}`];
-      if (userEmail) {
-        filters.push(`coach_email.ilike.${userEmail.trim().toLowerCase()}`);
-      }
-
       const { data, error } = await supabase
         .from('coach_venue_affiliations')
-        .select('*')
-        .or(filters.join(','))
+        .select(AFFILIATION_COLUMNS)
+        .eq('coach_user_id', userId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -695,7 +696,7 @@ export const partnerService = {
     try {
       const { data: existingRow } = await supabase
         .from('coach_venue_affiliations')
-        .select('*')
+        .select(AFFILIATION_COLUMNS)
         .eq('id', affiliationId)
         .maybeSingle();
 
@@ -728,7 +729,7 @@ export const partnerService = {
       ) {
         await this.notifyCoachAffiliationEvent({
           event: 'venue_approved_coach',
-          coachEmail: existingRow.coach_email,
+          coachUserId: existingRow.coach_user_id,
           coachName: existingRow.coach_name,
           venueName: existingRow.venue_name || 'Partner Venue',
           sport: existingRow.sport || 'Badminton',
@@ -761,13 +762,13 @@ export const partnerService = {
     try {
       const { data, error } = await supabase
         .from('coach_venue_affiliations')
-        .select('*')
+        .select(AFFILIATION_COLUMNS)
         .is('venue_id', null)
         .in('status', ['pending', 'pending_motion_approval'])
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      return (data || []) as CoachVenueAffiliation[];
+      return await withCoachEmails((data || []) as CoachVenueAffiliation[]);
     } catch (error) {
       console.error('getPendingCoachApplications Error:', error);
       return [];
@@ -778,13 +779,13 @@ export const partnerService = {
     try {
       const { data, error } = await supabase
         .from('coach_venue_affiliations')
-        .select('*')
+        .select(AFFILIATION_COLUMNS)
         .is('venue_id', null)
         .eq('status', 'approved')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      return (data || []) as CoachVenueAffiliation[];
+      return await withCoachEmails((data || []) as CoachVenueAffiliation[]);
     } catch (error) {
       console.error('getActiveCoaches Error:', error);
       return [];
@@ -797,7 +798,7 @@ export const partnerService = {
         .from('coach_venue_affiliations')
         .update({ status: 'approved' })
         .eq('id', applicationId)
-        .select();
+        .select(AFFILIATION_COLUMNS);
 
       if (error) throw error;
       return { success: true, data };
@@ -813,7 +814,7 @@ export const partnerService = {
         .from('coach_venue_affiliations')
         .update({ status: 'rejected' })
         .eq('id', applicationId)
-        .select();
+        .select(AFFILIATION_COLUMNS);
 
       if (error) throw error;
       return { success: true, data };

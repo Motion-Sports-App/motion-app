@@ -56,9 +56,9 @@ export default function MobileBottomNav({
   return (
     <nav
       aria-label={t('Main navigation')}
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4 lg:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-8 z-30 flex justify-center px-4 lg:hidden"
     >
-      <div className="pointer-events-auto flex w-full max-w-sm items-center justify-between rounded-full border border-black/10 bg-white/95 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] backdrop-blur-md dark:border-white/15 dark:bg-[#141416]/95">
+      <div className="pointer-events-auto flex w-full max-w-sm items-center justify-between rounded-full [@media(hover:hover)]:w-auto [@media(hover:hover)]:max-w-full border border-black/10 bg-white/95 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] backdrop-blur-md dark:border-white/15 dark:bg-[#141416]/95">
         {items.map(({ view, label, Icon, onClick, badge = 0 }) => {
           const active = activeView === view;
           return (
@@ -68,8 +68,7 @@ export default function MobileBottomNav({
               onClick={onClick}
               aria-label={badge > 0 ? `${label} (${badge})` : label}
               aria-current={active ? 'page' : undefined}
-              title={label}
-              className={`grid h-11 w-14 place-items-center rounded-full ${
+              className={`group flex h-12 items-center rounded-full px-4 sm:px-5 ${
                 active
                   ? 'bg-[#FFF2EF] text-[#FF5A36] dark:bg-[#FF5A36]/15'
                   : 'text-black/60 hover:text-[#FF5A36] dark:text-white/65'
@@ -82,6 +81,15 @@ export default function MobileBottomNav({
                     {badge > 99 ? '99+' : badge}
                   </span>
                 )}
+              </span>
+              {/* The name slides out on hover or keyboard focus */}
+              <span
+                aria-hidden="true"
+                className="grid grid-cols-[0fr] transition-[grid-template-columns] duration-300 ease-out group-focus-visible:grid-cols-[1fr] [@media(hover:hover)]:group-hover:grid-cols-[1fr]"
+              >
+                <span className="min-w-0 overflow-hidden whitespace-nowrap text-sm font-bold">
+                  <span className="pl-2.5">{label}</span>
+                </span>
               </span>
             </button>
           );

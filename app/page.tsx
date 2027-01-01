@@ -455,7 +455,13 @@ export default function Home() {
     setBookings((old) =>
       old.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b))
     );
-    await bookingService.cancel(id);
+    if (await bookingService.cancel(id)) return;
+    setBookings((old) =>
+      old.map((b) => (b.id === id ? { ...b, status: 'Confirmed' } : b))
+    );
+    window.alert(
+      t("This booking couldn't be cancelled. Sign in with the email you booked with, or contact the venue.")
+    );
   };
 
   const handleResetFilters = () => {
@@ -1989,7 +1995,7 @@ export default function Home() {
 
       {/* STRUCTURED MULTI-COLUMN FOOTER MATCHING FIGMA */}
       <footer className="border-t border-white/10 bg-[#0B0B0C] text-white transition-colors">
-        <div className="mx-auto max-w-7xl px-5 pb-28 pt-12 lg:px-8 lg:pb-12">
+        <div className="mx-auto max-w-7xl px-5 pb-32 pt-12 lg:px-8 lg:pb-12">
           <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
             <div>
               <button

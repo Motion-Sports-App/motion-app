@@ -20,6 +20,11 @@ import { SPORTS_LIST, money } from '@/lib/constants';
 import type { Venue } from '@/lib/data';
 import { useLanguage } from '@/components/LanguageProvider';
 import MotionSelect from '@/components/MotionSelect';
+import { PUBLIC_PROFILE_COLUMNS } from '@/lib/services/socialService';
+
+/** Every coaches column but the emails, which are private. */
+const COACH_COLUMNS =
+  'id, user_id, full_name, nickname, avatar_url, sport, primary_sport, hourly_rate, location, bio, why_hire_you, coaching_experience, coaching_experiences, levels_taught, specialties, areas, courts, affiliated_venues, status';
 
 export type CoachingExperienceItem = {
   id?: string;
@@ -125,7 +130,11 @@ export default function CoachDirectoryView({
   onApplyCoachOpen?: () => void;
 }) {
   const { t, tData } = useLanguage();
-  const [coaches, setCoaches] = useState<CoachListing[]>([]);
+  const [rows, setRows] = useState<{
+    coachRows: any[];
+    affiliations: any[];
+    profiles: any[];
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [selectedCoach, setSelectedCoach] = useState<CoachListing | null>(null);
@@ -142,19 +151,18 @@ export default function CoachDirectoryView({
     let cancelled = false;
 
     const loadApprovedCoaches = async () => {
-      setLoading(true);
       try {
         const [
           { data: coachRows, error: coachesErr },
           { data: affiliations, error: affErr },
           { data: profiles, error: profErr },
         ] = await Promise.all([
-          supabase.from('coaches').select('*'),
+          supabase.from('coaches').select(COACH_COLUMNS),
           supabase
             .from('coach_venue_affiliations')
-            .select('*')
+            .select('coach_user_id, venue_id, venue_name')
             .eq('status', 'approved'),
-          supabase.from('profiles').select('*'),
+          supabase.from('profiles').select(PUBLIC_PROFILE_COLUMNS),
         ]);
 
         if (coachesErr) {
@@ -168,169 +176,13 @@ export default function CoachDirectoryView({
         }
 
         if (cancelled) return;
-
-        const activeCoachRows = (coachRows || []).filter((row: any) => {
-          if (!row.status) return true;
-          return ['approved', 'active', 'verified'].includes(
-            String(row.status).toLowerCase()
-          );
+        setRows({
+          coachRows: coachRows || [],
+          affiliations: affiliations || [],
+          profiles: profiles || [],
         });
-
-        const venueById = new Map<string, Venue>();
-        venues.forEach((v) => venueById.set(String(v.id), v));
-
-        const profileByUserId = new Map<string, any>();
-        (profiles || []).forEach((p: any) => {
-          if (p.id) profileByUserId.set(String(p.id), p);
-          if (p.user_id) profileByUserId.set(String(p.user_id), p);
-        });
-
-        const affiliationsByCoachKey = new Map<string, any[]>();
-        (affiliations || []).forEach((aff: any) => {
-          const keys = [
-            aff.coach_user_id ? `uid:${aff.coach_user_id}` : '',
-            aff.coach_email
-              ? `email:${String(aff.coach_email).trim().toLowerCase()}`
-              : '',
-          ].filter(Boolean);
-
-          keys.forEach((k) => {
-            const list = affiliationsByCoachKey.get(k) || [];
-            list.push(aff);
-            affiliationsByCoachKey.set(k, list);
-          });
-        });
-
-        const mapped: CoachListing[] = activeCoachRows.map((row: any) => {
-          const userId = String(row.user_id || row.id || '').trim();
-          const rawEmail = String(row.email || row.coach_email || '').trim();
-          const emailKey = rawEmail ? `email:${rawEmail.toLowerCase()}` : '';
-
-          const prof = userId ? profileByUserId.get(userId) : null;
-          const matchedAffs = [
-            ...(userId ? affiliationsByCoachKey.get(`uid:${userId}`) || [] : []),
-            ...(emailKey ? affiliationsByCoachKey.get(emailKey) || [] : []),
-          ];
-
-          const uniqueVenueIds = new Set<string>();
-          const courtNames: string[] = [];
-          const areaNames = new Set<string>();
-
-          // Include synced affiliated_venues JSONB from public.coaches
-          if (Array.isArray(row.affiliated_venues)) {
-            row.affiliated_venues.forEach((av: any) => {
-              const vid = av?.venue_id ? String(av.venue_id) : '';
-              const vName = av?.venue_name ? String(av.venue_name).trim() : '';
-              const vArea = av?.area ? String(av.area).trim() : '';
-              if (vid && !uniqueVenueIds.has(vid)) {
-                uniqueVenueIds.add(vid);
-                const matchedVenue = venueById.get(vid);
-                if (matchedVenue?.name) courtNames.push(matchedVenue.name);
-                else if (vName) courtNames.push(vName);
-                if (matchedVenue?.area) areaNames.add(matchedVenue.area);
-                else if (vArea) areaNames.add(vArea);
-              } else if (vName && !courtNames.includes(vName)) {
-                courtNames.push(vName);
-                if (vArea) areaNames.add(vArea);
-              }
-            });
-          }
-
-          matchedAffs.forEach((aff) => {
-            const vid = aff.venue_id ? String(aff.venue_id) : '';
-            if (vid && !uniqueVenueIds.has(vid)) {
-              uniqueVenueIds.add(vid);
-              const matchedVenue = venueById.get(vid);
-              const vName = matchedVenue?.name || aff.venue_name;
-              if (vName && !courtNames.includes(vName)) courtNames.push(vName);
-              if (matchedVenue?.area) areaNames.add(matchedVenue.area);
-            } else if (!vid && aff.venue_name && !courtNames.includes(aff.venue_name)) {
-              courtNames.push(aff.venue_name);
-            }
-          });
-
-          const extraCourts = normalizeStringArray(
-            row.courts ?? prof?.coach_courts
-          );
-          extraCourts.forEach((c) => {
-            if (!courtNames.includes(c)) courtNames.push(c);
-          });
-
-          const extraAreas = normalizeStringArray(
-            row.areas ?? row.area ?? row.location ?? prof?.coach_areas
-          );
-          extraAreas.forEach((a) => areaNames.add(a));
-
-          const rawRate =
-            row.hourly_rate ??
-            row.rate ??
-            prof?.coach_rate ??
-            prof?.hourly_rate ??
-            null;
-          const parsedRate =
-            rawRate !== null &&
-            rawRate !== undefined &&
-            rawRate !== '' &&
-            Number(rawRate) > 0
-              ? Number(rawRate)
-              : null;
-
-          const levels = normalizeStringArray(
-            row.levels_taught ??
-              row.skill_levels ??
-              prof?.levels_taught ??
-              prof?.coach_levels
-          );
-          const specialties = normalizeStringArray(
-            row.specialties ?? prof?.coach_specialties ?? prof?.specialties
-          );
-
-          const fullName =
-            row.full_name ||
-            prof?.full_name ||
-            (rawEmail ? rawEmail.split('@')[0] : 'Motion Coach');
-
-          const nickname = String(
-            row.nickname ??
-              prof?.nickname ??
-              prof?.display_name ??
-              prof?.username ??
-              ''
-          ).trim();
-
-          return {
-            id: String(row.id),
-            userId: userId || null,
-            name: String(fullName).trim(),
-            nickname:
-              nickname &&
-              nickname.toLowerCase() !== String(fullName).trim().toLowerCase()
-                ? nickname
-                : undefined,
-            avatarUrl: row.avatar_url || prof?.avatar_url || null,
-            sport: String(
-              row.primary_sport || row.sport || prof?.coach_sport || 'Badminton'
-            ).trim(),
-            hourlyRate:
-              parsedRate !== null && !isNaN(parsedRate) ? parsedRate : null,
-            levelsTaught: levels,
-            specialties,
-            areas: Array.from(areaNames),
-            courts: courtNames,
-            whyHireYou:
-              String(row.why_hire_you || row.bio || '').trim() || undefined,
-            experience:
-              String(row.coaching_experience || row.experience || '').trim() ||
-              undefined,
-            experiences: normalizeExperiences(row.coaching_experiences),
-            bio: String(row.bio || prof?.bio || '').trim() || undefined,
-          };
-        });
-
-        setCoaches(mapped);
       } catch (err) {
         console.error('Error loading certified coaches:', err);
-        setCoaches([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -340,7 +192,156 @@ export default function CoachDirectoryView({
     return () => {
       cancelled = true;
     };
-  }, [venues]);
+  }, []);
+
+  // Venues can arrive later; names and areas fill in without loading again
+  const coaches = useMemo<CoachListing[]>(() => {
+    if (!rows) return [];
+    const { coachRows, affiliations, profiles } = rows;
+
+    const activeCoachRows = coachRows.filter((row: any) => {
+      if (!row.status) return true;
+      return ['approved', 'active', 'verified'].includes(
+        String(row.status).toLowerCase()
+      );
+    });
+
+    const venueById = new Map<string, Venue>();
+    venues.forEach((v) => venueById.set(String(v.id), v));
+
+    const profileByUserId = new Map<string, any>();
+    profiles.forEach((p: any) => {
+      if (p.id) profileByUserId.set(String(p.id), p);
+      if (p.user_id) profileByUserId.set(String(p.user_id), p);
+    });
+
+    const affiliationsByCoach = new Map<string, any[]>();
+    affiliations.forEach((aff: any) => {
+      if (!aff.coach_user_id) return;
+      const key = String(aff.coach_user_id);
+      affiliationsByCoach.set(key, [...(affiliationsByCoach.get(key) || []), aff]);
+    });
+
+    return activeCoachRows.map((row: any): CoachListing => {
+      const userId = String(row.user_id || row.id || '').trim();
+      const prof = userId ? profileByUserId.get(userId) : null;
+      const matchedAffs = affiliationsByCoach.get(userId) || [];
+
+      const uniqueVenueIds = new Set<string>();
+      const courtNames: string[] = [];
+      const areaNames = new Set<string>();
+
+      // Include synced affiliated_venues JSONB from public.coaches
+      if (Array.isArray(row.affiliated_venues)) {
+        row.affiliated_venues.forEach((av: any) => {
+          const vid = av?.venue_id ? String(av.venue_id) : '';
+          const vName = av?.venue_name ? String(av.venue_name).trim() : '';
+          const vArea = av?.area ? String(av.area).trim() : '';
+          if (vid && !uniqueVenueIds.has(vid)) {
+            uniqueVenueIds.add(vid);
+            const matchedVenue = venueById.get(vid);
+            if (matchedVenue?.name) courtNames.push(matchedVenue.name);
+            else if (vName) courtNames.push(vName);
+            if (matchedVenue?.area) areaNames.add(matchedVenue.area);
+            else if (vArea) areaNames.add(vArea);
+          } else if (vName && !courtNames.includes(vName)) {
+            courtNames.push(vName);
+            if (vArea) areaNames.add(vArea);
+          }
+        });
+      }
+
+      matchedAffs.forEach((aff) => {
+        const vid = aff.venue_id ? String(aff.venue_id) : '';
+        if (vid && !uniqueVenueIds.has(vid)) {
+          uniqueVenueIds.add(vid);
+          const matchedVenue = venueById.get(vid);
+          const vName = matchedVenue?.name || aff.venue_name;
+          if (vName && !courtNames.includes(vName)) courtNames.push(vName);
+          if (matchedVenue?.area) areaNames.add(matchedVenue.area);
+        } else if (!vid && aff.venue_name && !courtNames.includes(aff.venue_name)) {
+          courtNames.push(aff.venue_name);
+        }
+      });
+
+      const extraCourts = normalizeStringArray(
+        row.courts ?? prof?.coach_courts
+      );
+      extraCourts.forEach((c) => {
+        if (!courtNames.includes(c)) courtNames.push(c);
+      });
+
+      const extraAreas = normalizeStringArray(
+        row.areas ?? row.area ?? row.location ?? prof?.coach_areas
+      );
+      extraAreas.forEach((a) => areaNames.add(a));
+
+      const rawRate =
+        row.hourly_rate ??
+        row.rate ??
+        prof?.coach_rate ??
+        prof?.hourly_rate ??
+        null;
+      const parsedRate =
+        rawRate !== null &&
+        rawRate !== undefined &&
+        rawRate !== '' &&
+        Number(rawRate) > 0
+          ? Number(rawRate)
+          : null;
+
+      const levels = normalizeStringArray(
+        row.levels_taught ??
+          row.skill_levels ??
+          prof?.levels_taught ??
+          prof?.coach_levels
+      );
+      const specialties = normalizeStringArray(
+        row.specialties ?? prof?.coach_specialties ?? prof?.specialties
+      );
+
+      const fullName =
+        row.full_name ||
+        prof?.full_name ||
+        'Motion Coach';
+
+      const nickname = String(
+        row.nickname ??
+          prof?.nickname ??
+          prof?.display_name ??
+          prof?.username ??
+          ''
+      ).trim();
+
+      return {
+        id: String(row.id),
+        userId: userId || null,
+        name: String(fullName).trim(),
+        nickname:
+          nickname &&
+          nickname.toLowerCase() !== String(fullName).trim().toLowerCase()
+            ? nickname
+            : undefined,
+        avatarUrl: row.avatar_url || prof?.avatar_url || null,
+        sport: String(
+          row.primary_sport || row.sport || prof?.coach_sport || 'Badminton'
+        ).trim(),
+        hourlyRate:
+          parsedRate !== null && !isNaN(parsedRate) ? parsedRate : null,
+        levelsTaught: levels,
+        specialties,
+        areas: Array.from(areaNames),
+        courts: courtNames,
+        whyHireYou:
+          String(row.why_hire_you || row.bio || '').trim() || undefined,
+        experience:
+          String(row.coaching_experience || row.experience || '').trim() ||
+          undefined,
+        experiences: normalizeExperiences(row.coaching_experiences),
+        bio: String(row.bio || prof?.bio || '').trim() || undefined,
+      };
+    });
+  }, [rows, venues]);
 
   // Close modal with Escape key
   useEffect(() => {

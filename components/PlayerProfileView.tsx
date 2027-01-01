@@ -12,6 +12,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import PlayerActionsMenu from '@/components/PlayerActionsMenu';
+import PostPhoto from '@/components/PostPhoto';
 import FollowListModal, { type FollowListKind } from '@/components/FollowListModal';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import { useLanguage } from '@/components/LanguageProvider';
@@ -307,9 +308,9 @@ export default function PlayerProfileView({
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {posts.map((post) => (
                   <article key={post.id} className={`${card} overflow-hidden`}>
-                    {post.image_url && (
-                      <img
-                        src={post.image_url}
+                    {(post.image_url || post.has_inline_photo) && (
+                      <PostPhoto
+                        post={post}
                         alt={t('Post attachment')}
                         className="aspect-square w-full object-cover"
                       />

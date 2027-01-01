@@ -184,7 +184,7 @@ export default function ProfileView({
       }
     });
 
-    partnerService.getCoachAffiliations(user.id, user.email).then((links) => {
+    partnerService.getCoachAffiliations(user.id).then((links) => {
       setAffiliatedVenues(
         links.filter((l) => l.venue_id && l.status === 'approved')
       );

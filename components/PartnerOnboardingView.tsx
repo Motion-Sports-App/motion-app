@@ -153,7 +153,7 @@ export default function PartnerOnboardingView({
     );
     if (coachStatus === 'approved' || knownCoachApproved) {
       onCoachRegistered?.();
-      const links = await partnerService.getCoachAffiliations(user.id, user.email);
+      const links = await partnerService.getCoachAffiliations(user.id);
       setCoachLinks(links.filter((l) => l.venue_id));
     }
     setCheckingStatus(false);

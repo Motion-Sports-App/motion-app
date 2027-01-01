@@ -85,6 +85,23 @@ const countOccupiedSlots = (bookings: any[]): Record<string, number> => {
   return counts;
 };
 
+/** What is taken on a day, for one venue or all of them. Says nothing about who booked. */
+async function fetchBookedSlots(date: string, venueId?: string) {
+  const { data, error } = await supabase.rpc('booked_slots', {
+    p_date: date,
+    p_venue_id: venueId ?? null,
+  });
+  if (error?.code !== 'PGRST202') return { data: data as any[] | null, error };
+
+  // The database update that adds booked_slots has not been run yet
+  const query = supabase
+    .from('bookings')
+    .select('venue_id, booking_time, time_slot, court_count')
+    .eq('booking_date', date)
+    .not('status', 'ilike', 'cancelled');
+  return venueId ? query.eq('venue_id', venueId) : query;
+}
+
 export const bookingService = {
   async getByUserEmail(email: string): Promise<Booking[]> {
     const { data, error } = await supabase
@@ -120,12 +137,7 @@ export const bookingService = {
   ): Promise<Record<string, number>> {
     const cleanDate = sanitizeDateStr(date);
 
-    const { data, error } = await supabase
-      .from('bookings')
-      .select('booking_time, time_slot, court_count, status')
-      .eq('venue_id', venueId)
-      .eq('booking_date', cleanDate)
-      .not('status', 'ilike', 'cancelled');
+    const { data, error } = await fetchBookedSlots(cleanDate, venueId);
 
     if (error) {
       console.error('Error fetching slot availability:', error);
@@ -139,11 +151,7 @@ export const bookingService = {
   async getOccupiedSlotsByVenue(
     date: string
   ): Promise<Record<string, Record<string, number>>> {
-    const { data, error } = await supabase
-      .from('bookings')
-      .select('venue_id, booking_time, time_slot, court_count, status')
-      .eq('booking_date', sanitizeDateStr(date))
-      .not('status', 'ilike', 'cancelled');
+    const { data, error } = await fetchBookedSlots(sanitizeDateStr(date));
 
     if (error) {
       console.error('Error fetching availability for all venues:', error);
@@ -171,12 +179,10 @@ export const bookingService = {
           .map((s) => s.trim())
           .filter(Boolean);
 
-    const { data: existingBookings } = await supabase
-      .from('bookings')
-      .select('time_slot, booking_time, court_count, status')
-      .eq('venue_id', input.venueId)
-      .eq('booking_date', cleanDate)
-      .not('status', 'ilike', 'cancelled');
+    const { data: existingBookings } = await fetchBookedSlots(
+      cleanDate,
+      input.venueId
+    );
 
     const assignCourtsForSlot = (slotStr: string): string => {
       if (/Court\s*\d+/i.test(slotStr)) return slotStr;

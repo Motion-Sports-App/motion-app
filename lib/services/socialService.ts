@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import type { SportEntry, UserProfile } from '@/lib/services/profileService';
+import type { SportEntry } from '@/lib/services/profileService';
 
 /** The profile fields other players may see. Never add email or phone here. */
 export type PublicProfile = {
@@ -26,6 +26,7 @@ export type PlayerPost = {
   id: string;
   content: string;
   image_url: string | null;
+  has_inline_photo: boolean;
   likes_count: number;
   comment_count: number;
   created_at: string;
@@ -77,34 +78,72 @@ export type CommunityPost = {
   participants: PostParticipant[];
 };
 
+const inlinePhotos = new Map<string, Promise<string | null>>();
+
+/** Every feed_posts column except image_url, which can hold a whole photo. */
+export const FEED_POST_COLUMNS =
+  'id, user_id, author_name, author_avatar, sport, venue_name, content, likes_count, liked_by, comments, created_at';
+
 export const socialService = {
-  async getAllPlayers(): Promise<UserProfile[]> {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .order('updated_at', { ascending: false });
+  /**
+   * Where the newest posts' photos are: a link, or stored inside the post. Those
+   * are only named here, and loaded one by one with getInlinePhoto.
+   */
+  async getPostPhotos(
+    limit: number,
+    authorId?: string
+  ): Promise<{ urls: Map<string, string>; inlineIds: Set<string> }> {
+    const newest = (columns: string) => {
+      const query = supabase
+        .from('feed_posts')
+        .select(columns)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      return authorId ? query.eq('user_id', authorId) : query;
+    };
+    const [linked, inline] = await Promise.all([
+      newest('id, image_url').not('image_url', 'like', 'data:%'),
+      newest('id').like('image_url', 'data:%'),
+    ]);
+    if (linked.error) throw linked.error;
+    if (inline.error) throw inline.error;
+    return {
+      urls: new Map((linked.data as any[]).map((p) => [String(p.id), p.image_url])),
+      inlineIds: new Set((inline.data as any[]).map((p) => String(p.id))),
+    };
+  },
 
+  /** A photo stored inside its post, downloaded at most once per visit. */
+  getInlinePhoto(postId: string): Promise<string | null> {
+    const cached = inlinePhotos.get(postId);
+    if (cached) return cached;
+    const load = (async () => {
+      const { data, error } = await supabase
+        .from('feed_posts')
+        .select('image_url')
+        .eq('id', postId)
+        .single();
+      if (error) throw error;
+      return data.image_url as string | null;
+    })();
+    inlinePhotos.set(postId, load);
+    load.catch(() => inlinePhotos.delete(postId)); // allow another try
+    return load;
+  },
+
+  /** Uploads a post's photo and returns its link, or the photo itself if that fails. */
+  async uploadPostPhoto(userId: string, dataUrl: string): Promise<string> {
+    const blob = await (await fetch(dataUrl)).blob();
+    // The avatars bucket already lets users save into their own folder
+    const path = `${userId}/post-${Date.now()}.jpg`;
+    const { error } = await supabase.storage
+      .from('avatars')
+      .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
     if (error) {
-      console.error('Error loading players:', error);
-      return [];
+      console.warn('Post photo upload fallback:', error.message);
+      return dataUrl;
     }
-
-    return (data || []).map((row: any) => ({
-      ...row,
-      display_name:
-        row.display_name ||
-        row.full_name ||
-        row.email?.split('@')[0] ||
-        'Player',
-      avatar_url: row.avatar_url || '',
-      bio: row.bio || '',
-      home_area: row.home_area || '',
-      handedness: row.handedness || 'Right-handed',
-      preferred_format: row.preferred_format || 'Doubles',
-      open_to_match: row.open_to_match ?? true,
-      sports: Array.isArray(row.sports) ? row.sports : [],
-      gear: Array.isArray(row.gear) ? row.gear : [],
-    }));
+    return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
   },
 
   /** Search every player by name or bio, not just those already loaded. */
@@ -143,7 +182,7 @@ export const socialService = {
     posts: PlayerPost[];
     postCount: number;
   }> {
-    const [profileRes, coachRes, postsRes] = await Promise.all([
+    const [profileRes, coachRes, postsRes, photos] = await Promise.all([
       supabase
         .from('profiles')
         .select(PUBLIC_PROFILE_COLUMNS)
@@ -158,12 +197,16 @@ export const socialService = {
         .limit(1),
       supabase
         .from('feed_posts')
-        .select('id, content, image_url, likes_count, comments, created_at', {
+        .select('id, content, likes_count, comments, created_at', {
           count: 'exact',
         })
         .eq('user_id', playerId)
         .order('created_at', { ascending: false })
         .limit(30),
+      this.getPostPhotos(30, playerId).catch((err) => {
+        console.error('Post photos error:', err);
+        return null;
+      }),
     ]);
 
     if (profileRes.error) throw profileRes.error;
@@ -173,7 +216,8 @@ export const socialService = {
       posts: (postsRes.data || []).map((p: any) => ({
         id: String(p.id),
         content: p.content || '',
-        image_url: p.image_url || null,
+        image_url: photos?.urls.get(String(p.id)) ?? null,
+        has_inline_photo: photos?.inlineIds.has(String(p.id)) ?? false,
         likes_count: Number(p.likes_count || 0),
         comment_count: Array.isArray(p.comments) ? p.comments.length : 0,
         created_at: p.created_at,

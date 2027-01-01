@@ -21,19 +21,44 @@ export type UserProfile = {
   gear: string[];
 };
 
+/** Every profile column but email and phone, which only their owner can read. */
+export const PROFILE_COLUMNS =
+  'id, full_name, display_name, avatar_url, bio, home_area, handedness, preferred_format, open_to_match, sports, gear, created_at, updated_at';
+
+/** The signed-in user's own email and phone. */
+async function getOwnContact(
+  userId: string
+): Promise<{ email: string; phone: string | null }> {
+  let { data, error } = await supabase.rpc('my_contact').maybeSingle();
+  if (error?.code === 'PGRST202') {
+    // The database update that adds my_contact has not been run yet
+    ({ data, error } = await supabase
+      .from('profiles')
+      .select('email, phone')
+      .eq('id', userId)
+      .maybeSingle());
+  }
+  if (error) console.error('Error reading contact details:', error);
+  const contact = data as { email?: string; phone?: string | null } | null;
+  return { email: contact?.email || '', phone: contact?.phone ?? null };
+}
+
 export const profileService = {
   async getOrCreate(user: any): Promise<UserProfile | null> {
     if (!user?.id) return null;
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
+    const readProfile = () =>
+      supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', user.id).maybeSingle();
+    const [{ data, error }, contact] = await Promise.all([
+      readProfile(),
+      getOwnContact(user.id),
+    ]);
 
     if (data) {
       return {
         ...data,
+        email: contact.email || user.email || '',
+        phone: contact.phone,
         display_name:
           data.display_name ||
           data.full_name ||
@@ -74,16 +99,21 @@ export const profileService = {
 
     const { data: inserted, error: insertError } = await supabase
       .from('profiles')
-      .upsert(newRow, { onConflict: 'id' })
-      .select('*')
+      .insert(newRow)
+      .select(PROFILE_COLUMNS)
       .single();
 
+    if (insertError?.code === '23505') {
+      // Created meanwhile, e.g. by another tab
+      const { data: existing } = await readProfile();
+      return existing ? ({ ...newRow, ...existing } as UserProfile) : newRow;
+    }
     if (insertError) {
       console.error('Error creating profile:', insertError);
       return newRow;
     }
 
-    return inserted as UserProfile;
+    return { ...newRow, ...inserted } as UserProfile;
   },
 
   async update(
@@ -97,7 +127,7 @@ export const profileService = {
         updated_at: new Date().toISOString(),
       })
       .eq('id', userId)
-      .select('*')
+      .select(PROFILE_COLUMNS)
       .single();
 
     if (error) {
@@ -123,7 +153,8 @@ export const profileService = {
       await supabase.auth.updateUser({ data: metaPatch }).catch(() => {});
     }
 
-    return { profile: data as UserProfile, error: null };
+    const contact = await getOwnContact(userId);
+    return { profile: { ...data, ...contact } as UserProfile, error: null };
   },
 
   async uploadAvatarBlob(

@@ -68,7 +68,7 @@ export default function MessagesView({
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex h-[calc(100dvh-13.5rem)] min-h-[320px] lg:h-[calc(100dvh-8.5rem)] lg:min-h-[420px] overflow-hidden rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] shadow-sm">
+      <div className="flex h-[calc(100dvh-14.5rem)] min-h-[320px] lg:h-[calc(100dvh-8.5rem)] lg:min-h-[420px] overflow-hidden rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] shadow-sm">
         {/* Conversation list: hidden on phones while a chat is open */}
         <div
           className={`w-full flex-col border-black/10 dark:border-white/10 md:flex md:w-80 md:shrink-0 md:border-r ${

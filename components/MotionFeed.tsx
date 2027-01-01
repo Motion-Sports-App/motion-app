@@ -32,9 +32,12 @@ import { supabase } from '@/lib/supabase';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import { useLanguage, type Translate } from '@/components/LanguageProvider';
 import MotionSelect from '@/components/MotionSelect';
+import PostPhoto from '@/components/PostPhoto';
 import { moderationService, type BlockState } from '@/lib/services/moderationService';
-import { socialService } from '@/lib/services/socialService';
+import { FEED_POST_COLUMNS, socialService } from '@/lib/services/socialService';
 import { rankPosts } from '@/lib/feedRanking';
+import { shrinkPhoto } from '@/lib/shrinkPhoto';
+import { bangkokNow } from '@/lib/slots';
 
 export interface LobbyDraftPrefill {
   venueId?: string | number;
@@ -55,6 +58,8 @@ export interface FeedPostItem {
   venue_name?: string | null;
   content: string;
   image_url?: string | null;
+  /** The photo is inside the post and still has to be loaded; see PostPhoto. */
+  has_inline_photo?: boolean;
   likes_count: number;
   liked_by: string[];
   comments: {
@@ -236,6 +241,8 @@ const STARTER_EXPLORE_POSTS: FeedPostItem[] = [
   },
 ];
 
+const hasPhoto = (post: FeedPostItem) => Boolean(post.image_url || post.has_inline_photo);
+
 const formatRelativeTime = (
   t: Translate,
   tDate: (date: string) => string,
@@ -281,7 +288,7 @@ export default function MotionFeed({
   onOpenVenue?: (venue: any) => void;
   onOpenProfile?: (userId?: string) => void;
 }) {
-  const { t, tData, tDate } = useLanguage();
+  const { t, tData, tDate, tError } = useLanguage();
   const [activeTab, setActiveTab] = useState<FeedTabKey>('all');
   const [selectedSportFilter, setSelectedSportFilter] = useState<string>('All');
 
@@ -314,6 +321,7 @@ export default function MotionFeed({
   const [postSport, setPostSport] = useState(''); // empty = no sport tag
   const [postVenueTag, setPostVenueTag] = useState('');
   const [postImageUrl, setPostImageUrl] = useState('');
+  const [photoError, setPhotoError] = useState(false);
   const [isPublishingPost, setIsPublishingPost] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -325,6 +333,8 @@ export default function MotionFeed({
   const [lfgTime, setLfgTime] = useState('19:00 - 21:00');
   const [lfgSpotsTotal, setLfgSpotsTotal] = useState(4);
   const [lfgNotes, setLfgNotes] = useState('');
+  const [lfgError, setLfgError] = useState<unknown>(null);
+  const [joinError, setJoinError] = useState<{ id: string; error: unknown } | null>(null);
   const [isPublishingLfg, setIsPublishingLfg] = useState(false);
 
   // Inline comment inputs per post
@@ -440,15 +450,16 @@ export default function MotionFeed({
 
     setLoading(true);
     try {
-      const [postsRes, lfgRes, meRes, coachesRes, blockMap, followed] = await Promise.all([
+      const [postsRes, lfgRes, meRes, coachesRes, blockMap, followed, photos] = await Promise.all([
         supabase
           .from('feed_posts')
-          .select('*')
+          .select(FEED_POST_COLUMNS)
           .order('created_at', { ascending: false })
           .limit(50),
         supabase
           .from('player_invites')
           .select('*')
+          .or(`date.is.null,date.gte.${bangkokNow().date}`) // not ones already played
           .order('created_at', { ascending: false })
           .limit(50),
         supabase
@@ -470,6 +481,10 @@ export default function MotionFeed({
           console.error('Following list error:', err);
           return null;
         }),
+        socialService.getPostPhotos(50).catch((err) => {
+          console.error('Post photos error:', err);
+          return null;
+        }),
       ]);
       setBlocks(blockMap);
       setFollowing(followed?.map(toUserResult) ?? null);
@@ -484,7 +499,8 @@ export default function MotionFeed({
               sport: p.sport || null,
               venue_name: p.venue_name || null,
               content: p.content || '',
-              image_url: p.image_url || null,
+              image_url: photos?.urls.get(String(p.id)) ?? null,
+              has_inline_photo: photos?.inlineIds.has(String(p.id)) ?? false,
               likes_count: Number(p.likes_count || 0),
               liked_by: Array.isArray(p.liked_by) ? p.liked_by : [],
               comments: Array.isArray(p.comments) ? p.comments : [],
@@ -666,17 +682,18 @@ export default function MotionFeed({
   const followedIds = new Set(followedPlayers.map((u) => u.id));
   const filteredUsers = userMatches.filter((u) => !blocks.has(u.id)).map(withCoachBadge);
 
-  // Handle local device image upload -> Data URL preview
-  const handleLocalImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle local device image upload -> small Data URL preview
+  const handleLocalImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setPostImageUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    e.target.value = ''; // so the same photo can be picked again
+    setPhotoError(false);
+    try {
+      setPostImageUrl(await shrinkPhoto(file));
+    } catch (err) {
+      console.error('Photo error:', err);
+      setPhotoError(true);
+    }
   };
 
   // Actions
@@ -689,6 +706,9 @@ export default function MotionFeed({
     if (!postContent.trim()) return;
 
     setIsPublishingPost(true);
+    const imageUrl = postImageUrl
+      ? await socialService.uploadPostPhoto(activeUser.id, postImageUrl)
+      : null;
 
     const newPostPayload = {
       user_id: activeUser.id,
@@ -697,7 +717,7 @@ export default function MotionFeed({
       sport: postSport || null,
       venue_name: postVenueTag.trim() || null,
       content: postContent.trim(),
-      image_url: postImageUrl.trim() || null,
+      image_url: imageUrl,
       likes_count: 0,
       liked_by: [],
       comments: [],
@@ -706,7 +726,7 @@ export default function MotionFeed({
     const { data, error } = await supabase
       .from('feed_posts')
       .insert([newPostPayload])
-      .select()
+      .select('id, created_at')
       .single();
 
     setIsPublishingPost(false);
@@ -721,7 +741,10 @@ export default function MotionFeed({
         ...prev,
       ]);
     } else if (data) {
-      setRealPosts((prev) => [data as FeedPostItem, ...prev]);
+      setRealPosts((prev) => [
+        { ...newPostPayload, id: String(data.id), created_at: data.created_at },
+        ...prev,
+      ]);
     }
 
     setPostContent('');
@@ -739,6 +762,7 @@ export default function MotionFeed({
     }
 
     setIsPublishingLfg(true);
+    setLfgError(null);
 
     const newLfgPayload = {
       host_id: activeUser.id,
@@ -747,41 +771,35 @@ export default function MotionFeed({
       sport: lfgSport,
       skill_level: lfgSkill,
       venue_name: lfgVenueName.trim() || venues[0]?.name || 'Local Court',
-      date: lfgDate,
+      date: lfgDate || null,
       time_slot: lfgTime,
       spots_total: Math.max(2, Number(lfgSpotsTotal)),
-      spots_taken: 1,
-      joined_user_ids: [activeUser.id],
       notes: lfgNotes.trim(),
     };
 
     const { data, error } = await supabase
       .from('player_invites')
       .insert([newLfgPayload])
-      .select()
+      .select('id, created_at')
       .single();
 
     setIsPublishingLfg(false);
 
     if (error) {
-      setLfgInvites((prev) => [
-        {
-          id: `local-lfg-${Date.now()}`,
-          ...newLfgPayload,
-          created_at: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
-    } else if (data) {
-      setLfgInvites((prev) => [
-        {
-          ...newLfgPayload,
-          id: String(data.id),
-          created_at: data.created_at || new Date().toISOString(),
-        },
-        ...prev,
-      ]);
+      setLfgError(error); // the form stays open so nothing typed is lost
+      return;
     }
+    setLfgInvites((prev) => [
+      {
+        ...newLfgPayload,
+        id: String(data.id),
+        date: newLfgPayload.date || '',
+        spots_taken: 1,
+        joined_user_ids: [activeUser.id],
+        created_at: data.created_at,
+      },
+      ...prev,
+    ]);
 
     setLfgNotes('');
     setCreateStep('closed');
@@ -887,24 +905,30 @@ export default function MotionFeed({
     }
 
     const alreadyJoined = invite.joined_user_ids.includes(activeUser.id);
-    const nextJoined = alreadyJoined
-      ? invite.joined_user_ids.filter((id) => id !== activeUser.id)
-      : [...invite.joined_user_ids, activeUser.id];
-    const nextTaken = Math.max(1, nextJoined.length);
+    const setMembers = (ids: string[]) =>
+      setLfgInvites((prev) =>
+        prev.map((inv) =>
+          inv.id === invite.id
+            ? { ...inv, joined_user_ids: ids, spots_taken: Math.max(1, ids.length) }
+            : inv
+        )
+      );
 
-    setLfgInvites((prev) =>
-      prev.map((inv) =>
-        inv.id === invite.id
-          ? { ...inv, joined_user_ids: nextJoined, spots_taken: nextTaken }
-          : inv
-      )
+    setJoinError(null);
+    setMembers(
+      alreadyJoined
+        ? invite.joined_user_ids.filter((id) => id !== activeUser.id)
+        : [...invite.joined_user_ids, activeUser.id]
     );
-
-    if (!invite.id.startsWith('local-')) {
-      await supabase
-        .from('player_invites')
-        .update({ joined_user_ids: nextJoined, spots_taken: nextTaken })
-        .eq('id', invite.id);
+    const { data, error } = await supabase.rpc('set_squad_membership', {
+      p_squad_id: invite.id,
+      p_join: !alreadyJoined,
+    });
+    if (error) {
+      setMembers(invite.joined_user_ids);
+      setJoinError({ id: invite.id, error });
+    } else {
+      setMembers(data as string[]);
     }
   };
 
@@ -985,9 +1009,9 @@ export default function MotionFeed({
           idx === 0 ? 'sm:col-span-2 sm:row-span-2 sm:aspect-auto' : ''
         }`}
       >
-        {post.image_url ? (
-          <img
-            src={post.image_url}
+        {hasPhoto(post) ? (
+          <PostPhoto
+            post={post}
             alt={post.content}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
           />
@@ -1123,13 +1147,13 @@ export default function MotionFeed({
           )}
         </div>
 
-        {post.image_url ? (
+        {hasPhoto(post) ? (
           <div
             onDoubleClick={() => handleToggleLike(post, true)}
             className="relative cursor-pointer overflow-hidden bg-black"
           >
-            <img
-              src={post.image_url}
+            <PostPhoto
+              post={post}
               alt={t('Post attachment')}
               className="max-h-[460px] w-full object-cover"
             />
@@ -1189,7 +1213,7 @@ export default function MotionFeed({
             </button>
           </div>
 
-          {post.image_url && (
+          {hasPhoto(post) && (
             <p className="mt-2.5 text-sm leading-relaxed text-[#101310] dark:text-[#F7F8F4]/90">
               <span className="mr-1.5 font-black">{post.author_name}</span>
               {post.content}
@@ -1390,6 +1414,11 @@ export default function MotionFeed({
               </button>
             )}
           </div>
+          {joinError?.id === inv.id && (
+            <p role="alert" className="mt-3 text-xs font-bold text-red-600 dark:text-red-400">
+              {tError(joinError.error)}
+            </p>
+          )}
         </div>
       </article>
     );
@@ -1814,7 +1843,7 @@ export default function MotionFeed({
         type="button"
         onClick={() => setCreateStep('choose')}
         aria-label={t('Create post or host LFG squad')}
-        className="fixed bottom-24 right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-xl ring-4 ring-white/80 dark:ring-[#0B0B0C]/80 transition active:scale-95 sm:hidden"
+        className="fixed bottom-28 right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-xl ring-4 ring-white/80 dark:ring-[#0B0B0C]/80 transition active:scale-95 sm:hidden"
       >
         <Plus size={26} strokeWidth={2.75} />
       </button>
@@ -1959,6 +1988,11 @@ export default function MotionFeed({
                       className="mt-1 w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-relaxed text-[#101310] dark:text-[#F7F8F4] placeholder:text-black/40 dark:placeholder:text-[#F7F8F4]/40 focus:outline-none focus:ring-0"
                     />
 
+                    {photoError && (
+                      <p role="alert" className="mt-2 text-xs font-bold text-red-600 dark:text-red-400">
+                        {t("This photo couldn't be opened. Please try a JPG or PNG.")}
+                      </p>
+                    )}
                     {postImageUrl && (
                       <div className="relative mt-2 overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
                         <img
@@ -2092,6 +2126,11 @@ export default function MotionFeed({
                   />
                 </div>
 
+                {lfgError ? (
+                  <p role="alert" className="text-xs font-bold text-red-600 dark:text-red-400">
+                    {tError(lfgError)}
+                  </p>
+                ) : null}
                 <button
                   type="submit"
                   disabled={isPublishingLfg}

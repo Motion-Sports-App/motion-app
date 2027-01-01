@@ -959,7 +959,7 @@ export default function Dashboard({
       setCoachVenueLinks([]);
       return;
     }
-    const list = await partnerService.getCoachAffiliations(user.id, user.email);
+    const list = await partnerService.getCoachAffiliations(user.id);
     setCoachVenueLinks(list);
   }, [user?.id, user?.email]);
 

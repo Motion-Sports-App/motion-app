@@ -21,7 +21,7 @@ import { useTheme } from '@/components/ThemeProvider';
 import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
 import { messageService } from '@/lib/services/messageService';
-import type { UserProfile } from '@/lib/services/profileService';
+import { PROFILE_COLUMNS, type UserProfile } from '@/lib/services/profileService';
 
 export default function Navbar({
   user,
@@ -100,7 +100,7 @@ export default function Navbar({
     const fetchLatestProfile = async (uid: string) => {
       const { data } = await supabase
         .from('profiles')
-        .select('*')
+        .select(PROFILE_COLUMNS)
         .eq('id', uid)
         .single();
       if (isMounted && data) {
