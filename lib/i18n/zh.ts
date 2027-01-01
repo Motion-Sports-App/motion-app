@@ -816,6 +816,10 @@ export const zh: Translations = {
   "Deleted account": "已注销账号",
   "Mark resolved": "标记为已处理",
   "Reopen": "重新打开",
+  "Sport": "运动项目",
+  "Booking code": "预订编号",
+  "Booking confirmed: {venue}, {date}": "预订已确认：{venue}，{date}",
+  "You got this email because you booked a court on Motion.": "您收到此邮件是因为您在 Motion 上预订了场地。",
 };
 
 export default zh;

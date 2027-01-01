@@ -13,7 +13,8 @@ import {
   detectLanguage,
   isLanguage,
   translate,
-  translateText,
+  translateBooking,
+  translateList,
   type Language,
   type Phrase,
 } from '@/lib/i18n';
@@ -79,27 +80,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<LanguageContextValue>(() => {
     const t: LanguageContextValue['t'] = (phrase, values) =>
       translate(language, phrase as Phrase, values);
-    const tData = (text?: string | null) => {
-      const value = text ?? '';
-      const translated = translateText(language, value);
-      if (translated !== value || !value.includes(', ')) return translated;
-      // Lists such as "Badminton, Tennis"
-      return value
-        .split(', ')
-        .map((part) => translateText(language, part))
-        .join(', ');
-    };
-    const tBooking = (text?: string | null) => {
-      const label = tData(text);
-      if (language === 'en') return label;
-      return label
-        .replace(/\((\d+) Courts?\)/g, (_, n) => `(${t('{n} courts', { n })})`)
-        .replace(/\((\d+) hrs?\)/g, (_, n) => `(${t('{n} hrs', { n })})`)
-        .replace(
-          /· Courts? (\d+(?:, \d+)*)/g,
-          (_, n) => `· ${t('Court {n}', { n })}`
-        );
-    };
+    const tData = (text?: string | null) => translateList(language, text);
+    const tBooking = (text?: string | null) => translateBooking(language, text);
     const tDate = (date?: string | null) => formatDate(language, date);
     const tError = (error: unknown) => translateError(language, error);
     return { language, setLanguage, t, tData, tBooking, tDate, tError };

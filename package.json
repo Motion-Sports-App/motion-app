@@ -14,12 +14,14 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.468.0",
     "next": "^15.5.31",
+    "nodemailer": "^11.4.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "resend": "^6.37.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.3",
     "@types/react-dom": "^19.0.3",
     "autoprefixer": "^10.4.20",

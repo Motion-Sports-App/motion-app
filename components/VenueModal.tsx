@@ -40,7 +40,7 @@ export default function VenueModal({
   onClose: () => void;
   onBookSuccess: (booking: Booking) => void;
 }) {
-  const { t, tData, tError } = useLanguage();
+  const { t, tData, tError, language } = useLanguage();
   const now = useBangkokNow();
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -257,6 +257,9 @@ export default function VenueModal({
       setSubmitting(false);
       return;
     }
+
+    // Not awaited, so the player doesn't wait for the email
+    if (user) void bookingService.emailConfirmation(result.bookingCodes ?? [], language);
 
     const bookingCode = result.data.booking_code;
     const pointsEarned = result.data.points_earned;

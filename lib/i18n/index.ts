@@ -40,6 +40,30 @@ export function translateText(language: Language, text: string): string {
   return Object.hasOwn(dictionary, text) ? dictionary[text as Phrase] : text;
 }
 
+/** Translate a value that may be a list, such as "Badminton, Tennis". */
+export function translateList(language: Language, text?: string | null): string {
+  const value = text ?? '';
+  const translated = translateText(language, value);
+  if (translated !== value || !value.includes(', ')) return translated;
+  return value
+    .split(', ')
+    .map((part) => translateText(language, part))
+    .join(', ');
+}
+
+/** Translate a booking label such as "14:00 - 15:00 · Court 1". */
+export function translateBooking(language: Language, text?: string | null): string {
+  const label = translateList(language, text);
+  if (language === 'en') return label;
+  return label
+    .replace(/\((\d+) Courts?\)/g, (_, n) => `(${translate(language, '{n} courts', { n })})`)
+    .replace(/\((\d+) hrs?\)/g, (_, n) => `(${translate(language, '{n} hrs', { n })})`)
+    .replace(
+      /· Courts? (\d+(?:, \d+)*)/g,
+      (_, n) => `· ${translate(language, 'Court {n}', { n })}`
+    );
+}
+
 /** Translate a known phrase, filling in placeholders such as {n}. */
 export function translate(
   language: Language,

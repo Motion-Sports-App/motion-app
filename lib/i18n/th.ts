@@ -816,6 +816,10 @@ export const th = {
   "Deleted account": "บัญชีที่ถูกลบ",
   "Mark resolved": "ทำเครื่องหมายว่าจัดการแล้ว",
   "Reopen": "เปิดอีกครั้ง",
+  "Sport": "กีฬา",
+  "Booking code": "รหัสการจอง",
+  "Booking confirmed: {venue}, {date}": "ยืนยันการจองแล้ว: {venue}, {date}",
+  "You got this email because you booked a court on Motion.": "คุณได้รับอีเมลนี้เพราะคุณจองคอร์ทผ่าน Motion",
 };
 
 export default th;

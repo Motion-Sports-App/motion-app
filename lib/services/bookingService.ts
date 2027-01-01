@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { ALL_BOOKING_SLOTS } from '@/lib/constants';
+import type { Language } from '@/lib/i18n';
 
 export type Booking = {
   id: string;
@@ -238,6 +239,7 @@ export const bookingService = {
         Math.round((Number(input.totalPrice || 0) / rawSlots.length) * 100) /
         100;
       let firstData: any = null;
+      const bookingCodes: string[] = [];
 
       for (const slot of rawSlots) {
         const enrichedSlot = assignCourtsForSlot(slot);
@@ -259,10 +261,11 @@ export const bookingService = {
           return { success: false, error: error.message };
         }
         if (!firstData) firstData = data;
+        if (data?.booking_code) bookingCodes.push(data.booking_code);
       }
 
       // Return firstData directly so VenueModal's `result.data.booking_code` works seamlessly
-      return { success: true, data: firstData };
+      return { success: true, data: firstData, bookingCodes };
     }
 
     const finalTimeSlot = assignCourtsForSlot(rawSlots[0] || input.timeSlot);
@@ -284,7 +287,32 @@ export const bookingService = {
       return { success: false, error: error.message };
     }
 
-    return { success: true, data };
+    return {
+      success: true,
+      data,
+      bookingCodes: data?.booking_code ? [data.booking_code as string] : [],
+    };
+  },
+
+  /** Email the signed-in player their new bookings. A failure never affects the booking. */
+  async emailConfirmation(bookingCodes: string[], language: Language): Promise<void> {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session || bookingCodes.length === 0) return;
+      const response = await fetch('/api/booking-email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${data.session.access_token}`,
+        },
+        body: JSON.stringify({ bookingCodes, language }),
+        // Still sent if the player closes the page straight away
+        keepalive: true,
+      });
+      if (!response.ok) console.error('Booking email not sent:', response.status);
+    } catch (err) {
+      console.error('Booking email not sent:', err);
+    }
   },
 
   async cancel(id: string): Promise<boolean> {
