@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Loader2, MessageCircle, Search, Send } from 'lucide-react';
+import { ArrowLeft, Loader2, MessageCircle, Search, Send } from 'lucide-react';
 import PlayerActionsMenu from '@/components/PlayerActionsMenu';
 import PlayerRow from '@/components/PlayerRow';
 import { useLanguage } from '@/components/LanguageProvider';
@@ -30,12 +30,14 @@ export default function MessagesView({
   currentUserId,
   partnerId,
   onSelectPartner,
+  onBack,
   onOpenProfile,
   onFindPlayers,
 }: {
   currentUserId: string;
   partnerId: string | null;
-  onSelectPartner: (id: string | null) => void;
+  onSelectPartner: (id: string) => void;
+  onBack: () => void;
   onOpenProfile: (id: string) => void;
   onFindPlayers: () => void;
 }) {
@@ -66,7 +68,7 @@ export default function MessagesView({
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
-      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[420px] overflow-hidden rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] shadow-sm">
+      <div className="flex h-[calc(100dvh-13.5rem)] min-h-[320px] lg:h-[calc(100dvh-8.5rem)] lg:min-h-[420px] overflow-hidden rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141416] shadow-sm">
         {/* Conversation list: hidden on phones while a chat is open */}
         <div
           className={`w-full flex-col border-black/10 dark:border-white/10 md:flex md:w-80 md:shrink-0 md:border-r ${
@@ -145,13 +147,12 @@ export default function MessagesView({
               key={activeId}
               currentUserId={currentUserId}
               partnerId={activeId}
-              onBack={() => onSelectPartner(null)}
+              onBack={onBack}
               onOpenProfile={onOpenProfile}
             />
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-xs font-bold text-black/50 dark:text-white/55">
+            <div className="flex flex-1 items-center justify-center p-8">
               <MessageCircle size={32} className="text-[#FF5A36]" />
-              {t('Choose a conversation to start chatting.')}
             </div>
           )}
         </div>
@@ -284,10 +285,10 @@ function ChatThread({
         <button
           type="button"
           onClick={onBack}
-          aria-label={t('Back to messages')}
+          aria-label={t('Go back')}
           className="rounded-full p-1.5 text-black/60 hover:bg-black/5 dark:text-white/70 dark:hover:bg-white/10 md:hidden"
         >
-          <ChevronLeft size={18} />
+          <ArrowLeft size={20} />
         </button>
         {partner && (
           <>

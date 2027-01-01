@@ -16,6 +16,7 @@ import {
 import AccountDropdown from '@/components/AccountDropdown';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import FriendsDrawer from '@/components/FriendsDrawer';
+import MobileBottomNav from '@/components/MobileBottomNav';
 import { useTheme } from '@/components/ThemeProvider';
 import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
@@ -514,6 +515,17 @@ export default function Navbar({
           </div>
         </>
       )}
+
+      {/* Messages and Profile need an account, so signed-out taps open sign in */}
+      <MobileBottomNav
+        activeView={activeView}
+        unreadCount={unreadCount}
+        onExploreOpen={() => onNavigate('explore')}
+        onCoachesOpen={onCoachesOpen}
+        onFeedOpen={onFindPlayersOpen}
+        onMessagesOpen={isHydratingAuth || activeUser ? onMessagesOpen : onAuthModalOpen}
+        onProfileOpen={isHydratingAuth || activeUser ? onProfileOpen : onAuthModalOpen}
+      />
 
       {/* FRIENDS SLIDE-OVER DRAWER */}
       <FriendsDrawer

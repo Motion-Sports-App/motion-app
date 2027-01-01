@@ -68,6 +68,19 @@ export function useBrowserHistorySync({
     [setActiveView, onRestoreVenueById, onRestorePlayerId]
   );
 
+  // Go to the page the user actually came from. Only entries pushed above carry a
+  // `view`; without one this is the first page opened, and back would leave Motion.
+  const goBack = useCallback(
+    (fallbackView: string) => {
+      if ((window.history.state as HistoryState | null)?.view) {
+        window.history.back();
+      } else {
+        navigateTo(fallbackView);
+      }
+    },
+    [navigateTo]
+  );
+
   // Listen to Chrome Back / Forward button presses
   useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
@@ -87,5 +100,5 @@ export function useBrowserHistorySync({
     return () => window.removeEventListener('popstate', handlePopState);
   }, [setActiveView, onRestoreVenueById, onRestorePlayerId]);
 
-  return { navigateTo };
+  return { navigateTo, goBack };
 }

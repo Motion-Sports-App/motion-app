@@ -275,7 +275,7 @@ export default function Home() {
     );
   }, []);
 
-  const { navigateTo } = useBrowserHistorySync({
+  const { navigateTo, goBack } = useBrowserHistorySync({
     activeView,
     setActiveView: handleSetActiveView,
     selectedVenueId: selected?.id || null,
@@ -953,6 +953,7 @@ export default function Home() {
           currentUserId={user.id}
           partnerId={viewedPlayerId}
           onSelectPartner={handleOpenMessages}
+          onBack={() => goBack('messages')}
           onOpenProfile={handleOpenPlayer}
           onFindPlayers={handleFindPlayersOpen}
         />
@@ -1966,7 +1967,7 @@ export default function Home() {
 
       {/* STRUCTURED MULTI-COLUMN FOOTER MATCHING FIGMA */}
       <footer className="border-t border-white/10 bg-[#0B0B0C] text-white transition-colors">
-        <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
+        <div className="mx-auto max-w-7xl px-5 pb-28 pt-12 lg:px-8 lg:pb-12">
           <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
             <div>
               <button

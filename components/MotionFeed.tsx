@@ -1794,7 +1794,7 @@ export default function MotionFeed({
         type="button"
         onClick={() => setCreateStep('choose')}
         aria-label={t('Create post or host LFG squad')}
-        className="fixed bottom-6 right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-xl ring-4 ring-white/80 dark:ring-[#0B0B0C]/80 transition active:scale-95 sm:hidden"
+        className="fixed bottom-24 right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#101310] dark:bg-[#d8ff3e] text-[#d8ff3e] dark:text-[#101310] shadow-xl ring-4 ring-white/80 dark:ring-[#0B0B0C]/80 transition active:scale-95 sm:hidden"
       >
         <Plus size={26} strokeWidth={2.75} />
       </button>
