@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '@/components/LanguageProvider';
 import { supabase, supabaseKey, supabaseUrl } from '@/lib/supabase';
 import type { Phrase } from '@/lib/i18n';
-import { MailCheck, X } from 'lucide-react';
+import { CircleCheck, MailCheck, X } from 'lucide-react';
 
 type AuthMode = 'sign-in' | 'sign-up' | 'email-link' | 'reset' | 'new-password';
 type Provider = 'google' | 'facebook' | 'discord';
@@ -104,6 +104,8 @@ export default function AuthModal({
   const { t, tError } = useLanguage();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [sent, setSent] = useState(false);
+  const [passwordSaved, setPasswordSaved] = useState(false);
+  const [maybeGoogleOnly, setMaybeGoogleOnly] = useState(false);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [providers, setProviders] = useState<Provider[]>(['google']);
   const [email, setEmail] = useState('');
@@ -142,6 +144,7 @@ export default function AuthModal({
   function switchMode(next: AuthMode) {
     setMode(next);
     setSent(false);
+    setMaybeGoogleOnly(false);
     setNeedsConfirmation(false);
     setErrorMsg('');
   }
@@ -167,6 +170,16 @@ export default function AuthModal({
         options: { data: { full_name: fullName.trim() }, emailRedirectTo: redirect },
       });
       if (error) throw error;
+      // The email already has an account, perhaps made with Google. Supabase sends
+      // nothing then, so send a link to choose a password for that account. Opening
+      // it proves the address is theirs; both ways of signing in work afterwards.
+      if (data.user?.identities?.length === 0) {
+        const reset = await supabase.auth.resetPasswordForEmail(address, {
+          redirectTo: redirect,
+        });
+        if (reset.error) throw reset.error;
+        return true;
+      }
       return !data.session; // no session until they confirm their email
     }
     if (mode === 'email-link') {
@@ -195,13 +208,16 @@ export default function AuthModal({
   async function run(action: () => Promise<boolean>) {
     setLoading(true);
     setErrorMsg('');
+    setMaybeGoogleOnly(false);
     setNeedsConfirmation(false);
     try {
       if (await action()) setSent(true);
+      else if (mode === 'new-password') setPasswordSaved(true);
       else onSuccess();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Something went wrong. Please try again.');
       setNeedsConfirmation(err?.code === 'email_not_confirmed');
+      setMaybeGoogleOnly(err?.code === 'invalid_credentials');
     } finally {
       setLoading(false);
     }
@@ -250,7 +266,24 @@ export default function AuthModal({
           <X size={20} />
         </button>
 
-        {sent ? (
+        {passwordSaved ? (
+          <div className="py-4 text-center" role="status">
+            <CircleCheck size={36} className="mx-auto text-[#FF5A36]" />
+            <h2 className="mt-3 text-2xl font-black text-[#0B0B0C] dark:text-white">
+              {t('Password saved')}
+            </h2>
+            <p className="mt-2 text-sm text-black/60 dark:text-white/65">
+              {t('You can now sign in with your email and password, or with Google if it uses the same email.')}
+            </p>
+            <button
+              type="button"
+              onClick={onSuccess}
+              className="mt-5 w-full rounded-full bg-[#FF5A36] py-3 text-sm font-black text-white transition hover:bg-[#E54724]"
+            >
+              {t('Done')}
+            </button>
+          </div>
+        ) : sent ? (
           <div className="py-4 text-center" role="status">
             <MailCheck size={36} className="mx-auto text-[#FF5A36]" />
             <h2 className="mt-3 text-2xl font-black text-[#0B0B0C] dark:text-white">
@@ -261,7 +294,7 @@ export default function AuthModal({
             </p>
             <p className="mt-2 text-xs text-black/50 dark:text-white/55">
               {isSignUp
-                ? t('Nothing there? Check your spam folder. If you already have an account, sign in or reset your password instead.')
+                ? t('Nothing there? Check your spam folder. If you already have an account, the link lets you choose a password for it.')
                 : t('Nothing there? Check your spam folder.')}
             </p>
             <button
@@ -362,6 +395,11 @@ export default function AuthModal({
               {errorMsg && (
                 <p role="alert" className="text-xs font-bold text-red-600 dark:text-red-400">
                   {tError(errorMsg)}
+                </p>
+              )}
+              {maybeGoogleOnly && (
+                <p className="text-xs text-black/60 dark:text-white/65">
+                  {t('Signed up with Google? Continue with Google, or use "Forgot password?" to add a password.')}
                 </p>
               )}
               {needsConfirmation && (

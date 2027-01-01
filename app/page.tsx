@@ -137,7 +137,7 @@ function getInitialPartnerMode(): 'venue_form' | 'coach_form' | 'apply_venue' {
 export default function Home() {
   const { t, tData, tBooking, tDate } = useLanguage();
   const [showAuthModal, setShowAuthModal] = useState(false);
-  const [isPasswordReset, setIsPasswordReset] = useState(false);
+  const [isChoosingPassword, setIsChoosingPassword] = useState(false);
   useEffect(() => {
     if (!authLink.isAuthLink) return;
     // Once used, take the session or error out of the address bar, so it can't be
@@ -150,13 +150,13 @@ export default function Home() {
       );
     });
     if (authLink.isPasswordReset || authLink.error) {
-      setIsPasswordReset(authLink.isPasswordReset);
+      setIsChoosingPassword(authLink.isPasswordReset);
       setShowAuthModal(true);
     }
   }, []);
   const closeAuthModal = () => {
     setShowAuthModal(false);
-    setIsPasswordReset(false);
+    setIsChoosingPassword(false);
     authLink.error = null;
   };
   const [user, setUser] = useState<any>(null);
@@ -962,6 +962,10 @@ export default function Home() {
           onApplyToVenueOpen={handleApplyToVenueOpen}
           onVenueAdminOpen={handleVenueAdminAccess}
           onMotionAdminOpen={handleMotionAdminOpen}
+          onSetPasswordOpen={() => {
+            setIsChoosingPassword(true);
+            setShowAuthModal(true);
+          }}
           onAuthModalOpen={() => setShowAuthModal(true)}
         />
       </div>
@@ -2145,7 +2149,7 @@ export default function Home() {
 
       {showAuthModal && (
         <AuthModal
-          initialMode={isPasswordReset ? 'new-password' : 'sign-in'}
+          initialMode={isChoosingPassword ? 'new-password' : 'sign-in'}
           initialError={authLink.error ?? ''}
           onClose={closeAuthModal}
           onSuccess={closeAuthModal}

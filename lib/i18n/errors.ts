@@ -9,6 +9,8 @@ const RULES: [RegExp, Phrase][] = [
   [/email link is invalid|otp.*expired|token has expired/i, 'This link has expired. Please request a new one.'],
   [/email not confirmed/i, 'Email not confirmed'],
   [/user already registered|email.*already.*registered/i, 'User already registered'],
+  [/should be different from the old password/i, 'This is already your password. Please choose a different one.'],
+  [/reauthentication/i, 'For your security, sign out and sign in again, then set your password.'],
   [/password should|weak.?password/i, 'Please choose a longer or stronger password.'],
   [/rate limit|too many requests|for security purposes/i, 'Too many attempts. Please wait a moment and try again.'],
   [/email.*invalid|validate email/i, 'Please enter a valid email address.'],

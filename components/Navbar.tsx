@@ -42,6 +42,7 @@ export default function Navbar({
   onApplyToVenueOpen,
   onVenueAdminOpen,
   onMotionAdminOpen,
+  onSetPasswordOpen,
   onAuthModalOpen,
 }: {
   user: any;
@@ -62,6 +63,7 @@ export default function Navbar({
   onApplyToVenueOpen?: () => void;
   onVenueAdminOpen: () => void;
   onMotionAdminOpen: () => void;
+  onSetPasswordOpen: () => void;
   onAuthModalOpen: () => void;
 }) {
   const { t } = useLanguage();
@@ -364,6 +366,7 @@ export default function Navbar({
               onApplyToVenueOpen={onApplyToVenueOpen}
               onVenueAdminOpen={onVenueAdminOpen}
               onMotionAdminOpen={onMotionAdminOpen}
+              onSetPasswordOpen={onSetPasswordOpen}
             />
           ) : (
             <button

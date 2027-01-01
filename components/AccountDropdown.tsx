@@ -8,6 +8,7 @@ import {
   Building2,
   ShieldCheck,
   LogOut,
+  KeyRound,
 } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageProvider';
 import { supabase } from '@/lib/supabase';
@@ -31,6 +32,7 @@ export default function AccountDropdown({
   onApplyToVenueOpen,
   onVenueAdminOpen,
   onMotionAdminOpen,
+  onSetPasswordOpen,
 }: {
   user: any;
   profile?: UserProfile | null;
@@ -40,6 +42,7 @@ export default function AccountDropdown({
   onApplyToVenueOpen?: () => void;
   onVenueAdminOpen: () => void;
   onMotionAdminOpen: () => void;
+  onSetPasswordOpen: () => void;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -220,6 +223,16 @@ export default function AccountDropdown({
             </div>
 
             <div className="border-t border-black/5 dark:border-white/10 pt-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onSetPasswordOpen();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#101310] dark:text-[#F7F8F4] hover:bg-black/5 dark:hover:bg-white/10"
+              >
+                <KeyRound size={15} /> {t('Set or change password')}
+              </button>
               <button
                 type="button"
                 onClick={async () => {
