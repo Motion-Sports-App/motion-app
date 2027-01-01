@@ -5,6 +5,8 @@ import { translate, translateText, type Language, type Phrase } from './index';
 const RULES: [RegExp, Phrase][] = [
   [/failed to fetch|networkerror|network request failed|load failed|timed? ?out/i, 'Could not connect. Check your internet and try again.'],
   [/invalid login credentials/i, 'Invalid login credentials'],
+  [/email address.*not authorized|error sending.*email/i, "We couldn't send the email. Please try another way to sign in."],
+  [/email link is invalid|otp.*expired|token has expired/i, 'This link has expired. Please request a new one.'],
   [/email not confirmed/i, 'Email not confirmed'],
   [/user already registered|email.*already.*registered/i, 'User already registered'],
   [/password should|weak.?password/i, 'Please choose a longer or stronger password.'],

@@ -34,6 +34,7 @@ import { useLanguage, type Translate } from '@/components/LanguageProvider';
 import MotionSelect from '@/components/MotionSelect';
 import { moderationService, type BlockState } from '@/lib/services/moderationService';
 import { socialService } from '@/lib/services/socialService';
+import { rankPosts } from '@/lib/feedRanking';
 
 export interface LobbyDraftPrefill {
   venueId?: string | number;
@@ -295,7 +296,8 @@ export default function MotionFeed({
   const [realPosts, setRealPosts] = useState<FeedPostItem[]>([]);
   const [starterPosts, setStarterPosts] = useState<FeedPostItem[]>(STARTER_EXPLORE_POSTS);
   const [lfgInvites, setLfgInvites] = useState<LfgGameInviteItem[]>([]);
-  const [usersList, setUsersList] = useState<FeedUserResult[]>([]);
+  // Players this user follows; null until loaded
+  const [following, setFollowing] = useState<FeedUserResult[] | null>(null);
   const [coachIds, setCoachIds] = useState<Set<string>>(new Set());
   const [blocks, setBlocks] = useState<Map<string, BlockState>>(new Map());
   const [userMatches, setUserMatches] = useState<FeedUserResult[]>([]);
@@ -438,7 +440,7 @@ export default function MotionFeed({
 
     setLoading(true);
     try {
-      const [postsRes, lfgRes, profilesRes, coachesRes, blockMap] = await Promise.all([
+      const [postsRes, lfgRes, meRes, coachesRes, blockMap, followed] = await Promise.all([
         supabase
           .from('feed_posts')
           .select('*')
@@ -452,7 +454,8 @@ export default function MotionFeed({
         supabase
           .from('profiles')
           .select('id, display_name, full_name, avatar_url, bio, sports')
-          .limit(100),
+          .eq('id', activeUser.id)
+          .maybeSingle(),
         supabase
           .from('coach_venue_affiliations')
           .select('coach_user_id')
@@ -463,8 +466,13 @@ export default function MotionFeed({
           console.error('Block list error:', err);
           return new Map<string, BlockState>();
         }),
+        socialService.getFollowing(activeUser.id).catch((err) => {
+          console.error('Following list error:', err);
+          return null;
+        }),
       ]);
       setBlocks(blockMap);
+      setFollowing(followed?.map(toUserResult) ?? null);
 
       const dbPosts: FeedPostItem[] =
         !postsRes.error && postsRes.data
@@ -484,7 +492,15 @@ export default function MotionFeed({
             }))
           : [];
 
-      setRealPosts(dbPosts);
+      // Ranked once per load, so posts don't jump around while liking them
+      const mySports = meRes.data?.sports;
+      setRealPosts(
+        rankPosts(dbPosts, {
+          id: activeUser.id,
+          followingIds: new Set((followed ?? []).map((p) => p.id)),
+          sports: Array.isArray(mySports) ? mySports.map((s: any) => s.sport) : [],
+        })
+      );
 
       if (!lfgRes.error && lfgRes.data) {
         setLfgInvites(
@@ -515,16 +531,9 @@ export default function MotionFeed({
         new Set((coachesRes.data || []).map((c: any) => String(c.coach_user_id)))
       );
 
-      if (!profilesRes.error && profilesRes.data) {
-        setUsersList(profilesRes.data.map(toUserResult));
-
-        // Keep current user's profile avatar synced with latest profiles query
-        const me = profilesRes.data.find(
-          (prof: any) => String(prof.id) === String(activeUser.id)
-        );
-        if (me) {
-          setFreshProfile((prev: any) => ({ ...prev, ...me }));
-        }
+      // Keep current user's profile avatar synced with the latest row
+      if (meRes.data) {
+        setFreshProfile((prev: any) => ({ ...prev, ...meRes.data }));
       }
     } catch (err) {
       console.error('MotionFeed fetch error:', err);
@@ -653,6 +662,8 @@ export default function MotionFeed({
     ...u,
     is_certified_coach: coachIds.has(u.id),
   });
+  const followedPlayers = (following ?? []).filter((u) => !blocks.has(u.id)).map(withCoachBadge);
+  const followedIds = new Set(followedPlayers.map((u) => u.id));
   const filteredUsers = userMatches.filter((u) => !blocks.has(u.id)).map(withCoachBadge);
 
   // Handle local device image upload -> Data URL preview
@@ -1513,7 +1524,10 @@ export default function MotionFeed({
             </span>
           </button>
 
-          {visibleLfg.slice(0, 4).map((inv) => (
+          {visibleLfg
+            .filter((inv) => inv.host_id && followedIds.has(inv.host_id))
+            .slice(0, 4)
+            .map((inv) => (
             <button
               key={`story-lfg-${inv.id}`}
               type="button"
@@ -1542,7 +1556,7 @@ export default function MotionFeed({
             </button>
           ))}
 
-          {usersList.filter((u) => !blocks.has(u.id)).slice(0, 8).map(withCoachBadge).map((u) => (
+          {followedPlayers.map((u) => (
             <button
               key={`story-user-${u.id}`}
               type="button"
@@ -1578,6 +1592,12 @@ export default function MotionFeed({
               </span>
             </button>
           ))}
+
+          {following && followedPlayers.length === 0 && (
+            <p className="text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/55">
+              {t('Players you follow will show up here.')}
+            </p>
+          )}
         </div>
       )}
 

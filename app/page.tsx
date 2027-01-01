@@ -32,7 +32,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageProvider';
-import { supabase } from '@/lib/supabase';
+import { authLink, supabase } from '@/lib/supabase';
 import { venueService } from '@/lib/services/venueService';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import { profileService, type UserProfile } from '@/lib/services/profileService';
@@ -137,6 +137,28 @@ function getInitialPartnerMode(): 'venue_form' | 'coach_form' | 'apply_venue' {
 export default function Home() {
   const { t, tData, tBooking, tDate } = useLanguage();
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [isPasswordReset, setIsPasswordReset] = useState(false);
+  useEffect(() => {
+    if (!authLink.isAuthLink) return;
+    // Once used, take the session or error out of the address bar, so it can't be
+    // shared by copying the link or used again by a refresh
+    supabase.auth.getSession().then(() => {
+      window.history.replaceState(
+        window.history.state,
+        '',
+        window.location.pathname + window.location.search
+      );
+    });
+    if (authLink.isPasswordReset || authLink.error) {
+      setIsPasswordReset(authLink.isPasswordReset);
+      setShowAuthModal(true);
+    }
+  }, []);
+  const closeAuthModal = () => {
+    setShowAuthModal(false);
+    setIsPasswordReset(false);
+    authLink.error = null;
+  };
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -2117,8 +2139,10 @@ export default function Home() {
 
       {showAuthModal && (
         <AuthModal
-          onClose={() => setShowAuthModal(false)}
-          onSuccess={() => setShowAuthModal(false)}
+          initialMode={isPasswordReset ? 'new-password' : 'sign-in'}
+          initialError={authLink.error ?? ''}
+          onClose={closeAuthModal}
+          onSuccess={closeAuthModal}
         />
       )}
 
