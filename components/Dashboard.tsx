@@ -1863,6 +1863,7 @@ export default function Dashboard({
       return;
     }
 
+    void bookingService.sendEmails('cancelled-by-venue', [booking.id], language);
     if (onCancel) {
       onCancel(booking.id);
     }
@@ -1889,6 +1890,12 @@ export default function Dashboard({
 
       const results = await Promise.all(
         uniqueBookings.map((b) => bookingService.cancel(b.dbId || b.id))
+      );
+
+      void bookingService.sendEmails(
+        'cancelled-by-venue',
+        uniqueBookings.filter((_, i) => results[i]).map((b) => b.id),
+        language
       );
 
       if (results.some((ok) => !ok)) {

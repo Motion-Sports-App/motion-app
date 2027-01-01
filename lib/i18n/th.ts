@@ -820,6 +820,12 @@ export const th = {
   "Booking code": "รหัสการจอง",
   "Booking confirmed: {venue}, {date}": "ยืนยันการจองแล้ว: {venue}, {date}",
   "You got this email because you booked a court on Motion.": "คุณได้รับอีเมลนี้เพราะคุณจองคอร์ทผ่าน Motion",
+  "Booking cancelled: {venue}, {date}": "ยกเลิกการจองแล้ว: {venue}, {date}",
+  "Your booking is cancelled": "การจองของคุณถูกยกเลิกแล้ว",
+  "The venue cancelled this booking. Please contact them if you have any questions.": "สนามได้ยกเลิกการจองนี้ หากมีข้อสงสัย โปรดติดต่อสนาม",
+  "New booking: {venue}, {date}": "การจองใหม่: {venue}, {date}",
+  "New booking": "การจองใหม่",
+  "You got this email because you manage this venue on Motion.": "คุณได้รับอีเมลนี้เพราะคุณดูแลสนามนี้บน Motion",
 };
 
 export default th;

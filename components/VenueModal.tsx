@@ -259,7 +259,7 @@ export default function VenueModal({
     }
 
     // Not awaited, so the player doesn't wait for the email
-    if (user) void bookingService.emailConfirmation(result.bookingCodes ?? [], language);
+    void bookingService.sendEmails('booked', result.bookingCodes ?? [], language);
 
     const bookingCode = result.data.booking_code;
     const pointsEarned = result.data.points_earned;

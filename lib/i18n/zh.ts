@@ -820,6 +820,12 @@ export const zh: Translations = {
   "Booking code": "预订编号",
   "Booking confirmed: {venue}, {date}": "预订已确认：{venue}，{date}",
   "You got this email because you booked a court on Motion.": "您收到此邮件是因为您在 Motion 上预订了场地。",
+  "Booking cancelled: {venue}, {date}": "预订已取消：{venue}，{date}",
+  "Your booking is cancelled": "您的预订已取消",
+  "The venue cancelled this booking. Please contact them if you have any questions.": "场馆已取消此预订。如有疑问，请联系场馆。",
+  "New booking: {venue}, {date}": "新预订：{venue}，{date}",
+  "New booking": "新预订",
+  "You got this email because you manage this venue on Motion.": "您收到此邮件是因为您在 Motion 上管理此场馆。",
 };
 
 export default zh;

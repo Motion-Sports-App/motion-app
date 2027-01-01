@@ -1,5 +1,12 @@
 import { money, SITE_URL } from '@/lib/constants';
-import { translate, translateBooking, translateList, type Language } from '@/lib/i18n';
+import {
+  translate,
+  translateBooking,
+  translateList,
+  translateText,
+  type Language,
+  type Phrase,
+} from '@/lib/i18n';
 import { formatDate } from '@/lib/i18n/dates';
 
 export type EmailedBooking = {
@@ -11,13 +18,61 @@ export type EmailedBooking = {
   time_slot: string | null;
   total_amount: number | string | null;
   price: number | string | null;
+  customer_name: string | null;
 };
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** One confirmation for everything booked in a single checkout: one row per hour. */
-export function buildBookingEmail(rows: EmailedBooking[], language: Language) {
+const EMAILS = {
+  confirmed: {
+    subject: 'Booking confirmed: {venue}, {date}',
+    heading: "You're in. Game on!",
+    intro: null,
+    button: 'View my bookings',
+    path: '/?view=bookings',
+    reason: 'You got this email because you booked a court on Motion.',
+  },
+  cancelled: {
+    subject: 'Booking cancelled: {venue}, {date}',
+    heading: 'Your booking is cancelled',
+    intro: null,
+    button: 'Book a court',
+    path: '/',
+    reason: 'You got this email because you booked a court on Motion.',
+  },
+  'cancelled-by-venue': {
+    subject: 'Booking cancelled: {venue}, {date}',
+    heading: 'Your booking is cancelled',
+    intro: 'The venue cancelled this booking. Please contact them if you have any questions.',
+    button: 'Book a court',
+    path: '/',
+    reason: 'You got this email because you booked a court on Motion.',
+  },
+  'new-booking': {
+    subject: 'New booking: {venue}, {date}',
+    heading: 'New booking',
+    intro: null,
+    button: 'Venue dashboard',
+    path: '/?view=venue-admin',
+    reason: 'You got this email because you manage this venue on Motion.',
+  },
+} satisfies Record<string, Record<string, Phrase | string | null>>;
+
+/**
+ * One email for bookings with the same customer, venue and day: one row per hour.
+ * With several languages the wording appears in each, and the details in the first.
+ */
+export function buildBookingEmail(
+  kind: keyof typeof EMAILS,
+  rows: EmailedBooking[],
+  languages: Language[]
+) {
+  const email = EMAILS[kind];
+  const [language] = languages;
+  const inEach = (phrase: string) => languages.map((l) => translateText(l, phrase));
+  const label = (phrase: Phrase) => inEach(phrase).join(' / ');
+
   const slotOf = (b: EmailedBooking) => b.time_slot || b.booking_time || '';
   const bookings = [...rows].sort((a, b) => slotOf(a).localeCompare(slotOf(b)));
   const [first] = bookings;
@@ -27,28 +82,36 @@ export function buildBookingEmail(rows: EmailedBooking[], language: Language) {
   const total = bookings.reduce((sum, b) => sum + Number(b.total_amount || b.price || 0), 0);
 
   const details: [string, string[]][] = [
-    [translate(language, 'Venue'), [venue]],
-    [translate(language, 'Sport'), [translateList(language, first.sport)]],
-    [translate(language, 'Date'), [date]],
-    [translate(language, 'Time'), bookings.map((b) => translateBooking(language, slotOf(b)))],
-    [translate(language, 'Booking code'), bookings.map((b) => b.booking_code)],
-    [translate(language, 'Total'), [money(total)]],
+    ...(kind === 'new-booking'
+      ? [[label('Player'), [(first.customer_name || '-').slice(0, 80)]] as [string, string[]]]
+      : []),
+    [label('Venue'), [venue]],
+    [label('Sport'), [translateList(language, first.sport)]],
+    [label('Date'), [date]],
+    [label('Time'), bookings.map((b) => translateBooking(language, slotOf(b)))],
+    [label('Booking code'), bookings.map((b) => b.booking_code)],
+    // A price on a cancellation could read as a charge
+    ...(kind === 'confirmed' || kind === 'new-booking'
+      ? [[label('Total'), [money(total)]] as [string, string[]]]
+      : []),
   ];
 
-  const subject = translate(language, 'Booking confirmed: {venue}, {date}', { venue, date });
-  const heading = translate(language, "You're in. Game on!");
-  const button = translate(language, 'View my bookings');
-  const reason = translate(language, 'You got this email because you booked a court on Motion.');
-  const link = `${SITE_URL}/?view=bookings`;
+  const subject = translate(language, email.subject as Phrase, { venue, date });
+  const headings = inEach(email.heading);
+  const intros = email.intro ? inEach(email.intro) : [];
+  const button = label(email.button as Phrase);
+  const reasons = inEach(email.reason);
+  const link = `${SITE_URL}${email.path}`;
 
   const text = [
-    heading,
+    ...headings,
     '',
+    ...(intros.length ? [...intros, ''] : []),
     ...details.map(([label, lines]) => `${label}: ${lines.join('\n  ')}`),
     '',
     `${button}: ${link}`,
     '',
-    reason,
+    ...reasons,
   ].join('\n');
 
   // Email apps ignore most modern CSS, hence the tables and inline styles
@@ -59,7 +122,8 @@ export function buildBookingEmail(rows: EmailedBooking[], language: Language) {
 <table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:20px">
 <tr><td style="padding:32px 28px">
 <p style="margin:0;font-size:14px;font-weight:bold;letter-spacing:2px;color:#FF5A36">MOTION</p>
-<h1 style="margin:12px 0 20px;font-size:26px;line-height:1.2">${escapeHtml(heading)}</h1>
+<h1 style="margin:12px 0 20px;font-size:26px;line-height:1.25">${headings.map(escapeHtml).join('<br>')}</h1>
+${intros.map((line) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${escapeHtml(line)}</p>`).join('\n')}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.5">
 ${details
   .map(
@@ -71,7 +135,7 @@ ${details
   .join('\n')}
 </table>
 <p style="margin:24px 0 0"><a href="${link}" style="display:block;padding:14px;border-radius:999px;background:#0B0B0C;color:#ffffff;font-size:15px;font-weight:bold;text-align:center;text-decoration:none">${escapeHtml(button)}</a></p>
-<p style="margin:20px 0 0;font-size:12px;color:#6b6b70">${escapeHtml(reason)}</p>
+<p style="margin:20px 0 0;font-size:12px;color:#6b6b70">${reasons.map(escapeHtml).join('<br>')}</p>
 </td></tr>
 </table>
 </body>

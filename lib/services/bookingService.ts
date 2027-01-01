@@ -294,22 +294,30 @@ export const bookingService = {
     };
   },
 
-  /** Email the signed-in player their new bookings. A failure never affects the booking. */
-  async emailConfirmation(bookingCodes: string[], language: Language): Promise<void> {
+  /**
+   * Email the people concerned after bookings are made or cancelled. The server decides
+   * who that is. A failure never affects the booking.
+   */
+  async sendEmails(
+    event: 'booked' | 'cancelled' | 'cancelled-by-venue',
+    bookingCodes: string[],
+    language: Language
+  ): Promise<void> {
     try {
       const { data } = await supabase.auth.getSession();
-      if (!data.session || bookingCodes.length === 0) return;
+      if (bookingCodes.length === 0) return;
       const response = await fetch('/api/booking-email', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${data.session.access_token}`,
+          ...(data.session && { Authorization: `Bearer ${data.session.access_token}` }),
         },
-        body: JSON.stringify({ bookingCodes, language }),
+        body: JSON.stringify({ event, bookingCodes, language }),
         // Still sent if the player closes the page straight away
         keepalive: true,
       });
-      if (!response.ok) console.error('Booking email not sent:', response.status);
+      // 404: nobody to email, such as a venue without an owner account
+      if (!response.ok && response.status !== 404) console.error('Booking email not sent:', response.status);
     } catch (err) {
       console.error('Booking email not sent:', err);
     }

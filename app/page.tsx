@@ -135,7 +135,7 @@ function getInitialPartnerMode(): 'venue_form' | 'coach_form' | 'apply_venue' {
 }
 
 export default function Home() {
-  const { t, tData, tBooking, tDate } = useLanguage();
+  const { t, tData, tBooking, tDate, language } = useLanguage();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [isChoosingPassword, setIsChoosingPassword] = useState(false);
   useEffect(() => {
@@ -451,17 +451,24 @@ export default function Home() {
     };
   }, [venues]);
 
-  const handleCancelBooking = async (id: string) => {
+  const handleCancelBooking = async (id: string): Promise<boolean> => {
     setBookings((old) =>
       old.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b))
     );
-    if (await bookingService.cancel(id)) return;
+    if (await bookingService.cancel(id)) return true;
     setBookings((old) =>
       old.map((b) => (b.id === id ? { ...b, status: 'Confirmed' } : b))
     );
     window.alert(
       t("This booking couldn't be cancelled. Sign in with the email you booked with, or contact the venue.")
     );
+    return false;
+  };
+
+  const handlePlayerCancel = async (id: string) => {
+    if (await handleCancelBooking(id)) {
+      void bookingService.sendEmails('cancelled', [id], language);
+    }
   };
 
   const handleResetFilters = () => {
@@ -1069,7 +1076,7 @@ export default function Home() {
           user={user}
           bookings={bookings}
           onBack={() => resetViews(true)}
-          onCancel={handleCancelBooking}
+          onCancel={handlePlayerCancel}
         />
       ) : activeView === 'venue-admin' ? (
         <Dashboard
