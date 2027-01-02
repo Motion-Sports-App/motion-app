@@ -1,10 +1,10 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { buildBookingEmail, type EmailedBooking } from '@/lib/bookingEmail';
 import { isLanguage, type Language } from '@/lib/i18n';
 import { getDisplayNames } from '@/lib/server/displayNames';
 import { canSendEmail, sendEmails, type Email } from '@/lib/server/mailer';
 import { getAdminClient, getRequestUser, sameEmail } from '@/lib/server/requestAuth';
+import { getManagedVenueIds, getOwnerEmail } from '@/lib/server/venueAccess';
 import { bangkokNow } from '@/lib/slots';
 
 export const maxDuration = 30;
@@ -50,35 +50,11 @@ const unsent = (kind: string, rows: BookingRow[]) =>
 const sentKeys = (kind: string, rows: BookingRow[]) =>
   rows.map((b) => `${kind}:${b.booking_code}`);
 
-/** The sign-in email of a venue's owner. Players can't read it, so this needs the secret key. */
-async function getOwnerEmail(admin: SupabaseClient, venueId: BookingRow['venue_id']) {
-  if (venueId == null) return null;
-  const { data: venue, error } = await admin
-    .from('venues')
-    .select('owner_id')
-    .eq('id', venueId)
-    .maybeSingle();
-  if (error) console.error('Booking email: could not read the venue:', error);
-  if (!venue?.owner_id) return null;
-  const { data, error: userError } = await admin.auth.admin.getUserById(venue.owner_id);
-  if (userError) console.error('Booking email: could not read the venue owner:', userError);
-  return data.user?.email_confirmed_at ? data.user.email ?? null : null;
-}
-
-/** Which of these venues the signed-in person may act for. */
-async function getManagedVenueIds(db: SupabaseClient, userId: string, rows: BookingRow[]) {
-  const ids = [...new Set(rows.map((b) => b.venue_id).filter((id) => id != null))];
-  const { data: isAdmin } = await db.rpc('is_motion_admin');
-  if (isAdmin === true) return new Set(ids.map(String));
-  const { data } = await db.from('venues').select('id').in('id', ids).eq('owner_id', userId);
-  return new Set((data ?? []).map((v) => String(v.id)));
-}
-
 /**
  * Emails about bookings that were just made or cancelled:
  * - booked: the player (if signed in) and the venue's owner
  * - cancelled-by-venue: the customers, when their venue cancelled
- * Players who cancel are emailed by /api/cancel-booking.
+ * Requests to cancel, and their answers, are emailed by /api/cancel-requests.
  * Everything in the emails, and who gets them, comes from the database.
  */
 export async function POST(req: NextRequest) {
@@ -135,7 +111,11 @@ export async function POST(req: NextRequest) {
   ) => emails.push({ keys: sentKeys(kind, group), to, content: buildBookingEmail(kind, group, languages) });
 
   if (event === 'cancelled-by-venue') {
-    const managed = await getManagedVenueIds(reader, user!.id, rows);
+    const managed = await getManagedVenueIds(
+      reader,
+      user!.id,
+      rows.map((b) => b.venue_id)
+    );
     // Walk-ins are saved under the venue's own address, so there is nobody to tell
     const customers = rows.filter(
       (b) =>

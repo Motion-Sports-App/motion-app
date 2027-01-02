@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useState, useMemo } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { ArrowLeft, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, History } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageProvider';
 import BookingDetailsModal from '@/components/BookingDetailsModal';
 import { money } from '@/lib/constants';
-import { getCourts, getHours, groupCheckouts, type CancelItem } from '@/lib/courtBookings';
+import { getCourts, getHours, groupCheckouts, type CancelItem, type CancelRequest } from '@/lib/courtBookings';
 import type { Venue } from '@/lib/data';
-import type { Booking } from '@/lib/services/bookingService';
+import { bookingService, type Booking } from '@/lib/services/bookingService';
 import { bangkokNow, formatSlots } from '@/lib/slots';
 
 /** True once the last hour has ended in Bangkok, where every venue is. */
@@ -45,13 +45,14 @@ export default function UserBookingsView({
   bookings,
   venues,
   onBack,
-  onCancel,
+  onRequestCancel,
 }: {
   user: any;
   bookings: Booking[];
   venues: Venue[];
   onBack: () => void;
-  onCancel: (items: CancelItem[]) => Promise<boolean>;
+  /** Resolves to false when the request couldn't be sent. */
+  onRequestCancel: (items: CancelItem[]) => Promise<boolean>;
 }) {
   const { t, tData, tBooking, tDate } = useLanguage();
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
@@ -60,7 +61,8 @@ export default function UserBookingsView({
   const [pastLimit, setPastLimit] = useState(5);
   // Any booking code of the open entry, so it stays open while its hours change
   const [openCode, setOpenCode] = useState<string | null>(null);
-  const [cancelledAmount, setCancelledAmount] = useState('');
+  const [notice, setNotice] = useState('');
+  const [requests, setRequests] = useState<CancelRequest[]>([]);
   const closeDetails = useCallback(() => setOpenCode(null), []);
 
   const entries = useMemo(
@@ -81,14 +83,36 @@ export default function UserBookingsView({
   const totalPoints = entries.reduce((sum, e) => sum + e.points, 0);
   const openEntry = entries.find((e) => e.rows.some((b) => b.id === openCode));
 
-  const handleCancel = async (items: CancelItem[], amount: string) => {
-    setCancelledAmount('');
-    const done = await onCancel(items);
-    if (done) {
-      setCancelledAmount(amount);
+  /** The open request for an entry, or else the last one the venue declined. */
+  const findRequest = (rows: Booking[]) => {
+    const own = requests.filter((r) => r.parts.some((p) => rows.some((b) => b.id === p.code)));
+    return own.find((r) => r.status === 'pending') ?? own[own.length - 1];
+  };
+
+  const userId = user?.id;
+  const loadRequests = useCallback(async () => {
+    const loaded = userId ? await bookingService.getCancelRequests() : [];
+    if (loaded) setRequests(loaded);
+  }, [userId]);
+  useEffect(() => {
+    loadRequests();
+  }, [loadRequests, bookings]);
+
+  const handleRequest = async (items: CancelItem[], amount: string) => {
+    setNotice('');
+    const isSent = await onRequestCancel(items);
+    await loadRequests();
+    if (isSent) {
+      setNotice(t('Request sent: {amount}. We will email you when the venue decides.', { amount }));
       setOpenCode(null);
     }
-    return done;
+    return isSent;
+  };
+
+  const handleWithdraw = async (id: string) => {
+    const isDone = await bookingService.decideCancelRequest(id, 'withdraw');
+    await loadRequests();
+    return isDone;
   };
 
   // Slice list if in "past" tab according to current pastLimit
@@ -149,12 +173,12 @@ export default function UserBookingsView({
         </button>
       </div>
 
-      {cancelledAmount && (
+      {notice && (
         <p
           role="status"
           className="mt-5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-5 py-3 text-sm font-bold text-[#101310] dark:text-[#F7F8F4]"
         >
-          {t('Cancelled: {amount}', { amount: cancelledAmount })}
+          {notice}
         </p>
       )}
 
@@ -163,12 +187,12 @@ export default function UserBookingsView({
         {displayedList.length > 0 ? (
           <>
             <div className="divide-y divide-black/5 dark:divide-white/10">
-              {displayedList.map(({ key, first, isCancelled, isPast, time, courts, price }) => (
+              {displayedList.map(({ key, rows, first, isCancelled, isPast, time, courts, price }) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => {
-                    setCancelledAmount('');
+                    setNotice('');
                     setOpenCode(key);
                   }}
                   className="flex w-full flex-col gap-3 p-5 text-left transition hover:bg-black/[0.03] dark:hover:bg-white/5 sm:flex-row sm:items-center sm:justify-between"
@@ -196,7 +220,13 @@ export default function UserBookingsView({
                           : 'bg-[#edf5d2] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
                       }`}
                     >
-                      {isCancelled ? t('Cancelled') : isPast ? t('Completed') : t('Confirmed')}
+                      {isCancelled
+                        ? t('Cancelled')
+                        : isPast
+                        ? t('Completed')
+                        : findRequest(rows)?.status === 'pending'
+                        ? t('Cancellation requested')
+                        : t('Confirmed')}
                     </span>
                     <b className="text-sm text-[#101310] dark:text-[#F7F8F4]">{money(price)}</b>
                     <span className="ml-auto flex items-center gap-1 text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 sm:ml-2">
@@ -249,7 +279,9 @@ export default function UserBookingsView({
           rows={openEntry.rows}
           venue={venues.find((v) => String(v.id) === openEntry.first.venueId)}
           isSignedIn={Boolean(user)}
-          onCancel={handleCancel}
+          request={findRequest(openEntry.rows)}
+          onRequest={handleRequest}
+          onWithdraw={handleWithdraw}
           onClose={closeDetails}
         />
       )}

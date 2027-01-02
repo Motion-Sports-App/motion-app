@@ -40,6 +40,7 @@ import {
   type CoachVenueAffiliation,
   type CoachSearchResult,
 } from '@/lib/services/partnerService';
+import CancelRequestsPanel from '@/components/CancelRequestsPanel';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import DefaultAvatar from '@/components/DefaultAvatar';
 import type { Venue, OperatingHours } from '@/lib/data';
@@ -2288,6 +2289,13 @@ export default function Dashboard({
                 </div>
               </div>
             </div>
+
+            {selectedVenue && (
+              <CancelRequestsPanel
+                venueId={String(selectedVenue.id)}
+                onApproved={fetchVenueBookings}
+              />
+            )}
 
             {/* COMPACT COURT & TIMESLOT MATRIX */}
             <div className="mt-5 rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] p-5 sm:p-6 shadow-sm">

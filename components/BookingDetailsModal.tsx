@@ -10,6 +10,7 @@ import {
   getSlotTime,
   splitCourts,
   type CancelItem,
+  type CancelRequest,
 } from '@/lib/courtBookings';
 import type { Venue } from '@/lib/data';
 import type { Booking } from '@/lib/services/bookingService';
@@ -18,34 +19,39 @@ import { bangkokNow, hasSlotStarted } from '@/lib/slots';
 const STEP_BUTTON =
   'grid h-10 w-10 place-items-center rounded-full border border-black/15 dark:border-white/20 transition hover:border-red-600 hover:text-red-600 disabled:pointer-events-none disabled:opacity-30';
 
-/** One checkout: every hour and court in it, and a way to cancel any number of them. */
+/** One checkout: every hour and court in it, and a way to ask the venue to cancel any number of them. */
 export default function BookingDetailsModal({
   rows,
   venue,
   isSignedIn,
-  onCancel,
+  request,
+  onRequest,
+  onWithdraw,
   onClose,
 }: {
   rows: Booking[];
   venue?: Venue;
   isSignedIn: boolean;
-  /** Resolves to false when not everything could be cancelled. */
-  onCancel: (items: CancelItem[], amount: string) => Promise<boolean>;
+  /** The booking's open request, or the last one the venue declined. */
+  request?: CancelRequest;
+  /** These resolve to false when they didn't work. */
+  onRequest: (items: CancelItem[], amount: string) => Promise<boolean>;
+  onWithdraw: (id: string) => Promise<boolean>;
   onClose: () => void;
 }) {
   const { language, t, tData, tBooking, tDate } = useLanguage();
   // How many courts to cancel in each hour, by booking code
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const [isCancelling, setIsCancelling] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isCancelling) onClose();
+      if (e.key === 'Escape' && !isBusy) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, isCancelling]);
+  }, [onClose, isBusy]);
 
   const now = bangkokNow();
   const hours = rows.map((b) => ({
@@ -55,7 +61,9 @@ export default function BookingDetailsModal({
     isCancelled: b.status === 'Cancelled',
     hasStarted: hasSlotStarted(b.date, b.time, now),
   }));
-  const open = isSignedIn ? hours.filter((h) => !h.isCancelled && !h.hasStarted) : [];
+  const pending = request?.status === 'pending' ? request : undefined;
+  // One request at a time, so nothing can be chosen while the venue decides
+  const open = isSignedIn && !pending ? hours.filter((h) => !h.isCancelled && !h.hasStarted) : [];
   const picked = open
     .map((h) => ({
       code: h.booking.id,
@@ -72,17 +80,24 @@ export default function BookingDetailsModal({
     setHasFailed(false);
   };
 
-  const handleCancel = async () => {
-    setIsCancelling(true);
+  const handleRequest = async () => {
+    setIsBusy(true);
     setHasFailed(false);
-    const done = await onCancel(
+    const isSent = await onRequest(
       picked.map(({ code, courts, of }) => ({ code, count: courts.length, of })),
       amount
     );
-    if (done) return; // the page closes this window
+    if (isSent) return; // the page closes this window
     setCounts({});
     setHasFailed(true);
-    setIsCancelling(false);
+    setIsBusy(false);
+  };
+
+  const handleWithdraw = async () => {
+    if (!pending) return;
+    setIsBusy(true);
+    setHasFailed(!(await onWithdraw(pending.id)));
+    setIsBusy(false);
   };
 
   const [first] = rows;
@@ -94,7 +109,7 @@ export default function BookingDetailsModal({
   return (
     <div
       className="fixed inset-0 z-[1200] flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
-      onClick={() => !isCancelling && onClose()}
+      onClick={() => !isBusy && onClose()}
     >
       <div
         role="dialog"
@@ -114,7 +129,7 @@ export default function BookingDetailsModal({
           <button
             type="button"
             onClick={onClose}
-            disabled={isCancelling}
+            disabled={isBusy}
             aria-label={t('Close')}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/15 dark:border-white/20 transition hover:border-[#FF5A36] hover:text-[#FF5A36]"
           >
@@ -142,12 +157,30 @@ export default function BookingDetailsModal({
             </p>
           )}
 
+          {request && (
+            <div
+              role="status"
+              className="mt-5 rounded-2xl border border-[#FF5A36]/40 bg-[#FFF2EF] dark:bg-[#FF5A36]/15 p-4 text-sm"
+            >
+              <p className="font-extrabold">
+                {pending
+                  ? t('Waiting for the venue to approve')
+                  : t('The venue declined your request to cancel')}
+              </p>
+              <p className="mt-0.5 text-black/65 dark:text-white/70">
+                {describeAmount(language, request.parts)}
+                {pending && <> · {t('Your courts stay booked until then.')}</>}
+              </p>
+            </div>
+          )}
+
           {open.length > 0 && (
             <div className="mt-5 flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-extrabold">{t('Choose how many courts to cancel')}</p>
                 <p className="mt-0.5 text-xs text-black/55 dark:text-white/60">
-                  {t('The highest court numbers are cancelled first.')}
+                  {t('The highest court numbers are cancelled first.')}{' '}
+                  {t('The venue has to approve, and your courts stay booked until then.')}
                 </p>
               </div>
               <button
@@ -159,7 +192,7 @@ export default function BookingDetailsModal({
                       : Object.fromEntries(open.map((h) => [h.booking.id, h.courts.length]))
                   )
                 }
-                disabled={isCancelling}
+                disabled={isBusy}
                 className="shrink-0 text-xs font-bold text-[#FF5A36] underline"
               >
                 {isAllPicked ? t('Clear') : t('Select all')}
@@ -171,7 +204,9 @@ export default function BookingDetailsModal({
             {hours.map((h) => {
               const canCancel = open.includes(h);
               const count = canCancel ? counts[h.booking.id] ?? 0 : 0;
-              const { cancel } = splitCourts(h.courts, count);
+              const cancel =
+                pending?.parts.find((p) => p.code === h.booking.id)?.courts ??
+                splitCourts(h.courts, count).cancel;
               const setCount = (n: number) => choose({ ...counts, [h.booking.id]: n });
               return (
                 <li key={h.booking.id} className={`p-4 ${h.isCancelled ? 'opacity-60' : ''}`}>
@@ -212,7 +247,7 @@ export default function BookingDetailsModal({
                           type="button"
                           aria-label={t('Cancel fewer courts')}
                           onClick={() => setCount(count - 1)}
-                          disabled={count === 0 || isCancelling}
+                          disabled={count === 0 || isBusy}
                           className={STEP_BUTTON}
                         >
                           <Minus size={16} />
@@ -224,7 +259,7 @@ export default function BookingDetailsModal({
                           type="button"
                           aria-label={t('Cancel more courts')}
                           onClick={() => setCount(count + 1)}
-                          disabled={count === h.courts.length || isCancelling}
+                          disabled={count === h.courts.length || isBusy}
                           className={STEP_BUTTON}
                         >
                           <Plus size={16} />
@@ -251,30 +286,39 @@ export default function BookingDetailsModal({
           </div>
         </div>
 
-        {(open.length > 0 || hasFailed || !isSignedIn) && (
+        {(open.length > 0 || pending || hasFailed || !isSignedIn) && (
           <div className="border-t border-black/10 dark:border-white/10 p-5">
             {hasFailed && (
               <p role="alert" className="mb-3 text-sm font-bold text-red-600 dark:text-red-400">
-                {t('Not everything could be cancelled. Please check what is still booked and try again.')}
+                {t("That didn't go through. The booking may have changed, so please check it and try again.")}
               </p>
             )}
             {!isSignedIn ? (
               <p className="text-sm text-black/60 dark:text-white/65">
                 {t('To cancel, sign in with the email you booked with, or contact the venue.')}
               </p>
+            ) : pending ? (
+              <button
+                type="button"
+                onClick={handleWithdraw}
+                disabled={isBusy}
+                className="w-full rounded-full border border-black/15 dark:border-white/20 px-5 py-3.5 text-sm font-black transition hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
+              >
+                {t('Withdraw request')}
+              </button>
             ) : (
               open.length > 0 && (
                 <button
                   type="button"
-                  onClick={handleCancel}
-                  disabled={picked.length === 0 || isCancelling}
+                  onClick={handleRequest}
+                  disabled={picked.length === 0 || isBusy}
                   className="w-full rounded-full bg-red-600 px-5 py-3.5 text-sm font-black text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-black/10 disabled:text-black/50 dark:disabled:bg-white/10 dark:disabled:text-white/50"
                 >
-                  {isCancelling
-                    ? t('Cancelling...')
+                  {isBusy
+                    ? t('Sending...')
                     : picked.length === 0
                     ? t('Choose how many courts to cancel')
-                    : t('Cancel {amount}', { amount })}
+                    : t('Ask to cancel {amount}', { amount })}
                 </button>
               )
             )}

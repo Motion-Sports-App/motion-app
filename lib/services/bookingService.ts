@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { ALL_BOOKING_SLOTS } from '@/lib/constants';
-import { extractExplicitCourts, type CancelItem } from '@/lib/courtBookings';
+import { extractExplicitCourts, type CancelItem, type CancelRequest } from '@/lib/courtBookings';
 import type { Language } from '@/lib/i18n';
 
 export type Booking = {
@@ -96,6 +96,24 @@ async function fetchBookedSlots(date: string, venueId?: string) {
     .eq('booking_date', date)
     .not('status', 'ilike', 'cancelled');
   return venueId ? query.eq('venue_id', venueId) : query;
+}
+
+async function callCancelRequests(method: string, query: string, body?: unknown) {
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return null;
+    return await fetch(`/api/cancel-requests${query}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${data.session.access_token}`,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (err) {
+    console.error('Cancellation requests:', err);
+    return null;
+  }
 }
 
 export const bookingService = {
@@ -321,24 +339,25 @@ export const bookingService = {
     }
   },
 
-  /** Cancel some or all courts of the signed-in player's booking. They get one email about it. */
-  async cancelCourts(items: CancelItem[], language: Language): Promise<boolean> {
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) return false;
-      const response = await fetch('/api/cancel-booking', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${data.session.access_token}`,
-        },
-        body: JSON.stringify({ items, language }),
-      });
-      return response.ok;
-    } catch (err) {
-      console.error('Could not cancel the booking:', err);
-      return false;
-    }
+  /** Ask the venue to cancel some or all courts of the signed-in player's booking. */
+  async requestCancel(items: CancelItem[], language: Language): Promise<boolean> {
+    const response = await callCancelRequests('POST', '', { items, language });
+    return Boolean(response?.ok);
+  },
+
+  /** Open requests: one venue's, or else the signed-in player's. Null if they can't be loaded. */
+  async getCancelRequests(venueId?: string): Promise<CancelRequest[] | null> {
+    const query = venueId ? `?venue=${encodeURIComponent(venueId)}` : '';
+    const response = await callCancelRequests('GET', query);
+    return response?.ok ? (await response.json()).requests : null;
+  },
+
+  async decideCancelRequest(
+    id: string,
+    action: 'approve' | 'decline' | 'withdraw'
+  ): Promise<boolean> {
+    const response = await callCancelRequests('PATCH', '', { id, action });
+    return Boolean(response?.ok);
   },
 
   /**

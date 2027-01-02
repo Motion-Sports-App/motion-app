@@ -38,10 +38,26 @@ const EMAILS = {
   cancelled: {
     subject: 'Booking cancelled: {venue}, {date}',
     heading: 'Your booking is cancelled',
-    intro: null,
+    intro: 'The venue approved your request. If you have already paid, please contact them about your refund.',
     button: 'Book a court',
     path: '/',
     reason: 'You got this email because you booked a court on Motion.',
+  },
+  'cancel-declined': {
+    subject: 'Cancellation declined: {venue}, {date}',
+    heading: 'Your courts are still booked',
+    intro: 'The venue declined your request to cancel. Please contact them if you have any questions.',
+    button: 'View my bookings',
+    path: '/?view=bookings',
+    reason: 'You got this email because you booked a court on Motion.',
+  },
+  'cancel-request': {
+    subject: 'Cancellation request: {venue}, {date}',
+    heading: 'Cancellation request',
+    intro: 'A player wants to cancel. Their courts stay booked until you approve this in your venue dashboard.',
+    button: 'Venue dashboard',
+    path: '/?view=venue-admin',
+    reason: 'You got this email because you manage this venue on Motion.',
   },
   'cancelled-by-venue': {
     subject: 'Booking cancelled: {venue}, {date}',
@@ -83,7 +99,9 @@ export function buildBookingEmail(
   const slotLines = (list: EmailedBooking[]) =>
     inOrder(list).map((b) => translateBooking(language, slotOf(b)));
   const bookings = inOrder(rows);
-  const isCancellation = kind === 'cancelled' || kind === 'cancelled-by-venue';
+  const isRequest = kind === 'cancel-request' || kind === 'cancel-declined';
+  const isCancellation = isRequest || kind === 'cancelled' || kind === 'cancelled-by-venue';
+  const isForVenue = kind === 'new-booking' || kind === 'cancel-request';
   const [first] = bookings;
 
   const venue = first.venue_name || translate(language, 'Court Booking');
@@ -91,7 +109,7 @@ export function buildBookingEmail(
   const total = bookings.reduce((sum, b) => sum + Number(b.total_amount || b.price || 0), 0);
 
   const details: [string, string[]][] = [
-    ...(kind === 'new-booking'
+    ...(isForVenue
       ? [[label('Player'), [(first.customer_name || '-').slice(0, 80)]] as [string, string[]]]
       : []),
     [label('Venue'), [venue]],
@@ -100,7 +118,7 @@ export function buildBookingEmail(
     ...(isCancellation
       ? [
           [
-            label('Cancelled'),
+            label(isRequest ? 'Asked to cancel' : 'Cancelled'),
             [
               describeAmount(
                 language,
@@ -118,10 +136,12 @@ export function buildBookingEmail(
       ? [[label('Still booked'), slotLines(stillBooked)] as [string, string[]]]
       : []),
     [label('Booking code'), bookings.map((b) => b.booking_code)],
-    // A price on a cancellation could read as a charge
+    // A plain total on a cancellation could read as a charge
     ...(!isCancellation
       ? [[label('Total'), [money(total)]] as [string, string[]]]
-      : []),
+      : kind === 'cancel-declined'
+      ? []
+      : [[label('Refund if already paid'), [money(total)]] as [string, string[]]]),
   ];
 
   const subject = translate(language, email.subject as Phrase, { venue, date });

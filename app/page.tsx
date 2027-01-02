@@ -469,10 +469,10 @@ export default function Home() {
     if (user?.email) setBookings(await bookingService.getByUserEmail(user.email));
   };
 
-  const handlePlayerCancel = async (items: CancelItem[]) => {
-    const cancelled = await bookingService.cancelCourts(items, language);
+  const handleCancelRequest = async (items: CancelItem[]) => {
+    const isSent = await bookingService.requestCancel(items, language);
     await reloadBookings();
-    return cancelled;
+    return isSent;
   };
 
   const handleResetFilters = () => {
@@ -1081,7 +1081,7 @@ export default function Home() {
           bookings={bookings}
           venues={venues}
           onBack={() => resetViews(true)}
-          onCancel={handlePlayerCancel}
+          onRequestCancel={handleCancelRequest}
         />
       ) : activeView === 'venue-admin' ? (
         <Dashboard

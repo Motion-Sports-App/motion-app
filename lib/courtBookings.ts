@@ -24,6 +24,19 @@ export function getCourts(slot: string, courtCount?: number | null): number[] {
 /** How many courts to cancel in one booking, and how many it had when that was chosen. */
 export type CancelItem = { code: string; count: number; of: number };
 
+/** A player's request to cancel, as the site shows it. */
+export type CancelRequest = {
+  id: string;
+  status: 'pending' | 'declined';
+  date: string;
+  createdAt: string;
+  sport: string;
+  customerName: string;
+  /** What the courts cost. */
+  value: number;
+  parts: { code: string; slot: string; courts: number[] }[];
+};
+
 /** Which courts go when some are cancelled: the highest numbers first. */
 export function splitCourts(courts: number[], cancelCount: number) {
   const sorted = [...courts].sort((a, b) => a - b);
