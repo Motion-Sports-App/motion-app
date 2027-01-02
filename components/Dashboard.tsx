@@ -48,6 +48,8 @@ import { useLanguage } from '@/components/LanguageProvider';
 
 type DashboardBooking = Booking & {
   customerName?: string;
+  /** The customer's current display name, when they have an account. */
+  displayName?: string;
   customerPhone?: string;
   customerEmail?: string;
   courtCount?: number;
@@ -66,10 +68,6 @@ type ClusterCellVisual = {
   bottomEdge: boolean;
   leftEdge: boolean;
   rightEdge: boolean;
-  showLabel: boolean;
-  label: string;
-  offsetXPercent: number;
-  offsetYPercent: number;
 };
 
 type CoachModalProfile = {
@@ -294,6 +292,7 @@ const extractVenueSports = (venue: Venue | null): string[] => {
 };
 
 const getMatrixBookerLabel = (booking: DashboardBooking): string => {
+  if (booking.displayName) return booking.displayName;
   const rawName = String(booking.customerName || '').trim();
   if (rawName) {
     const cleaned = rawName
@@ -325,6 +324,29 @@ const getBookerIdentityKey = (booking: DashboardBooking): string => {
   const phoneKey = String(booking.customerPhone || '').trim();
   return phoneKey ? `name:${label}:phone:${phoneKey}` : `name:${label}`;
 };
+
+/** Where a booking's name goes in the court matrix. Rows count from 0, courts from 1. */
+type ClusterLabel = { text: string; row: number; court: number; rows: number; courts: number };
+
+/** The biggest full rectangle inside a booking's cells, so its name never leaves them. */
+function getLabelArea(cells: { r: number; c: number }[]): Omit<ClusterLabel, 'text'> {
+  const filled = new Set(cells.map(({ r, c }) => `${r}:${c}`));
+  let best = { row: cells[0].r, court: cells[0].c, rows: 1, courts: 1 };
+  for (const { r, c } of cells) {
+    let maxCourts = Infinity;
+    for (let rows = 1; filled.has(`${r + rows - 1}:${c}`); rows++) {
+      let courts = 1;
+      while (courts < maxCourts && filled.has(`${r + rows - 1}:${c + courts}`)) courts++;
+      maxCourts = courts;
+      const gain = rows * courts - best.rows * best.courts;
+      // For equal sizes, the wider one fits a name better
+      if (gain > 0 || (gain === 0 && courts > best.courts)) {
+        best = { row: r, court: c, rows, courts };
+      }
+    }
+  }
+  return best;
+}
 
 const isBookingInPast = (booking: DashboardBooking, now: Date) => {
   if (!booking.date) return false;
@@ -481,6 +503,8 @@ export default function Dashboard({
   const [venueBookings, setVenueBookings] = useState<DashboardBooking[]>(
     bookings || []
   );
+
+  const [bookerNames, setBookerNames] = useState<Record<string, string>>({});
 
   const isSuperAdmin = useMemo(() => {
     return Boolean(
@@ -897,6 +921,12 @@ export default function Dashboard({
   const fetchVenueBookings = useCallback(async () => {
     if (!selectedVenue?.id && !selectedVenue?.name) return;
 
+    if (selectedVenue.id) {
+      bookingService
+        .getBookerNames(String(selectedVenue.id))
+        .then((names) => setBookerNames((old) => ({ ...old, ...names })));
+    }
+
     const { data, error } = await supabase
       .from('bookings')
       .select('*')
@@ -1185,7 +1215,8 @@ export default function Dashboard({
 
     const fallbackUsedByTime: Record<string, number> = {};
 
-    activeOnDate.forEach((b) => {
+    activeOnDate.forEach((row) => {
+      const b = { ...row, displayName: bookerNames[row.dbId ?? ''] };
       const rawTime = String(b.time || '');
       const rangeMatch = rawTime.match(/(\d{2}):\d{2}\s*[-–]\s*(\d{2}):\d{2}/);
       const singleMatch = rawTime.match(/(\d{2}):\d{2}/);
@@ -1241,10 +1272,11 @@ export default function Dashboard({
     });
 
     return map;
-  }, [venueBookings, selectedDate, selectedMatrixSport, totalCourts]);
+  }, [venueBookings, bookerNames, selectedDate, selectedMatrixSport, totalCourts]);
 
-  const bookingClusterMeta = useMemo(() => {
+  const { meta: bookingClusterMeta, labels: bookingLabels } = useMemo(() => {
     const meta: Record<string, ClusterCellVisual> = {};
+    const labels: ClusterLabel[] = [];
     const visited = new Set<string>();
     const rowCount = activeHours.length;
 
@@ -1291,77 +1323,7 @@ export default function Dashboard({
           }
         }
 
-        const memberSet = new Set(component.map((item) => `${item.r}:${item.c}`));
-
-        const sumR = component.reduce((acc, item) => acc + item.r, 0);
-        const sumC = component.reduce((acc, item) => acc + item.c, 0);
-        const centerR = sumR / component.length;
-        const centerC = sumC / component.length;
-
-        const candidates: { posR: number; posC: number }[] = [];
-        for (const item of component) {
-          candidates.push({ posR: item.r, posC: item.c });
-          const hasRight = memberSet.has(`${item.r}:${item.c + 1}`);
-          const hasDown = memberSet.has(`${item.r + 1}:${item.c}`);
-          const hasDiag = memberSet.has(`${item.r + 1}:${item.c + 1}`);
-
-          if (hasRight) {
-            candidates.push({ posR: item.r, posC: item.c + 0.5 });
-          }
-          if (hasDown) {
-            candidates.push({ posR: item.r + 0.5, posC: item.c });
-          }
-          if (hasRight && hasDown && hasDiag) {
-            candidates.push({ posR: item.r + 0.5, posC: item.c + 0.5 });
-          }
-        }
-
-        const getBoundaryClearance = (posR: number, posC: number): number => {
-          let minClearance = Infinity;
-          const minR = Math.min(...component.map((x) => x.r)) - 1;
-          const maxR = Math.max(...component.map((x) => x.r)) + 1;
-          const minC = Math.min(...component.map((x) => x.c)) - 1;
-          const maxC = Math.max(...component.map((x) => x.c)) + 1;
-
-          for (let rr = minR; rr <= maxR; rr++) {
-            for (let cc = minC; cc <= maxC; cc++) {
-              if (memberSet.has(`${rr}:${cc}`)) continue;
-              const dR = Math.max(0, Math.abs(posR - rr) - 0.5);
-              const dC = Math.max(0, Math.abs(posC - cc) - 0.5);
-              const weightedDist = Math.hypot(dR * 1.0, dC * 2.2);
-              if (weightedDist < minClearance) {
-                minClearance = weightedDist;
-              }
-            }
-          }
-          return minClearance;
-        };
-
-        let bestPos = { posR: component[0].r, posC: component[0].c };
-        let bestScore = -Infinity;
-
-        for (const cand of candidates) {
-          const clearance = getBoundaryClearance(cand.posR, cand.posC);
-          const distToCentroid = Math.hypot(
-            cand.posR - centerR,
-            cand.posC - centerC
-          );
-          const score = clearance * 100 - distToCentroid;
-          if (score > bestScore) {
-            bestScore = score;
-            bestPos = cand;
-          }
-        }
-
-        const anchorR = Math.floor(bestPos.posR);
-        const anchorC = Math.floor(bestPos.posC);
-        const anchor =
-          component.find((item) => item.r === anchorR && item.c === anchorC) ||
-          component[0];
-
-        const label = getMatrixBookerLabel(startBooking);
-        const offsetXPercent = (bestPos.posC - anchor.c) * 100;
-        const offsetYPercent = (bestPos.posR - anchor.r) * 100;
+        labels.push({ text: getMatrixBookerLabel(startBooking), ...getLabelArea(component) });
 
         for (const item of component) {
           meta[item.key] = {
@@ -1369,16 +1331,12 @@ export default function Dashboard({
             bottomEdge: getIdentityAt(item.r + 1, item.c) !== identity,
             leftEdge: getIdentityAt(item.r, item.c - 1) !== identity,
             rightEdge: getIdentityAt(item.r, item.c + 1) !== identity,
-            showLabel: item.key === anchor.key,
-            label,
-            offsetXPercent: item.key === anchor.key ? offsetXPercent : 0,
-            offsetYPercent: item.key === anchor.key ? offsetYPercent : 0,
           };
         }
       }
     }
 
-    return meta;
+    return { meta, labels };
   }, [bookedCellMap, activeHours, totalCourts]);
 
   const validMoveCourts = useMemo(() => {
@@ -1686,7 +1644,7 @@ export default function Dashboard({
           price: swappedPrice,
           total_amount: swappedPrice,
           status: 'Confirmed',
-          customer_name: getMatrixBookerLabel(booking),
+          customer_name: booking.customerName?.trim() || getMatrixBookerLabel(booking),
           ...(booking.customerPhone ? { customer_phone: booking.customerPhone } : {}),
           customer_email: booking.customerEmail || '',
           user_id: booking.userId || null,
@@ -2806,8 +2764,9 @@ export default function Dashboard({
 
                   {/* Body Grid */}
                   <div
-                    className="grid gap-px bg-[#d9ddd3] dark:bg-white/15 text-xs"
+                    className="relative grid gap-px bg-[#d9ddd3] dark:bg-white/15 text-xs"
                     style={{
+                      gridTemplateRows: `repeat(${activeHours.length}, auto)`,
                       gridTemplateColumns: `96px repeat(${totalCourts}, minmax(0, 1fr))`,
                     }}
                   >
@@ -2854,7 +2813,7 @@ export default function Dashboard({
                             ? [
                                 cluster.topEdge
                                   ? 'border-t-2 border-t-[#101310] dark:border-t-[#F7F8F4]'
-                                  : '-mt-px h-[calc(100%+1px)]',
+                                  : '-mt-0.5 !h-[34px]',
                                 cluster.bottomEdge
                                   ? 'border-b-2 border-b-[#101310] dark:border-b-[#F7F8F4]'
                                   : '',
@@ -2863,7 +2822,7 @@ export default function Dashboard({
                                   : '',
                                 cluster.rightEdge
                                   ? 'border-r-2 border-r-[#101310] dark:border-r-[#F7F8F4]'
-                                  : '-mr-px w-[calc(100%+1px)]',
+                                  : '-mr-0.5 !w-[calc(100%+2px)]',
                               ]
                                 .filter(Boolean)
                                 .join(' ')
@@ -2948,21 +2907,13 @@ export default function Dashboard({
                                     : 'bg-white dark:bg-[#16171A] cursor-default'
                                 }`}
                               >
-                                {isBooked && cluster?.showLabel && !isDragOverTarget && (
-                                  <span
-                                    style={{
-                                      transform: `translate(${cluster.offsetXPercent}%, ${cluster.offsetYPercent}%)`,
-                                    }}
-                                    className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-1 text-center text-[11px] font-black leading-none tracking-tight text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)] whitespace-nowrap"
-                                  >
-                                    {tData(cluster.label)}
-                                  </span>
-                                )}
-
-                                {isSwapMode && isBooked && !cluster?.showLabel ? (
-                                  <GripVertical size={12} className="opacity-70" />
-                                ) : isDragOverTarget ? (
+                                {isDragOverTarget ? (
                                   '⇄'
+                                ) : isSwapMode && isBooked ? (
+                                  <GripVertical
+                                    size={10}
+                                    className="absolute right-0.5 top-0.5 opacity-70"
+                                  />
                                 ) : isBookedSelected ? (
                                   <span className="absolute right-1 top-0.5 text-[9px] font-black text-[#d8ff3e]">
                                     ✓
@@ -2976,6 +2927,35 @@ export default function Dashboard({
                         })}
                       </>
                     ))}
+
+                    {/* Names sit above the cells. Absolute, so they take no grid space. */}
+                    {bookingLabels
+                      .filter(
+                        (l) =>
+                          !dragOverKey ||
+                          !activeHours
+                            .slice(l.row, l.row + l.rows)
+                            .some((time) =>
+                              Array.from({ length: l.courts }).some(
+                                (_, i) => dragOverKey === `C${l.court + i}_${time}`
+                              )
+                            )
+                      )
+                      .map((l) => (
+                        <div
+                          key={`label-${l.row}-${l.court}`}
+                          style={{
+                            // Column 1 is the time
+                            gridColumn: `${l.court + 1} / span ${l.courts}`,
+                            gridRow: `${l.row + 1} / span ${l.rows}`,
+                          }}
+                          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden px-2.5"
+                        >
+                          <span className="line-clamp-2 text-center text-[11px] font-black leading-tight text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)] [overflow-wrap:anywhere]">
+                            {tData(l.text)}
+                          </span>
+                        </div>
+                      ))}
                   </div>
                 </div>
               </div>

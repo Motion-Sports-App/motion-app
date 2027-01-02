@@ -341,6 +341,26 @@ export const bookingService = {
     }
   },
 
+  /** Current display names of a venue's customers, by booking id. Empty if unavailable. */
+  async getBookerNames(venueId: string): Promise<Record<string, string>> {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return {};
+      const response = await fetch('/api/booking-names', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${data.session.access_token}`,
+        },
+        body: JSON.stringify({ venueId }),
+      });
+      return response.ok ? (await response.json()).names : {};
+    } catch (err) {
+      console.error('Could not load display names:', err);
+      return {};
+    }
+  },
+
   /** Cancel a whole booking from the venue dashboard. */
   async cancel(id: string): Promise<boolean> {
     const cleanId = String(id).trim();
