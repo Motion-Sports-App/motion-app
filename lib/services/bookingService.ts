@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { ALL_BOOKING_SLOTS } from '@/lib/constants';
-import { extractExplicitCourts } from '@/lib/courtBookings';
+import { extractExplicitCourts, type CancelItem } from '@/lib/courtBookings';
 import type { Language } from '@/lib/i18n';
 
 export type Booking = {
@@ -322,10 +322,7 @@ export const bookingService = {
   },
 
   /** Cancel some or all courts of the signed-in player's booking. They get one email about it. */
-  async cancelCourts(
-    items: { code: string; courts: number[] }[],
-    language: Language
-  ): Promise<boolean> {
+  async cancelCourts(items: CancelItem[], language: Language): Promise<boolean> {
     try {
       const { data } = await supabase.auth.getSession();
       if (!data.session) return false;

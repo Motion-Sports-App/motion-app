@@ -1,7 +1,13 @@
 import { randomUUID } from 'crypto';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { buildBookingEmail, type EmailedBooking } from '@/lib/bookingEmail';
-import { getCourts, groupCheckouts, withCourts } from '@/lib/courtBookings';
+import {
+  getCourts,
+  groupCheckouts,
+  splitCourts,
+  withCourts,
+  type CancelItem,
+} from '@/lib/courtBookings';
 import { isLanguage } from '@/lib/i18n';
 import { sendEmails } from '@/lib/server/mailer';
 import { getAdminClient, getRequestUser, sameEmail } from '@/lib/server/requestAuth';
@@ -32,26 +38,24 @@ const isCancelled = (b: Row) => String(b.status).toLowerCase() === 'cancelled';
 const share = (amount: number | string | null, part: number, whole: number) =>
   amount == null ? null : Math.round((Number(amount) * part * 100) / whole) / 100;
 
-type Item = { code: string; courts: number[] };
-function readItems(value: unknown): Item[] | null {
+function readItems(value: unknown): CancelItem[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ITEMS) return null;
   const valid = value.every(
     (i) =>
       typeof i?.code === 'string' &&
       /^[\w-]{1,64}$/.test(i.code) &&
-      Array.isArray(i.courts) &&
-      i.courts.length > 0 &&
-      i.courts.length <= 100 &&
-      i.courts.every((c: unknown) => Number.isInteger(c)) &&
-      new Set(i.courts).size === i.courts.length
+      Number.isInteger(i.count) &&
+      Number.isInteger(i.of) &&
+      i.count > 0 &&
+      i.count <= i.of
   );
   if (!valid || new Set(value.map((i) => i.code)).size !== value.length) return null;
   return value;
 }
 
 /**
- * A player cancels all or some of the courts and hours of one booking, and gets one
- * email about it. Nothing is changed unless every part can be cancelled.
+ * A player cancels some or all of the courts and hours of one booking, and gets one
+ * email about it. They choose how many courts; the highest numbers go first. Nothing is changed unless every part can be cancelled.
  */
 export async function POST(req: NextRequest) {
   const { user } = await getRequestUser(req);
@@ -73,13 +77,14 @@ export async function POST(req: NextRequest) {
   // Venue owners can read their customers' bookings too, so check whose they are
   const rows = (chosen.data as Row[]).filter((b) => sameEmail(b.customer_email, user.email));
   const now = bangkokNow();
-  const parts = items.map(({ code, courts }) => {
+  const parts = items.map(({ code, count, of }) => {
     const row = rows.find((b) => b.booking_code === code);
     if (!row || isCancelled(row) || !row.booking_date) return null;
     if (hasSlotStarted(row.booking_date.slice(0, 10), slotOf(row), now)) return null;
     const all = getCourts(slotOf(row), row.court_count);
-    if (!courts.every((c) => all.includes(c))) return null;
-    return { row, all, cancel: all.filter((c) => courts.includes(c)), keep: all.filter((c) => !courts.includes(c)) };
+    // Different if it was changed since, perhaps by this same request sent twice
+    if (all.length !== of) return null;
+    return { row, all, ...splitCourts(all, count) };
   });
   const [first] = parts;
   if (

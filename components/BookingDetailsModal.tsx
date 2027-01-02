@@ -1,17 +1,24 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, MapPin, X } from 'lucide-react';
+import { MapPin, Minus, Plus, X } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageProvider';
 import { money } from '@/lib/constants';
-import { describeAmount, getCourts, getSlotTime } from '@/lib/courtBookings';
+import {
+  describeAmount,
+  getCourts,
+  getSlotTime,
+  splitCourts,
+  type CancelItem,
+} from '@/lib/courtBookings';
 import type { Venue } from '@/lib/data';
 import type { Booking } from '@/lib/services/bookingService';
 import { bangkokNow, hasSlotStarted } from '@/lib/slots';
 
-export type CancelItem = { code: string; courts: number[] };
+const STEP_BUTTON =
+  'grid h-10 w-10 place-items-center rounded-full border border-black/15 dark:border-white/20 transition hover:border-red-600 hover:text-red-600 disabled:pointer-events-none disabled:opacity-30';
 
-/** One checkout: every hour and court in it, and a way to cancel some or all of them. */
+/** One checkout: every hour and court in it, and a way to cancel any number of them. */
 export default function BookingDetailsModal({
   rows,
   venue,
@@ -27,8 +34,8 @@ export default function BookingDetailsModal({
   onClose: () => void;
 }) {
   const { language, t, tData, tBooking, tDate } = useLanguage();
-  // Chosen courts, as "booking code|court"
-  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  // How many courts to cancel in each hour, by booking code
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [isCancelling, setIsCancelling] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
 
@@ -49,22 +56,19 @@ export default function BookingDetailsModal({
     hasStarted: hasSlotStarted(b.date, b.time, now),
   }));
   const open = isSignedIn ? hours.filter((h) => !h.isCancelled && !h.hasStarted) : [];
-  const allKeys = open.flatMap((h) => h.courts.map((c) => `${h.booking.id}|${c}`));
   const picked = open
     .map((h) => ({
       code: h.booking.id,
       slot: h.booking.time,
-      courts: h.courts.filter((c) => chosen.has(`${h.booking.id}|${c}`)),
+      of: h.courts.length,
+      courts: splitCourts(h.courts, counts[h.booking.id] ?? 0).cancel,
     }))
     .filter((p) => p.courts.length > 0);
-  const isAllPicked = allKeys.length > 0 && allKeys.every((key) => chosen.has(key));
+  const isAllPicked = open.every((h) => counts[h.booking.id] === h.courts.length);
   const amount = describeAmount(language, picked);
 
-  const toggle = (keys: string[]) => {
-    const next = new Set(chosen);
-    const remove = keys.every((key) => next.has(key));
-    keys.forEach((key) => (remove ? next.delete(key) : next.add(key)));
-    setChosen(next);
+  const choose = (next: Record<string, number>) => {
+    setCounts(next);
     setHasFailed(false);
   };
 
@@ -72,11 +76,11 @@ export default function BookingDetailsModal({
     setIsCancelling(true);
     setHasFailed(false);
     const done = await onCancel(
-      picked.map(({ code, courts }) => ({ code, courts })),
+      picked.map(({ code, courts, of }) => ({ code, count: courts.length, of })),
       amount
     );
     if (done) return; // the page closes this window
-    setChosen(new Set());
+    setCounts({});
     setHasFailed(true);
     setIsCancelling(false);
   };
@@ -139,11 +143,22 @@ export default function BookingDetailsModal({
           )}
 
           {open.length > 0 && (
-            <div className="mt-5 flex items-center justify-between gap-3">
-              <p className="text-sm font-extrabold">{t('Choose the courts and hours to cancel')}</p>
+            <div className="mt-5 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-extrabold">{t('Choose how many courts to cancel')}</p>
+                <p className="mt-0.5 text-xs text-black/55 dark:text-white/60">
+                  {t('The highest court numbers are cancelled first.')}
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => toggle(allKeys)}
+                onClick={() =>
+                  choose(
+                    isAllPicked
+                      ? {}
+                      : Object.fromEntries(open.map((h) => [h.booking.id, h.courts.length]))
+                  )
+                }
                 disabled={isCancelling}
                 className="shrink-0 text-xs font-bold text-[#FF5A36] underline"
               >
@@ -155,7 +170,9 @@ export default function BookingDetailsModal({
           <ul className="mt-3 divide-y divide-black/10 dark:divide-white/10 rounded-2xl border border-black/10 dark:border-white/10">
             {hours.map((h) => {
               const canCancel = open.includes(h);
-              const keys = h.courts.map((c) => `${h.booking.id}|${c}`);
+              const count = canCancel ? counts[h.booking.id] ?? 0 : 0;
+              const { cancel } = splitCourts(h.courts, count);
+              const setCount = (n: number) => choose({ ...counts, [h.booking.id]: n });
               return (
                 <li key={h.booking.id} className={`p-4 ${h.isCancelled ? 'opacity-60' : ''}`}>
                   <div className="flex items-center justify-between gap-3">
@@ -170,35 +187,50 @@ export default function BookingDetailsModal({
                         : money(h.booking.price)}
                     </p>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {h.courts.map((court, i) => {
-                      const isChosen = chosen.has(keys[i]);
-                      return canCancel ? (
-                        <button
-                          key={court}
-                          type="button"
-                          aria-pressed={isChosen}
-                          aria-label={`${getSlotTime(h.booking.time)}, ${t('Court {n}', { n: court })}`}
-                          onClick={() => toggle([keys[i]])}
-                          disabled={isCancelling}
-                          className={`flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
-                            isChosen
-                              ? 'border-red-600 bg-red-600 text-white'
-                              : 'border-black/15 dark:border-white/20 hover:border-red-600'
-                          }`}
-                        >
-                          {isChosen && <Check size={14} />}
-                          {t('Court {n}', { n: court })}
-                        </button>
-                      ) : (
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {h.courts.map((court) => (
                         <span
                           key={court}
-                          className="rounded-xl bg-black/5 dark:bg-white/10 px-3 py-2 text-xs font-bold"
+                          className={`rounded-lg px-2.5 py-1.5 text-xs font-bold ${
+                            cancel.includes(court)
+                              ? 'bg-red-600 text-white line-through'
+                              : 'bg-black/5 dark:bg-white/10'
+                          }`}
                         >
                           {t('Court {n}', { n: court })}
                         </span>
-                      );
-                    })}
+                      ))}
+                    </div>
+                    {canCancel && (
+                      <div
+                        role="group"
+                        aria-label={`${getSlotTime(h.booking.time)}: ${t('Choose how many courts to cancel')}`}
+                        className="flex shrink-0 items-center gap-1"
+                      >
+                        <button
+                          type="button"
+                          aria-label={t('Cancel fewer courts')}
+                          onClick={() => setCount(count - 1)}
+                          disabled={count === 0 || isCancelling}
+                          className={STEP_BUTTON}
+                        >
+                          <Minus size={16} />
+                        </button>
+                        <span aria-live="polite" className="w-8 text-center text-sm font-black">
+                          {count}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={t('Cancel more courts')}
+                          onClick={() => setCount(count + 1)}
+                          disabled={count === h.courts.length || isCancelling}
+                          className={STEP_BUTTON}
+                        >
+                          <Plus size={16} />
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <p className="mt-2 text-xs text-black/50 dark:text-white/55">
                     {t('Ref:')} <span className="font-mono">{h.booking.id}</span>
@@ -241,7 +273,7 @@ export default function BookingDetailsModal({
                   {isCancelling
                     ? t('Cancelling...')
                     : picked.length === 0
-                    ? t('Choose the courts and hours to cancel')
+                    ? t('Choose how many courts to cancel')
                     : t('Cancel {amount}', { amount })}
                 </button>
               )

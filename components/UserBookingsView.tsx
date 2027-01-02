@@ -3,9 +3,9 @@
 import { useCallback, useState, useMemo } from 'react';
 import { ArrowLeft, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, History } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageProvider';
-import BookingDetailsModal, { type CancelItem } from '@/components/BookingDetailsModal';
+import BookingDetailsModal from '@/components/BookingDetailsModal';
 import { money } from '@/lib/constants';
-import { getCourts, getHours, groupCheckouts } from '@/lib/courtBookings';
+import { getCourts, getHours, groupCheckouts, type CancelItem } from '@/lib/courtBookings';
 import type { Venue } from '@/lib/data';
 import type { Booking } from '@/lib/services/bookingService';
 import { bangkokNow, formatSlots } from '@/lib/slots';

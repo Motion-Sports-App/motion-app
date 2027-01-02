@@ -34,6 +34,7 @@ import {
 import { useLanguage } from '@/components/LanguageProvider';
 import { authLink, supabase } from '@/lib/supabase';
 import { venueService } from '@/lib/services/venueService';
+import type { CancelItem } from '@/lib/courtBookings';
 import { bookingService, type Booking } from '@/lib/services/bookingService';
 import { profileService, type UserProfile } from '@/lib/services/profileService';
 import { SPORTS_LIST, DEFAULT_VENUE_IMAGE, resolveVenueImage } from '@/lib/constants';
@@ -468,7 +469,7 @@ export default function Home() {
     if (user?.email) setBookings(await bookingService.getByUserEmail(user.email));
   };
 
-  const handlePlayerCancel = async (items: { code: string; courts: number[] }[]) => {
+  const handlePlayerCancel = async (items: CancelItem[]) => {
     const cancelled = await bookingService.cancelCourts(items, language);
     await reloadBookings();
     return cancelled;

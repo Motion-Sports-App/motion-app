@@ -21,6 +21,16 @@ export function getCourts(slot: string, courtCount?: number | null): number[] {
   return Array.from({ length: Math.max(1, Number(courtCount || 1)) }, (_, i) => i + 1);
 }
 
+/** How many courts to cancel in one booking, and how many it had when that was chosen. */
+export type CancelItem = { code: string; count: number; of: number };
+
+/** Which courts go when some are cancelled: the highest numbers first. */
+export function splitCourts(courts: number[], cancelCount: number) {
+  const sorted = [...courts].sort((a, b) => a - b);
+  const keepCount = sorted.length - cancelCount;
+  return { keep: sorted.slice(0, keepCount), cancel: sorted.slice(keepCount) };
+}
+
 /** The time in a label, without the courts. */
 export const getSlotTime = (slot: string) => slot.split('·')[0].trim();
 
