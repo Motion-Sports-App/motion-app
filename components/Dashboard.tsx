@@ -50,6 +50,8 @@ type DashboardBooking = Booking & {
   customerName?: string;
   /** The customer's current display name, when they have an account. */
   displayName?: string;
+  /** True until it is known which name to show, so the wrong one never appears. */
+  isNameLoading?: boolean;
   customerPhone?: string;
   customerEmail?: string;
   courtCount?: number;
@@ -292,7 +294,13 @@ const extractVenueSports = (venue: Venue | null): string[] => {
 };
 
 const getMatrixBookerLabel = (booking: DashboardBooking): string => {
+  if (booking.isNameLoading) return '…';
   if (booking.displayName) return booking.displayName;
+  return getSavedBookerLabel(booking);
+};
+
+/** The booker's name as it was saved with the booking. */
+const getSavedBookerLabel = (booking: DashboardBooking): string => {
   const rawName = String(booking.customerName || '').trim();
   if (rawName) {
     const cleaned = rawName
@@ -314,13 +322,16 @@ const getMatrixBookerLabel = (booking: DashboardBooking): string => {
 };
 
 const getBookerIdentityKey = (booking: DashboardBooking): string => {
-  const label = getMatrixBookerLabel(booking).toLowerCase();
+  // Uses the saved name and account, so blocks don't change shape when names load
+  const label = getSavedBookerLabel(booking).toLowerCase();
   if (label === 'walk-in') {
     return `walkin:${booking.dbId || booking.id}`;
   }
   if (booking.userId) {
     return `user:${booking.userId}`;
   }
+  const email = String(booking.customerEmail || '').trim().toLowerCase();
+  if (email) return `name:${label}:email:${email}`;
   const phoneKey = String(booking.customerPhone || '').trim();
   return phoneKey ? `name:${label}:phone:${phoneKey}` : `name:${label}`;
 };
@@ -500,11 +511,25 @@ export default function Dashboard({
   const [applyTargetSport, setApplyTargetSport] = useState('');
   const [isApplyingToVenue, setIsApplyingToVenue] = useState(false);
 
-  const [venueBookings, setVenueBookings] = useState<DashboardBooking[]>(
+  const [savedBookings, setVenueBookings] = useState<DashboardBooking[]>(
     bookings || []
   );
 
-  const [bookerNames, setBookerNames] = useState<Record<string, string>>({});
+  const [bookerNames, setBookerNames] = useState<Record<string, string | null>>({});
+  const [areNamesLoading, setAreNamesLoading] = useState(true);
+  const latestNamesRequest = useRef(0);
+  const venueBookings = useMemo(
+    () =>
+      savedBookings.map((b): DashboardBooking => {
+        const name = bookerNames[b.dbId ?? ''];
+        return {
+          ...b,
+          displayName: name ?? undefined,
+          isNameLoading: areNamesLoading && name === undefined,
+        };
+      }),
+    [savedBookings, bookerNames, areNamesLoading]
+  );
 
   const isSuperAdmin = useMemo(() => {
     return Boolean(
@@ -922,9 +947,14 @@ export default function Dashboard({
     if (!selectedVenue?.id && !selectedVenue?.name) return;
 
     if (selectedVenue.id) {
-      bookingService
-        .getBookerNames(String(selectedVenue.id))
-        .then((names) => setBookerNames((old) => ({ ...old, ...names })));
+      const request = ++latestNamesRequest.current;
+      setAreNamesLoading(true);
+      bookingService.getBookerNames(String(selectedVenue.id)).then((names) => {
+        setBookerNames((old) => ({ ...old, ...names }));
+        if (request === latestNamesRequest.current) setAreNamesLoading(false);
+      });
+    } else {
+      setAreNamesLoading(false);
     }
 
     const { data, error } = await supabase
@@ -1215,8 +1245,7 @@ export default function Dashboard({
 
     const fallbackUsedByTime: Record<string, number> = {};
 
-    activeOnDate.forEach((row) => {
-      const b = { ...row, displayName: bookerNames[row.dbId ?? ''] };
+    activeOnDate.forEach((b) => {
       const rawTime = String(b.time || '');
       const rangeMatch = rawTime.match(/(\d{2}):\d{2}\s*[-–]\s*(\d{2}):\d{2}/);
       const singleMatch = rawTime.match(/(\d{2}):\d{2}/);
@@ -1272,7 +1301,7 @@ export default function Dashboard({
     });
 
     return map;
-  }, [venueBookings, bookerNames, selectedDate, selectedMatrixSport, totalCourts]);
+  }, [venueBookings, selectedDate, selectedMatrixSport, totalCourts]);
 
   const { meta: bookingClusterMeta, labels: bookingLabels } = useMemo(() => {
     const meta: Record<string, ClusterCellVisual> = {};
@@ -1644,7 +1673,7 @@ export default function Dashboard({
           price: swappedPrice,
           total_amount: swappedPrice,
           status: 'Confirmed',
-          customer_name: booking.customerName?.trim() || getMatrixBookerLabel(booking),
+          customer_name: booking.customerName?.trim() || getSavedBookerLabel(booking),
           ...(booking.customerPhone ? { customer_phone: booking.customerPhone } : {}),
           customer_email: booking.customerEmail || '',
           user_id: booking.userId || null,
@@ -2952,7 +2981,7 @@ export default function Dashboard({
                           className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden px-2.5"
                         >
                           <span className="line-clamp-2 text-center text-[11px] font-black leading-tight text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)] [overflow-wrap:anywhere]">
-                            {tData(l.text)}
+                            {l.text === '…' ? '' : tData(l.text)}
                           </span>
                         </div>
                       ))}
@@ -3563,9 +3592,9 @@ export default function Dashboard({
                         </span>
                         <p className="font-extrabold text-base text-[#101310] dark:text-[#F7F8F4] mt-0.5">
                           {tBooking(b.venue)}{' '}
-                          {(b.customerName || b.customerEmail) && (
+                          {!b.isNameLoading && (b.customerName || b.customerEmail) && (
                             <span className="text-xs font-semibold text-black/50 dark:text-[#F7F8F4]/60">
-                              ({b.customerName || b.customerEmail}
+                              ({b.displayName || b.customerName || b.customerEmail}
                               {b.customerPhone ? ` · ${b.customerPhone}` : ''})
                             </span>
                           )}

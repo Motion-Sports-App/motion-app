@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { buildBookingEmail, type EmailedBooking } from '@/lib/bookingEmail';
 import { isLanguage, type Language } from '@/lib/i18n';
+import { getDisplayNames } from '@/lib/server/displayNames';
 import { canSendEmail, sendEmails, type Email } from '@/lib/server/mailer';
 import { getAdminClient, getRequestUser, sameEmail } from '@/lib/server/requestAuth';
 import { bangkokNow } from '@/lib/slots';
@@ -163,7 +164,9 @@ export async function POST(req: NextRequest) {
       const owner = await getOwnerEmail(admin!, group[0].venue_id);
       if (!owner) continue;
       if (!user) guestEmailTimes.push(Date.now());
-      add('new-booking', owner, group, ENGLISH_AND_THAI);
+      const names = await getDisplayNames(admin!, group);
+      const named = group.map((b, i) => ({ ...b, customer_name: names[i] ?? b.customer_name }));
+      add('new-booking', owner, named, ENGLISH_AND_THAI);
     }
   }
   if (emails.length === 0) return reply(404, 'Nothing to send');

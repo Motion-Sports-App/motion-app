@@ -341,8 +341,11 @@ export const bookingService = {
     }
   },
 
-  /** Current display names of a venue's customers, by booking id. Empty if unavailable. */
-  async getBookerNames(venueId: string): Promise<Record<string, string>> {
+  /**
+   * Current display names of a venue's customers, by booking id. Null means the saved
+   * name is the right one. Empty if unavailable.
+   */
+  async getBookerNames(venueId: string): Promise<Record<string, string | null>> {
     try {
       const { data } = await supabase.auth.getSession();
       if (!data.session) return {};
@@ -353,6 +356,8 @@ export const bookingService = {
           Authorization: `Bearer ${data.session.access_token}`,
         },
         body: JSON.stringify({ venueId }),
+        // The dashboard shows the saved names if this takes too long
+        signal: AbortSignal.timeout(8000),
       });
       return response.ok ? (await response.json()).names : {};
     } catch (err) {
