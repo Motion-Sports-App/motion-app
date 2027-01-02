@@ -858,6 +858,7 @@ export const zh: Translations = {
   "A player wants to cancel. Their courts stay booked until you approve this in your venue dashboard.": "有球员申请取消。在您于场馆后台批准之前，场地仍保持预订。",
   "Request sent: {amount}. We will email you when the venue decides.": "申请已发送：{amount}。场馆决定后我们会发邮件通知您。",
   "Cancellation requested": "已申请取消",
+  "The venue may decline your request, depending on how close to your booking time you cancel.": "场馆可能会拒绝您的取消申请，具体取决于您取消时距离预订时间有多近。",
   "The venue has to approve, and your courts stay booked until then.": "需经场馆批准，在此之前您的场地仍保持预订。",
   "Waiting for the venue to approve": "等待场馆批准",
   "The venue declined your request to cancel": "场馆拒绝了您的取消申请",

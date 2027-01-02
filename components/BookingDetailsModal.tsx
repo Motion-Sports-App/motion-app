@@ -175,6 +175,12 @@ export default function BookingDetailsModal({
           )}
 
           {open.length > 0 && (
+            <p className="mt-5 rounded-2xl bg-black/5 px-4 py-3 text-xs font-semibold leading-relaxed dark:bg-white/10">
+              {t('The venue may decline your request, depending on how close to your booking time you cancel.')}
+            </p>
+          )}
+
+          {open.length > 0 && (
             <div className="mt-5 flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-extrabold">{t('Choose how many courts to cancel')}</p>

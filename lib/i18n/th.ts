@@ -858,6 +858,7 @@ export const th = {
   "A player wants to cancel. Their courts stay booked until you approve this in your venue dashboard.": "ผู้เล่นต้องการยกเลิกการจอง คอร์ทยังถูกจองอยู่จนกว่าคุณจะอนุมัติในแดชบอร์ดสนาม",
   "Request sent: {amount}. We will email you when the venue decides.": "ส่งคำขอแล้ว: {amount} เราจะส่งอีเมลแจ้งเมื่อสนามตัดสินใจ",
   "Cancellation requested": "ขอยกเลิกแล้ว",
+  "The venue may decline your request, depending on how close to your booking time you cancel.": "สนามอาจปฏิเสธคำขอยกเลิกของคุณ ขึ้นอยู่กับว่าคุณยกเลิกใกล้เวลาจองมากแค่ไหน",
   "The venue has to approve, and your courts stay booked until then.": "สนามต้องอนุมัติก่อน และคอร์ทของคุณจะยังถูกจองอยู่จนกว่าจะอนุมัติ",
   "Waiting for the venue to approve": "กำลังรอสนามอนุมัติ",
   "The venue declined your request to cancel": "สนามปฏิเสธคำขอยกเลิกของคุณ",
