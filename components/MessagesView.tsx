@@ -105,23 +105,21 @@ export default function MessagesView({
               </p>
             ) : (
               conversations.map((c) => (
-                <div
+                <PlayerRow
                   key={c.partner.id}
-                  className={`flex items-center gap-2 rounded-2xl p-2.5 transition ${
+                  profile={c.partner}
+                  subtitle={
+                    c.sender_id === currentUserId
+                      ? t('You: {message}', { message: c.body })
+                      : c.body
+                  }
+                  onClick={() => onSelectPartner(c.partner.id)}
+                  className={`w-full rounded-2xl p-2.5 transition ${
                     c.partner.id === activeId
                       ? 'bg-[#FFF2EF] dark:bg-[#FF5A36]/15'
                       : 'hover:bg-black/5 dark:hover:bg-white/5'
                   }`}
                 >
-                  <PlayerRow
-                    profile={c.partner}
-                    subtitle={
-                      c.sender_id === currentUserId
-                        ? t('You: {message}', { message: c.body })
-                        : c.body
-                    }
-                    onClick={() => onSelectPartner(c.partner.id)}
-                  />
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className="text-[10px] text-black/45 dark:text-white/50">
                       {localDay(c.created_at) === localDay(new Date().toISOString())
@@ -134,7 +132,7 @@ export default function MessagesView({
                       </span>
                     )}
                   </div>
-                </div>
+                </PlayerRow>
               ))
             )}
           </div>

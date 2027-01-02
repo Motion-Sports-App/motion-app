@@ -376,22 +376,23 @@ html.dark body textarea::placeholder {
   opacity: 1 !important;
 }
 
-/* Any element explicitly kept white/light in Dark Mode MUST have dark text */
-html.dark [class*='dark:bg-white'],
+/* Any element explicitly kept white/light in Dark Mode MUST have dark text.
+   Solid white only: see-through tints such as dark:bg-white/10 still look dark */
+html.dark .dark\:bg-white,
 html.dark [class*='dark:bg-\[\#F7F8F4\]'],
 html.dark [class*='dark:bg-\[\#f7f8f4\]'],
 html.dark [class*='dark:bg-gray-100'],
 html.dark [class*='dark:bg-zinc-100'],
-html.dark [class*='dark:bg-white'] *,
+html.dark .dark\:bg-white *,
 html.dark [class*='dark:bg-\[\#F7F8F4\]'] *,
 html.dark [class*='dark:bg-\[\#f7f8f4\]'] * {
   color: #0b0b0c !important;
 }
 
-html.dark input[class*='dark:bg-white']::placeholder,
-html.dark textarea[class*='dark:bg-white']::placeholder,
-html.dark [class*='dark:bg-white'] input::placeholder,
-html.dark [class*='dark:bg-white'] textarea::placeholder {
+html.dark input.dark\:bg-white::placeholder,
+html.dark textarea.dark\:bg-white::placeholder,
+html.dark .dark\:bg-white input::placeholder,
+html.dark .dark\:bg-white textarea::placeholder {
   color: rgba(11, 11, 12, 0.5) !important;
   opacity: 1 !important;
 }

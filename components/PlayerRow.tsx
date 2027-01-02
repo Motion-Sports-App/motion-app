@@ -9,17 +9,22 @@ export default function PlayerRow({
   profile,
   subtitle,
   onClick,
+  className = '',
+  children,
 }: {
   profile: PublicProfile;
   subtitle?: string;
   onClick: () => void;
+  className?: string;
+  /** Shown at the right end, as part of the same button. */
+  children?: React.ReactNode;
 }) {
   const { tData } = useLanguage();
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      className={`flex min-w-0 flex-1 items-center gap-3 text-left ${className}`}
     >
       <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-black/10 dark:border-white/10 bg-[#9E9E9E]">
         {profile.avatar_url ? (
@@ -32,7 +37,7 @@ export default function PlayerRow({
           <DefaultAvatar />
         )}
       </div>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-black text-[#0B0B0C] dark:text-white">
           {profile.display_name}
         </p>
@@ -40,6 +45,7 @@ export default function PlayerRow({
           {subtitle ?? tData(profile.sports[0]?.sport || 'Motion Player')}
         </p>
       </div>
+      {children}
     </button>
   );
 }
