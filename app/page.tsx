@@ -451,24 +451,27 @@ export default function Home() {
     };
   }, [venues]);
 
-  const handleCancelBooking = async (id: string): Promise<boolean> => {
+  const handleCancelBooking = async (id: string) => {
     setBookings((old) =>
       old.map((b) => (b.id === id ? { ...b, status: 'Cancelled' } : b))
     );
-    if (await bookingService.cancel(id)) return true;
+    if (await bookingService.cancel(id)) return;
     setBookings((old) =>
       old.map((b) => (b.id === id ? { ...b, status: 'Confirmed' } : b))
     );
     window.alert(
       t("This booking couldn't be cancelled. Sign in with the email you booked with, or contact the venue.")
     );
-    return false;
   };
 
-  const handlePlayerCancel = async (id: string) => {
-    if (await handleCancelBooking(id)) {
-      void bookingService.sendEmails('cancelled', [id], language);
-    }
+  const reloadBookings = async () => {
+    if (user?.email) setBookings(await bookingService.getByUserEmail(user.email));
+  };
+
+  const handlePlayerCancel = async (items: { code: string; courts: number[] }[]) => {
+    const cancelled = await bookingService.cancelCourts(items, language);
+    await reloadBookings();
+    return cancelled;
   };
 
   const handleResetFilters = () => {
@@ -1075,6 +1078,7 @@ export default function Home() {
         <UserBookingsView
           user={user}
           bookings={bookings}
+          venues={venues}
           onBack={() => resetViews(true)}
           onCancel={handlePlayerCancel}
         />
@@ -2147,7 +2151,9 @@ export default function Home() {
           initialCoords={resolvedCoordsMap[String(selected.id)] ?? null}
           onClose={handleCloseVenueModal}
           onBookSuccess={(newBooking) => {
-            setBookings((old) => [newBooking, ...old]);
+            // Signed in, load what was saved: each hour is its own booking there
+            if (user?.email) void reloadBookings();
+            else setBookings((old) => [newBooking, ...old]);
             setConfirmed(newBooking);
             navigateTo(activeView, null);
           }}

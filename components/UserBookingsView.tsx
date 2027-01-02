@@ -1,74 +1,95 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { ArrowLeft, CalendarDays, CheckCircle2, History, ChevronDown } from 'lucide-react';
+import { useCallback, useState, useMemo } from 'react';
+import { ArrowLeft, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, History } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageProvider';
+import BookingDetailsModal, { type CancelItem } from '@/components/BookingDetailsModal';
+import { money } from '@/lib/constants';
+import { getCourts, getHours, groupCheckouts } from '@/lib/courtBookings';
+import type { Venue } from '@/lib/data';
 import type { Booking } from '@/lib/services/bookingService';
+import { bangkokNow, formatSlots } from '@/lib/slots';
 
-const money = (n: number) => `฿${n.toLocaleString('en-US')}`;
+/** True once the last hour has ended in Bangkok, where every venue is. */
+function hasEnded(date: string, hours: string[]): boolean {
+  const now = bangkokNow();
+  if (date !== now.date) return date < now.date;
+  return hours.length > 0 && hours.every((h) => (parseInt(h, 10) + 1) * 60 <= now.minutes);
+}
 
-function isBookingPast(dateStr: string, timeStr: string): boolean {
-  try {
-    const now = new Date();
-
-    let endTimeStr = '23:59';
-    const parts = timeStr.split(',');
-    const lastPart = parts[parts.length - 1].trim();
-
-    if (lastPart.includes('-')) {
-      endTimeStr = lastPart.split('-')[1].trim().split(' ')[0];
-    } else if (lastPart.includes('–')) {
-      endTimeStr = lastPart.split('–')[1].trim().split(' ')[0];
-    }
-
-    const [hours, minutes] = endTimeStr.split(':').map(Number);
-    const bookingEndTime = new Date(dateStr);
-    bookingEndTime.setHours(hours || 23, minutes || 59, 0, 0);
-
-    return now > bookingEndTime;
-  } catch (err) {
-    return false;
-  }
+/** What the list shows for one checkout. */
+function summarize(rows: Booking[]) {
+  const active = rows.filter((b) => b.status !== 'Cancelled');
+  const isCancelled = active.length === 0;
+  const shown = isCancelled ? rows : active;
+  const hours = [...new Set(shown.flatMap((b) => getHours(b.time)))].sort();
+  const [first] = shown;
+  return {
+    rows,
+    key: first.id,
+    first,
+    isCancelled,
+    isPast: hasEnded(first.date, hours),
+    time: hours.length > 0 ? formatSlots(hours) : first.time,
+    // Guests' bookings already have the number of courts in the venue's name
+    courts: first.courtCount
+      ? new Set(shown.flatMap((b) => getCourts(b.time, b.courtCount))).size
+      : 0,
+    price: shown.reduce((sum, b) => sum + b.price, 0),
+    points: active.reduce((sum, b) => sum + (b.pointsEarned || 0), 0),
+  };
 }
 
 export default function UserBookingsView({
   user,
   bookings,
+  venues,
   onBack,
   onCancel,
 }: {
   user: any;
   bookings: Booking[];
+  venues: Venue[];
   onBack: () => void;
-  onCancel: (id: string) => void;
+  onCancel: (items: CancelItem[]) => Promise<boolean>;
 }) {
   const { t, tData, tBooking, tDate } = useLanguage();
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
   
   // State to track visible past bookings (starts at 5)
   const [pastLimit, setPastLimit] = useState(5);
+  // Any booking code of the open entry, so it stays open while its hours change
+  const [openCode, setOpenCode] = useState<string | null>(null);
+  const [cancelledAmount, setCancelledAmount] = useState('');
+  const closeDetails = useCallback(() => setOpenCode(null), []);
 
-  const { upcomingBookings, pastBookings, totalPoints } = useMemo(() => {
-    const upcoming: Booking[] = [];
-    const past: Booking[] = [];
-    let points = 0;
+  const entries = useMemo(
+    () =>
+      groupCheckouts(bookings, (b) => ({
+        venueKey: b.venueId ?? b.venue,
+        sport: b.sport,
+        date: b.date,
+        createdAt: b.createdAt,
+        slot: b.time,
+      }))
+        .map(summarize)
+        .reverse(), // newest first
+    [bookings]
+  );
+  const upcomingBookings = entries.filter((e) => !e.isCancelled && !e.isPast);
+  const pastBookings = entries.filter((e) => e.isCancelled || e.isPast);
+  const totalPoints = entries.reduce((sum, e) => sum + e.points, 0);
+  const openEntry = entries.find((e) => e.rows.some((b) => b.id === openCode));
 
-    bookings.forEach((b) => {
-      if (b.status === 'Confirmed') {
-        points += b.pointsEarned || 0;
-      }
-
-      const isPast = isBookingPast(b.date, b.time);
-
-      if (b.status === 'Cancelled' || isPast) {
-        past.push(b);
-      } else {
-        upcoming.push(b);
-      }
-    });
-
-    return { upcomingBookings: upcoming, pastBookings: past, totalPoints: points };
-  }, [bookings]);
+  const handleCancel = async (items: CancelItem[], amount: string) => {
+    setCancelledAmount('');
+    const done = await onCancel(items);
+    if (done) {
+      setCancelledAmount(amount);
+      setOpenCode(null);
+    }
+    return done;
+  };
 
   // Slice list if in "past" tab according to current pastLimit
   const displayedList =
@@ -128,60 +149,63 @@ export default function UserBookingsView({
         </button>
       </div>
 
-      {/* BOOKINGS LIST */}
+      {cancelledAmount && (
+        <p
+          role="status"
+          className="mt-5 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A] px-5 py-3 text-sm font-bold text-[#101310] dark:text-[#F7F8F4]"
+        >
+          {t('Cancelled: {amount}', { amount: cancelledAmount })}
+        </p>
+      )}
+
+      {/* BOOKINGS LIST: one entry per checkout */}
       <div className="mt-6 overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16171A]">
         {displayedList.length > 0 ? (
           <>
             <div className="divide-y divide-black/5 dark:divide-white/10">
-              {displayedList.map((b) => {
-                const isPast = isBookingPast(b.date, b.time);
-                const isCancelled = b.status === 'Cancelled';
+              {displayedList.map(({ key, first, isCancelled, isPast, time, courts, price }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setCancelledAmount('');
+                    setOpenCode(key);
+                  }}
+                  className="flex w-full flex-col gap-3 p-5 text-left transition hover:bg-black/[0.03] dark:hover:bg-white/5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <span className="block">
+                    <span className="block text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
+                      {tData(first.sport)}
+                    </span>
+                    <span className="mt-0.5 block text-base font-extrabold text-[#101310] dark:text-[#F7F8F4]">
+                      {tBooking(first.venue)}
+                    </span>
+                    <span className="mt-1 block text-xs text-black/50 dark:text-[#F7F8F4]/60">
+                      {tDate(first.date)} · {tBooking(time)}
+                      {courts > 0 && <> · {courts === 1 ? t('1 court') : t('{n} courts', { n: courts })}</>}
+                    </span>
+                  </span>
 
-                return (
-                  <div key={b.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-[#81971d] dark:text-[#d8ff3e]">
-                          {tData(b.sport)}
-                        </span>
-                        {isPast && !isCancelled && (
-                          <span className="rounded-full bg-gray-100 dark:bg-white/10 px-2 py-0.5 text-[9px] font-bold text-gray-500 dark:text-[#F7F8F4]/60">
-                            {t('Completed')}
-                          </span>
-                        )}
-                      </div>
-                      <p className="font-extrabold text-base text-[#101310] dark:text-[#F7F8F4] mt-0.5">{tBooking(b.venue)}</p>
-                      <p className="mt-1 text-xs text-black/50 dark:text-[#F7F8F4]/60">
-                        {tDate(b.date)} · {tBooking(b.time)} · {t('Ref:')} <span className="font-mono">{b.id}</span>
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`rounded-full px-3 py-1 text-[10px] font-black ${
-                          isCancelled
-                            ? 'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400'
-                            : isPast
-                            ? 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[#F7F8F4]/70'
-                            : 'bg-[#edf5d2] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
-                        }`}
-                      >
-                        {isCancelled ? t('Cancelled') : isPast ? t('Completed') : t('Confirmed')}
-                      </span>
-                      <b className="text-sm text-[#101310] dark:text-[#F7F8F4]">{money(b.price)}</b>
-
-                      {b.status === 'Confirmed' && !isPast && (
-                        <button
-                          onClick={() => onCancel(b.id)}
-                          className="text-xs font-bold text-red-600 dark:text-red-400 underline ml-2 hover:text-red-800 dark:hover:text-red-300 transition"
-                        >
-                          {t('Cancel')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                  <span className="flex items-center gap-3">
+                    <span
+                      className={`rounded-full px-3 py-1 text-[10px] font-black ${
+                        isCancelled
+                          ? 'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400'
+                          : isPast
+                          ? 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-[#F7F8F4]/70'
+                          : 'bg-[#edf5d2] dark:bg-[#d8ff3e]/20 text-[#5d7112] dark:text-[#d8ff3e]'
+                      }`}
+                    >
+                      {isCancelled ? t('Cancelled') : isPast ? t('Completed') : t('Confirmed')}
+                    </span>
+                    <b className="text-sm text-[#101310] dark:text-[#F7F8F4]">{money(price)}</b>
+                    <span className="ml-auto flex items-center gap-1 text-xs font-bold text-black/60 dark:text-[#F7F8F4]/70 sm:ml-2">
+                      {isCancelled || isPast ? t('View details') : t('View or cancel')}
+                      <ChevronRight size={15} />
+                    </span>
+                  </span>
+                </button>
+              ))}
             </div>
 
             {/* LOAD MORE BUTTON */}
@@ -218,6 +242,17 @@ export default function UserBookingsView({
           </div>
         )}
       </div>
+
+      {openEntry && (
+        <BookingDetailsModal
+          key={openCode}
+          rows={openEntry.rows}
+          venue={venues.find((v) => String(v.id) === openEntry.first.venueId)}
+          isSignedIn={Boolean(user)}
+          onCancel={handleCancel}
+          onClose={closeDetails}
+        />
+      )}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { money, SITE_URL } from '@/lib/constants';
+import { describeAmount, getCourts } from '@/lib/courtBookings';
 import {
   translate,
   translateBooking,
@@ -19,6 +20,7 @@ export type EmailedBooking = {
   total_amount: number | string | null;
   price: number | string | null;
   customer_name: string | null;
+  court_count: number | null;
 };
 
 const escapeHtml = (text: string) =>
@@ -62,11 +64,13 @@ const EMAILS = {
 /**
  * One email for bookings with the same customer, venue and day: one row per hour.
  * With several languages the wording appears in each, and the details in the first.
+ * `stillBooked` is what is left of the booking after cancelling part of it.
  */
 export function buildBookingEmail(
   kind: keyof typeof EMAILS,
   rows: EmailedBooking[],
-  languages: Language[]
+  languages: Language[],
+  stillBooked: EmailedBooking[] = []
 ) {
   const email = EMAILS[kind];
   const [language] = languages;
@@ -74,7 +78,12 @@ export function buildBookingEmail(
   const label = (phrase: Phrase) => inEach(phrase).join(' / ');
 
   const slotOf = (b: EmailedBooking) => b.time_slot || b.booking_time || '';
-  const bookings = [...rows].sort((a, b) => slotOf(a).localeCompare(slotOf(b)));
+  const inOrder = (list: EmailedBooking[]) =>
+    [...list].sort((a, b) => slotOf(a).localeCompare(slotOf(b)));
+  const slotLines = (list: EmailedBooking[]) =>
+    inOrder(list).map((b) => translateBooking(language, slotOf(b)));
+  const bookings = inOrder(rows);
+  const isCancellation = kind === 'cancelled' || kind === 'cancelled-by-venue';
   const [first] = bookings;
 
   const venue = first.venue_name || translate(language, 'Court Booking');
@@ -88,16 +97,37 @@ export function buildBookingEmail(
     [label('Venue'), [venue]],
     [label('Sport'), [translateList(language, first.sport)]],
     [label('Date'), [date]],
-    [label('Time'), bookings.map((b) => translateBooking(language, slotOf(b)))],
+    ...(isCancellation
+      ? [
+          [
+            label('Cancelled'),
+            [
+              describeAmount(
+                language,
+                bookings.map((b) => ({
+                  slot: slotOf(b),
+                  courts: getCourts(slotOf(b), b.court_count),
+                }))
+              ),
+              ...slotLines(bookings),
+            ],
+          ] as [string, string[]],
+        ]
+      : [[label('Time'), slotLines(bookings)] as [string, string[]]]),
+    ...(stillBooked.length > 0
+      ? [[label('Still booked'), slotLines(stillBooked)] as [string, string[]]]
+      : []),
     [label('Booking code'), bookings.map((b) => b.booking_code)],
     // A price on a cancellation could read as a charge
-    ...(kind === 'confirmed' || kind === 'new-booking'
+    ...(!isCancellation
       ? [[label('Total'), [money(total)]] as [string, string[]]]
       : []),
   ];
 
   const subject = translate(language, email.subject as Phrase, { venue, date });
-  const headings = inEach(email.heading);
+  const headings = inEach(
+    stillBooked.length > 0 ? 'Part of your booking is cancelled' : email.heading
+  );
   const intros = email.intro ? inEach(email.intro) : [];
   const button = label(email.button as Phrase);
   const reasons = inEach(email.reason);

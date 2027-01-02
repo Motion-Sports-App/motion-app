@@ -826,6 +826,23 @@ export const zh: Translations = {
   "New booking: {venue}, {date}": "新预订：{venue}，{date}",
   "New booking": "新预订",
   "You got this email because you manage this venue on Motion.": "您收到此邮件是因为您在 Motion 上管理此场馆。",
+  "1 hour": "1 小时",
+  "{n} hours": "{n} 小时",
+  "{n} court hours in total": "共 {n} 个场地小时",
+  "Still booked": "仍保留",
+  "Part of your booking is cancelled": "您的部分预订已取消",
+  "Booking details": "预订详情",
+  "Booked on {date}": "预订于 {date}",
+  "Choose the courts and hours to cancel": "选择要取消的场地和时段",
+  "Select all": "全选",
+  "Cancel {amount}": "取消 {amount}",
+  "Cancelling...": "正在取消...",
+  "Cancelled: {amount}": "已取消：{amount}",
+  "Started": "已开始",
+  "View or cancel": "查看或取消",
+  "View details": "查看详情",
+  "Not everything could be cancelled. Please check what is still booked and try again.": "未能全部取消。请查看仍保留的预订并重试。",
+  "To cancel, sign in with the email you booked with, or contact the venue.": "如需取消，请使用预订时的邮箱登录，或联系场馆。",
 };
 
 export default zh;

@@ -826,6 +826,23 @@ export const th = {
   "New booking: {venue}, {date}": "การจองใหม่: {venue}, {date}",
   "New booking": "การจองใหม่",
   "You got this email because you manage this venue on Motion.": "คุณได้รับอีเมลนี้เพราะคุณดูแลสนามนี้บน Motion",
+  "1 hour": "1 ชั่วโมง",
+  "{n} hours": "{n} ชั่วโมง",
+  "{n} court hours in total": "รวม {n} ชั่วโมงคอร์ท",
+  "Still booked": "ยังจองอยู่",
+  "Part of your booking is cancelled": "ยกเลิกการจองบางส่วนแล้ว",
+  "Booking details": "รายละเอียดการจอง",
+  "Booked on {date}": "จองเมื่อ {date}",
+  "Choose the courts and hours to cancel": "เลือกคอร์ทและชั่วโมงที่ต้องการยกเลิก",
+  "Select all": "เลือกทั้งหมด",
+  "Cancel {amount}": "ยกเลิก {amount}",
+  "Cancelling...": "กำลังยกเลิก...",
+  "Cancelled: {amount}": "ยกเลิกแล้ว: {amount}",
+  "Started": "เริ่มแล้ว",
+  "View or cancel": "ดูหรือยกเลิก",
+  "View details": "ดูรายละเอียด",
+  "Not everything could be cancelled. Please check what is still booked and try again.": "ยกเลิกได้ไม่ครบ โปรดตรวจสอบรายการที่ยังจองอยู่แล้วลองอีกครั้ง",
+  "To cancel, sign in with the email you booked with, or contact the venue.": "หากต้องการยกเลิก โปรดเข้าสู่ระบบด้วยอีเมลที่ใช้จอง หรือติดต่อสนาม",
 };
 
 export default th;

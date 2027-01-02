@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { ALL_BOOKING_SLOTS } from '@/lib/constants';
+import { extractExplicitCourts } from '@/lib/courtBookings';
 import type { Language } from '@/lib/i18n';
 
 export type Booking = {
@@ -12,6 +13,9 @@ export type Booking = {
   price: number;
   status: 'Confirmed' | 'Cancelled';
   pointsEarned?: number;
+  venueId?: string;
+  courtCount?: number;
+  createdAt?: string;
 };
 
 export type CreateBookingInput = {
@@ -39,15 +43,6 @@ const sanitizeDateStr = (dateInput: string): string => {
   }
   if (dateInput.includes('T')) return dateInput.split('T')[0];
   return dateInput.trim();
-};
-
-const extractExplicitCourts = (rawSlot: string): number[] => {
-  const match = rawSlot.match(/Courts?\s*([\d,\s]+)/i);
-  if (!match) return [];
-  return match[1]
-    .split(',')
-    .map((n) => parseInt(n.trim(), 10))
-    .filter((n) => !isNaN(n) && n > 0);
 };
 
 // Extracts ONLY the start times of time slots (e.g. "14:00" from "14:00 - 15:00 · Court 1")
@@ -129,6 +124,9 @@ export const bookingService = {
           ? 'Cancelled'
           : 'Confirmed',
       pointsEarned: b.points_earned || 0,
+      venueId: b.venue_id == null ? undefined : String(b.venue_id),
+      courtCount: Number(b.court_count || 1),
+      createdAt: b.created_at,
     }));
   },
 
@@ -295,11 +293,11 @@ export const bookingService = {
   },
 
   /**
-   * Email the people concerned after bookings are made or cancelled. The server decides
+   * Email the people concerned after a booking, or after a venue cancels. The server decides
    * who that is. A failure never affects the booking.
    */
   async sendEmails(
-    event: 'booked' | 'cancelled' | 'cancelled-by-venue',
+    event: 'booked' | 'cancelled-by-venue',
     bookingCodes: string[],
     language: Language
   ): Promise<void> {
@@ -323,6 +321,30 @@ export const bookingService = {
     }
   },
 
+  /** Cancel some or all courts of the signed-in player's booking. They get one email about it. */
+  async cancelCourts(
+    items: { code: string; courts: number[] }[],
+    language: Language
+  ): Promise<boolean> {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return false;
+      const response = await fetch('/api/cancel-booking', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${data.session.access_token}`,
+        },
+        body: JSON.stringify({ items, language }),
+      });
+      return response.ok;
+    } catch (err) {
+      console.error('Could not cancel the booking:', err);
+      return false;
+    }
+  },
+
+  /** Cancel a whole booking from the venue dashboard. */
   async cancel(id: string): Promise<boolean> {
     const cleanId = String(id).trim();
     if (!cleanId) return false;
